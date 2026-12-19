@@ -1,0 +1,51 @@
+name: Service health check
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/health-check.yml'
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: service-health
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check schedule
+        id: due
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          day=$(( $(date -u +%s) / 86400 ))
+          if [[ "$EVENT" != schedule ]] || (( day % 3 == 0 )); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check services
+        if: steps.due.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 --retry 2 https://chiuney.github.io/karaoke-log-dev/ -o /tmp/page
+          grep -q 'Google認証テスト' /tmp/page
+          curl --fail --silent --show-error --max-time 20 --retry 2 -H 'apikey: sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu' https://hwvjkzxjxkxuyhhetbfl.supabase.co/auth/v1/health -o /dev/null
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          title='Service health check failed'
+          existing=$(gh issue list --state open --search 'Service health check failed in:title' --json number,title --jq '.[] | select(.title == "Service health check failed") | .number' | head -1)
+          body="Health check failed: https://github.com/$GH_REPO/actions/runs/$RUN_ID"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --assignee "$OWNER"
+          fi
