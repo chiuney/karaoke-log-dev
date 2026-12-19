@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '23 3 * * *'
   workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Test failure notification without stopping services'
+        type: boolean
+        default: false
   push:
     paths:
       - '.github/workflows/health-check.yml'
@@ -33,6 +38,9 @@ jobs:
           curl --fail --silent --show-error --max-time 20 --retry 2 https://chiuney.github.io/karaoke-log-dev/ -o /tmp/page
           grep -q 'Google認証テスト' /tmp/page
           curl --fail --silent --show-error --max-time 20 --retry 2 -H 'apikey: sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu' https://hwvjkzxjxkxuyhhetbfl.supabase.co/auth/v1/health -o /dev/null
+      - name: Simulate failure
+        if: github.event_name == 'workflow_dispatch' && inputs.simulate_failure
+        run: exit 1
       - name: Report failure
         if: failure()
         env:
