@@ -59,8 +59,8 @@
 .analysis-record-values b,.analysis-record-grid b{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:var(--font-semibold)}
 .analysis-record-score small{display:inline-block;min-width:35px;text-align:right;color:var(--muted);font-size:var(--font-caption)}
 .analysis-record-values>div>span:first-child{color:var(--ink)}
-.analysis-record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);text-align:center}
-.analysis-record-grid>div{min-width:0;display:flex;align-items:baseline;justify-content:center;gap:var(--space-1);flex-wrap:wrap}
+.analysis-record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);text-align:left}
+.analysis-record-grid>div{min-width:0;display:flex;align-items:baseline;justify-content:flex-start;gap:var(--space-1);flex-wrap:wrap}
 .analysis-record-grid small{color:var(--muted);font-size:var(--font-caption);overflow-wrap:anywhere}
 .analysis-record-grid b{font-size:var(--font-caption);white-space:nowrap}
 .analysis-record-grid b small{margin-left:1px;font-size:10px;font-weight:normal}
