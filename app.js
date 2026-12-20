@@ -19,7 +19,7 @@ function homeData(input){
  const date=valid.filter(hasExactDate).map(r=>r.date).sort().at(-1)||"",map=groupBy(valid,analysisKey),fresh=[],best=[],growth=[],stable=[];
  const all=[...map.values()].map(rs=>{rs.sort(compareRecordDate);return {song:rs[0].song,artist:rs[0].artist,rs,count:rs.length,max:Math.max(...rs.map(r=>r.score)),avg:averageScore(rs)}});
  all.forEach(s=>{const today=s.rs.filter(r=>hasExactDate(r)&&r.date===date),prior=s.rs.filter(r=>hasExactDate(r)&&r.date<date);
- if(today.length){if(!prior.length){if(s.rs.every(hd))fresh.push({...s,first:today[0]})}else{const old=Math.max(...prior.map(r=>r.score)),now=Math.max(...today.map(r=>r.score));if(now>old)best.push({...s,old,now,delta:now-old})}}
+ if(today.length){if(!prior.length){if(s.rs.every(hasExactDate))fresh.push({...s,first:today[0]})}else{const old=Math.max(...prior.map(r=>r.score)),now=Math.max(...today.map(r=>r.score));if(now>old)best.push({...s,old,now,delta:now-old})}}
  const last=s.rs.slice(-5);if(s.count>=10){const recent=averageScore(last),before=averageScore(s.rs.slice(-10,-5));if(recent>before)growth.push({...s,recent,before,delta:recent-before,ten:s.rs.slice(-10)})}
  if(s.count>=5){const min=Math.min(...last.map(r=>r.score)),max5=Math.max(...last.map(r=>r.score));stable.push({...s,min,max5,recent:averageScore(last),range:max5-min})}});
  fresh.sort((a,b)=>compareRecordDate(a.first,b.first)||compareHomeSongNames(a,b));best.sort((a,b)=>b.delta-a.delta||compareHomeSongNames(a,b));growth.sort((a,b)=>b.delta-a.delta||compareHomeSongNames(a,b));stable.sort((a,b)=>b.min-a.min||b.recent-a.recent||compareHomeSongNames(a,b));
