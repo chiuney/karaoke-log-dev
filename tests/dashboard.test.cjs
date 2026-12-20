@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const A=require('../analysis.js');
+const context=vm.createContext({document:{querySelector:()=>({})},window:{},KaraokeAnalysis:A});
+vm.runInContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
+const run=(source)=>JSON.parse(JSON.stringify(vm.runInContext(source,context)));
+const fixture=[
+{id:1,artist:'A',title:'Song',score:80,is_visible:true,date_precision:'date',sung_date:'2026-12-01',registration_no:1,version:1},
+{id:2,artist:'A',title:'Song',score:90,is_visible:true,date_precision:'date',sung_date:'2026-12-02',registration_no:2,version:1},
+{id:3,artist:'B',title:'Song',score:95,is_visible:true,date_precision:'date',sung_date:'2026-12-02',registration_no:3,version:1},
+{id:4,artist:'A',title:'Hidden',score:99,is_visible:false,date_precision:'date',sung_date:'2026-12-02',registration_no:4,version:1}
+];
+context.fixture=fixture;
+assert.deepEqual(run('allRecords=adaptRecords(fixture); rebuildDashboard(); [records.length,hiddenRecords.length,songs.length,artists.length]'),[3,1,2,2]);
+assert.deepEqual(run('dashboardCache.ranks.song.max.map(s=>[s.artist,s.max,s.avg,s.count])'),[['B',95,95,1],['A',90,85,2]]);
+assert.deepEqual(run('[dashboardCache.home.plays,dashboardCache.home.best.length,dashboardCache.home.best[0].delta,dashboardCache.home.fresh.length]'),[2,1,10,1]);
+assert.deepEqual(run('dashboardCache.history.map(g=>[g.date,g.rows.length,g.max])'),[['2026-12-02',2,95],['2026-12-01',1,80]]);
+assert.equal(run('detail().includes("data-analysis-scope")'),false);
+assert.equal(run('detail().includes("songTrigger")'),true);
+assert.equal(run('analysisScopeFlags.all=true; detail().includes("data-analysis-scope")'),true);
+assert.equal(run('analysisScopeFlags.all=false; allRecords=[]; rebuildDashboard(); detail().includes("表示できる履歴がありません")'),true);
+console.log('dashboard regression assertions passed');
