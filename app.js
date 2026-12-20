@@ -45,7 +45,7 @@ const rings=chart.map(g=>{if(g===other){const a=arc(78,34,pos,g.v,"#929b97",g)+a
 return "<div class='hr'><button class='mode "+(plays?"on":"")+"' data-hmode='plays'>歌った回数</button><button class='mode "+(!plays?"on":"")+"' data-hmode='songs'>曲数</button></div><svg viewBox='0 0 320 290'>"+rings+"<text x='160' y='123' text-anchor='middle' font-size='"+(selected?Math.min(11,Math.max(5,105/(selected.artist.length*.65))):11)+"' fill='#687971'>"+(selected?escapeHomeText(selected.artist):plays?"歌った回数":"レパートリー")+"</text><text x='160' y='160' text-anchor='middle' font-size='32' font-weight='600' fill='#244b43'>"+(selected?selected.v:total)+"</text><text x='160' y='180' text-anchor='middle' font-size='11' fill='#687971'>"+unit+(selected?" · "+(selected.v/total*100).toFixed(1)+"%":"")+"</text></svg><div class='legend'>内側：アーティスト　外側：曲</div>"+"<h3 style='margin-top:16px'>アーティスト別内訳</h3>"+homeExpandableList("artists",chart,g=>g===other?"<button class='artist hr' data-ha='"+other.key+"'><div><b style='color:#929b97'>●</b> その他<span class='hm'>"+small.length+"組 · "+other.v+unit+"</span></div><strong>"+(other.v/total*100).toFixed(1)+"% "+(selected===other?"⌃":"⌄")+"</strong></button>"+(selected===other?"<div class='subgroup'>"+small.map(g=>"<div class='sub'><span>"+escapeHomeText(g.artist)+"</span><span>"+g.v+unit+"</span><span>"+(g.v/total*100).toFixed(1)+"%</span></div>").join("")+"</div>":"")+"":"<button class='artist hr' data-ha='"+escapeHomeText(g.artist)+"'><div><b style='color:hsl("+artistHue(g.artist)+" 30% 43%)'>●</b> "+escapeHomeText(g.artist)+"<span class='hm'>"+g.v+unit+"</span></div><strong>"+(g.v/total*100).toFixed(1)+"% "+(selected===g?"⌃":"⌄")+"</strong></button>"+(selected===g?"<div class='subgroup'>"+g.ss.map(s=>"<div class='sub'><span>"+escapeHomeText(s.song)+"</span><span>"+(plays?s.count+"回":"")+"</span><span>"+((plays?s.count:1)/total*100).toFixed(1)+"%</span></div>").join("")+"</div>":""),"アーティスト")+(selected?"<button class='hf' data-hclear>選択解除</button>":"")}
 function home(){const d=dashboardCache.home,lo=dashboardCache.stableLo,hi=dashboardCache.stableHi;
 return header("カラオケ記録")+"<div class='home-new'><section><h2>最近の活動</h2><div class='hc activity'>"+historyHomeLink(d.date)+homeMetricGrid([["歌った回数",d.plays,"回"],["自己ベスト更新",d.best.length,"曲"],["新しく歌った曲",d.fresh.length,"曲"]])+"<hr style='border:0;border-top:1px solid #e1e7df;margin:16px 0'>"+homeSectionHeading("新しく歌った曲")+homeExpandableList("fresh",d.fresh,s=>"<div class='hr'>"+homeSongLabel(s)+"<strong class='hn big'>"+fmt(s.first.score)+"</strong></div>")+"</div></section><section><h2>成長</h2><div class='hc'>"+homeSectionHeading("自己ベスト更新")+homeExpandableList("best",d.best,s=>homeSongLabel(s)+"<div class='hr' style='margin-top:8px'><span style='color:#84918a'>"+fmt(s.old)+" → <strong class='hn big'>"+fmt(s.now)+"</strong></span><span class='delta'>+"+fmt(s.delta)+"</span></div>")+"</div>"+(d.growth.length?"<div class='hc'>"+homeSectionHeading("上達した曲")+homeExpandableList("growth",d.growth,hline)+"</div>":"")+"</section><section><h2>実力</h2><div class='hc stable'>"+homeSectionHeading("安定して歌える曲")+homeExpandableList("stable",d.stable,s=>homeScoreRangeChart(s,lo,hi))+"</div><div class='hc'>"+homeSectionHeading("レパートリーの得点分布")+homeDistributionChart(d.all)+"</div></section><section><h2>選曲の傾向</h2><div class='hc'>"+homeSectionHeading("アーティスト・曲の割合")+homeDonutChart(d.all)+"</div></section></div>"}
-function bindHome(){if(state.page!=="home")return;const redraw=()=>{homeState.scroll=window.scrollY;render();window.scrollTo(0,homeState.scroll)};
+function bindHome(){if(state.page!=="home")return;const redraw=()=>{homeState.scroll=window.scrollY;renderAtScroll(homeState.scroll)};
 app.querySelectorAll("[data-hf]").forEach(b=>b.onclick=()=>{const k=b.dataset.hf;homeState.open[k]=!homeState.open[k];if(k==="artists"&&!homeState.open[k])homeState.artist=null;redraw()});
 app.querySelectorAll("[data-hmode]").forEach(b=>b.onclick=()=>{homeState.mode=b.dataset.hmode;if(homeState.artist==="__home_other__")homeState.artist=null;redraw()});
 app.querySelectorAll("[data-ha]").forEach(b=>{b.onclick=()=>{const a=b.dataset.ha;homeState.artist=homeState.artist===a?null:a;redraw()};if(b.tagName.toLowerCase()!=="button")b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();b.onclick()}}});
@@ -92,7 +92,7 @@ function pickerOptions(op,selected,query=""){let q=query.trim().toLocaleLowerCas
 const analysisScopeFlags={all:false,artist:false,song:true};
 const analysisState={scope:"song",artist:null,expanded:null};
 const analysisKey=s=>JSON.stringify([s.artist,s.song]);
-function analysisRedraw(){const scroll=window.scrollY;render();window.scrollTo(0,scroll)}
+function analysisRedraw(){renderAtScroll(window.scrollY)}
 function artistPickerOptions(options,selected,query=""){
  const q=query.trim().toLocaleLowerCase("ja");
  return options.filter(a=>!q||a.toLocaleLowerCase("ja").includes(q)).map(a=>{
@@ -221,7 +221,7 @@ async function changeVisibility(id){
     historyState.notice=r.song+"を"+(visible?"再表示":"非表示")+"しました。";
     rebuildDashboard();
     const scroll=window.scrollY;
-    render();window.scrollTo(0,scroll);
+    renderAtScroll(scroll);
   }catch(e){
     if(historyState.pending!==pending||allRecords!==snapshot)return;
     historyState.pending=null;historyState.error=true;
@@ -269,16 +269,16 @@ function bindSwipeRow(row){
 function bindHistory(){
   const link=app.querySelector("[data-history-date]");
   if(link){
-    const go=()=>{homeState.scroll=window.scrollY;state.page="history";resetHistoryView();const date=historyDate(link.dataset.historyDate);(historyState.open??=new Set()).add(date);render();window.scrollTo(0,0)};
+    const go=()=>{homeState.scroll=window.scrollY;state.page="history";resetHistoryView();const date=historyDate(link.dataset.historyDate);(historyState.open??=new Set()).add(date);renderAtScroll(0)};
     link.onclick=go;
     link.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}};
   }
   const view=app.querySelector("[data-history-view]");
-  if(view)view.onclick=()=>{historyState.hidden=!historyState.hidden;historyState.swiped=null;historyState.detail=null;historyState.notice="";historyState.error=false;render();window.scrollTo(0,0)};
+  if(view)view.onclick=()=>{historyState.hidden=!historyState.hidden;historyState.swiped=null;historyState.detail=null;historyState.notice="";historyState.error=false;renderAtScroll(0)};
   app.querySelectorAll("[data-history-toggle]").forEach(b=>b.onclick=()=>{
     const date=b.dataset.historyToggle,scroll=window.scrollY,key=historyOpenKey();
     if(historyState[key].has(date))historyState[key].delete(date);else historyState[key].add(date);
-    historyState.swiped=null;historyState.detail=null;render();window.scrollTo(0,scroll);
+    historyState.swiped=null;historyState.detail=null;renderAtScroll(scroll);
   });
   app.querySelectorAll("[data-history-record]").forEach(bindSwipeRow);
   app.querySelectorAll("[data-detail-close]").forEach(b=>b.onclick=()=>{
@@ -311,6 +311,10 @@ function bindNavigation(){
   app.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>navigateToPage(b.dataset.page));
   const settings=app.querySelector("[data-account]");
   if(settings)settings.onclick=()=>window.KaraokeOpenSettings?.();
+}
+function renderAtScroll(scroll){
+  render();
+  window.scrollTo(0,scroll);
 }
 function render(){
   app.innerHTML="<div class='content'>"+renderPageContent()+"</div>"+nav();
