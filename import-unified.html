@@ -1,0 +1,48 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>カラオケログ連携</title><body style="font:16px system-ui;padding:20px"><h1>カラオケログ連携 v4</h1><p>取得・送信統合ブックマークレットを発行します。再発行すると以前のトークンは無効になります。</p><button id="issue" disabled>発行する</button><button id="copy" disabled>コピー</button><p id="status"></p><textarea id="code" readonly style="width:100%;height:180px"></textarea><script type="module">
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+const url='https://hwvjkzxjxkxuyhhetbfl.supabase.co',key='sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',s=createClient(url,key,{auth:{flowType:'pkce'}}),issue=document.querySelector('#issue'),copy=document.querySelector('#copy'),code=document.querySelector('#code'),status=document.querySelector('#status');
+const {data}=await s.auth.getSession();issue.disabled=!data.session;status.textContent=data.session?'ログイン済み':'開発環境のトップページでログインしてください。';
+async function transfer(token,url,key){return (async()=>{if(location.protocol!=='https:'||!(location.hostname==='joysound.com'||location.hostname.endsWith('.joysound.com')))throw Error('v3：対象外のページ '+location.origin);const cache=JSON.parse(localStorage.getItem('karaoke_log_test_v1')||'null');if(!cache?.completed||!Array.isArray(cache.records)||!cache.records.length)throw Error('保存済みデータがありません');if(!confirm(cache.records.length+'件の保存済み採点データを開発環境へ送信しますか？'))return;const fields=['title','artist','original_title','original_artist','score','sung_at','source_order','scoring_details'];const payload={records:cache.records.map(r=>Object.fromEntries(fields.filter(k=>Object.prototype.hasOwnProperty.call(r,k)).map(k=>[k,r[k]])))};const body=JSON.stringify(payload);const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body))),x=>x.toString(16).padStart(2,'0')).join('');const storageKey='karaoke_log_transfer_v1';let prior=JSON.parse(localStorage.getItem(storageKey)||'null');if(!prior||prior.digest!==digest){prior={digest,request:crypto.randomUUID()};localStorage.setItem(storageKey,JSON.stringify(prior))}const res=await fetch(url+'/rest/v1/rpc/receive_bookmarklet',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({t:token,request:prior.request,payload})});if(!res.ok)throw Error('送信失敗 HTTP '+res.status);await res.json();alert('送信成功：'+payload.records.length+'件（登録待ち）');})().catch(e=>alert(e.message));}
+async function acquire(token,url,key){
+const KEY='karaoke_log_test_v1',WORK='karaoke_log_work_v1',LOCK='__karaokeLogRunning';
+if(window[LOCK])return alert('取得処理中です');
+window[LOCK]=true;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=async f=>{for(let i=0;i<40;i++){const v=f();if(v)return v;await sleep(500)}throw Error('TIMEOUT')};
+const links=()=>[...document.querySelectorAll('a.list-link')].filter(e=>e.querySelector('.content__song'));
+const read=e=>({title:e.querySelector('.content__song').textContent.trim(),artist:e.querySelector('.content__artist').textContent.trim()});
+const same=(a,b)=>a.title===b.title&&a.artist===b.artist,equal=(a,b)=>a.length===b.length&&a.every((r,i)=>same(r,b[i]));
+let stop=false,panel,state;
+const show=(msg,running=false)=>{if(!panel?.isConnected){panel=document.createElement('div');panel.style.cssText='position:fixed;inset:5%;z-index:2147483647;background:white;color:black;padding:20px;border:2px solid #555;border-radius:16px;overflow:auto;font:16px sans-serif';document.body.append(panel)}panel.replaceChildren();const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=msg;panel.append(p);const b=document.createElement('button');b.textContent=running?'中断する':'閉じる';b.onclick=()=>{if(running){stop=true;b.disabled=true;p.textContent+='\n現在の1件を保存して停止します'}else panel.remove()};panel.append(b)};
+try{
+if(location.protocol!=='https:'||!(location.hostname==='joysound.com'||location.hostname.endsWith('.joysound.com'))||location.pathname.includes('/detail'))throw Error('結果りれき画面で実行してください');
+const current=links().map(read);if(!current.length)throw Error('結果りれき画面で実行してください');
+const raw=localStorage.getItem(KEY),saved=JSON.parse(raw||'null');
+if(saved&&(!saved.completed||!Array.isArray(saved.records)))throw Error('保存データ形式が不正です');
+const previous=saved?.records||[],pending=JSON.parse(localStorage.getItem(WORK)||'null'),count=current.length-previous.length;
+if(count<0||!previous.every((r,i)=>same(r,current[i+count])))throw Error('一覧の構成が変化しました。保存データは変更していません');
+if(pending){if(pending.baseRaw!==raw||!equal(pending.current,current)||pending.count!==count||!Array.isArray(pending.records)||pending.records.length>count)throw Error('中断時と現在の一覧が異なります');state=pending}else state={baseRaw:raw,current,count,records:[]};
+if(count>0){
+if(!confirm(count+'件の新規詳細を取得しますか？'))return;
+localStorage.setItem(WORK,JSON.stringify(state));
+for(let i=state.records.length;i<count;i++){
+if(stop)break;show('取得中 '+i+' / '+count+'件\n'+current[i].title,true);
+const t=current[i],e=await wait(()=>links()[i]);if(!same(read(e),t))throw Error('一覧の順序が変化しました');
+e.click();
+const s=await wait(()=>{const x=(document.querySelector('main')||document.body).innerText;return location.pathname.includes('/detail')&&x.includes('歌唱日時')&&x.includes('安定感')&&x.includes(t.title)&&x.includes(t.artist)?x:null});
+const get=r=>s.match(r)?.[1]??null,num=r=>{const v=get(r);return v===null?null:Number(v)};
+const r={...t,source_order:i+1,sung_at:get(/歌唱日時[：:]\s*(\d{4}\/\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2})/),score:num(/総合得点\s*(\d+\.\d{3})/),scoring_details:{pitch:num(/音程\s*([\d.]+)\s*\//),stability:num(/安定感\s*([\d.]+)\s*\//),long_tone:num(/ロングトーン\s*([\d.]+)\s*\//),dynamics:num(/抑揚\s*([\d.]+)\s*\//),technique:num(/テクニック\s*([\d.]+)\s*\//),kobushi_count:num(/こぶし\s*(\d+)回/),shakuri_count:num(/しゃくり\s*(\d+)回/),vibrato_count:num(/ビブラート\s*(\d+)回/),vibrato_speed:get(/速さ\s*([^\n]+)/),vibrato_depth:get(/深さ\s*([^\n]+)/),vibrato_type:document.querySelector('.vibrato-type-list li.-active .item__alt')?.textContent.trim()||null}};
+if([r.sung_at,r.score,...Object.values(r.scoring_details)].some(v=>v===null)||r.score<0||r.score>100)throw Error('取得項目エラー: '+t.title);
+state.records.push(r);localStorage.setItem(WORK,JSON.stringify(state));history.back();await wait(()=>!location.pathname.includes('/detail')&&links().length===current.length);await sleep(2000);
+}
+if(stop||state.records.length<count){show('中断しました。同じブックマークで再開できます');return}
+if(!equal(current,links().map(read))||localStorage.getItem(KEY)!==raw)throw Error('取得中に一覧または保存データが変化しました');
+const merged=[...state.records,...previous].map((r,i)=>({...r,source_order:i+1}));if(merged.length!==current.length)throw Error('統合件数不一致');localStorage.setItem(KEY,JSON.stringify({...saved,completed:true,records:merged}));localStorage.removeItem(WORK);
+}
+show('新規取得 '+count+'件。送信確認へ進みます');
+await transfer(token,url,key);
+}catch(e){show('エラー: '+e.message+'\n結果りれき画面に戻って再実行してください')}finally{window[LOCK]=false}
+}
+issue.onclick=async()=>{issue.disabled=true;copy.disabled=true;code.value='';try{const {data,error}=await s.rpc('issue_import_token');if(error)throw Error(error.message);code.value='javascript:void((async()=>{'+transfer.toString()+';'+acquire.toString()+';await acquire('+[data,url,key].map(JSON.stringify).join(',')+');})())';copy.disabled=false;status.textContent='発行済み。コードは他人に共有しないでください。'}catch(e){status.textContent=e.message}finally{issue.disabled=false}};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='コピーしました'}catch{code.select();status.textContent='選択したコードをコピーしてください'}};
+</script></body></html>
