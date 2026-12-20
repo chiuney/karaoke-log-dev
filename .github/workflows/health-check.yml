@@ -35,8 +35,11 @@ jobs:
         if: steps.due.outputs.run == 'true'
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 20 --retry 2 https://chiuney.github.io/karaoke-log-dev/ -o /tmp/page
-          grep -q 'Google認証テスト' /tmp/page
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --max-time 15 https://chiuney.github.io/karaoke-log-dev/ -o /tmp/page && grep -q 'id="app" class="app-shell"' /tmp/page; then break; fi
+            if [[ "$attempt" == 6 ]]; then exit 1; fi
+            sleep 15
+          done
           curl --fail --silent --show-error --max-time 20 --retry 2 -H 'apikey: sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu' https://hwvjkzxjxkxuyhhetbfl.supabase.co/auth/v1/health -o /dev/null
       - name: Simulate failure
         if: github.event_name == 'workflow_dispatch' && inputs.simulate_failure

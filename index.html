@@ -1,18 +1,39 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>カラオケログ 認証検証</title><style>body{font:16px system-ui;margin:32px auto;padding:20px;max-width:480px}button{padding:14px;margin:8px 0;width:100%}#status{overflow-wrap:anywhere}</style><h1>Google認証テスト</h1><p id="status">確認中</p><button id="login" disabled>Googleでログイン</button><button id="logout" disabled>ログアウト</button><section id="membership" hidden><p id="role"></p><button id="issue" hidden>招待リンクを発行</button><input id="link" readonly hidden style="width:100%"><button id="copy" hidden>リンクをコピー</button><button id="redeem" hidden>招待を使用</button><p id="notice" role="status"></p></section><script type="module">
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
-const status=document.querySelector('#status'),login=document.querySelector('#login'),logout=document.querySelector('#logout');
-const showError=e=>{status.textContent='エラー: '+e.message};
-const el=id=>document.getElementById(id);
-const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
-if(incoming){sessionStorage.setItem('devInvite',incoming);history.replaceState(null,'',location.pathname+location.search);}
-let generation=0;
-async function refresh(session){const g=++generation;el('membership').hidden=!session;el('issue').hidden=true;el('redeem').hidden=true;el('link').hidden=true;el('copy').hidden=true;el('link').value='';el('notice').textContent='';if(!session)return;el('role').textContent='権限確認中';const {data,error}=await client.from('dev_memberships').select('is_admin,active').eq('user_id',session.user.id).maybeSingle();if(g!==generation)return;if(error){el('role').textContent=error.message;return;}el('role').textContent=data?.active?(data.is_admin?'管理者':'一般利用者'):'利用権限なし';el('issue').hidden=!(data?.active&&data.is_admin);el('redeem').hidden=!!data||!sessionStorage.getItem('devInvite');}
-client.auth.onAuthStateChange((event,session)=>{status.textContent=session?'ログイン成功':'未ログイン';login.disabled=!!session;logout.disabled=!session;setTimeout(()=>refresh(session),0);});
-el('issue').onclick=async()=>{el('issue').disabled=true;try{const {data,error}=await client.rpc('dev_issue_invite');if(error)throw error;el('link').value=location.origin+location.pathname+'#invite='+encodeURIComponent(data);el('link').hidden=false;el('copy').hidden=false;el('notice').textContent='発行成功（検証用）';}catch(e){el('notice').textContent=e.message;}finally{el('issue').disabled=false;}};
-el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('link').value);el('notice').textContent='コピーしました';}catch{el('link').select();el('notice').textContent='リンクを手動でコピーしてください';}};
-el('redeem').onclick=async()=>{el('redeem').disabled=true;try{const {error}=await client.rpc('dev_redeem_invite',{t:sessionStorage.getItem('devInvite')});if(error)throw error;sessionStorage.removeItem('devInvite');const {data}=await client.auth.getSession();await refresh(data.session);el('notice').textContent='登録成功';}catch(e){el('notice').textContent=e.message;}finally{el('redeem').disabled=false;}};
-login.onclick=async()=>{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)showError(error)};
-logout.onclick=async()=>{const {error}=await client.auth.signOut();if(error)showError(error)};
-const {error}=await client.auth.getSession();if(error)showError(error);
-</script></html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F4EF" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <title>カラオケ記録</title>
+  <link rel="stylesheet" href="styles.css?v=20261220-dev1" />
+  <link rel="stylesheet" href="auth.css?v=20261220-dev1" />
+</head>
+<body>
+  <main id="gate" class="app-shell">
+    <div class="content">
+      <header class="top"><div class="brand-mark"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4"/></svg></div><div class="header-text"><div class="eyebrow">KARAOKE LOG</div><h1>カラオケ記録</h1></div></header>
+      <section class="auth-card">
+        <p id="auth-status" role="status">ログイン状態を確認中…</p>
+        <button id="login" class="auth-primary" type="button" disabled>Googleでログイン</button>
+        <button id="redeem" class="auth-primary" type="button" hidden>招待を使用する</button>
+        <button id="retry" class="auth-action" type="button" hidden>再試行</button>
+        <button id="gate-logout" class="auth-action" type="button" hidden>ログアウト</button>
+      </section>
+    </div>
+  </main>
+  <main id="app" class="app-shell" hidden></main>
+  <dialog id="account" class="account-dialog">
+    <div class="account-heading"><h2>設定</h2><button id="close-account" type="button" class="auth-action">閉じる</button></div>
+    <a class="auth-action" href="import-unified.html?v=5">採点履歴の取り込み</a>
+    <button id="issue" type="button" class="auth-action" hidden>招待リンクを発行</button>
+    <label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label>
+    <button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button>
+    <p id="account-status" role="status"></p>
+    <button id="logout" type="button" class="auth-action">ログアウト</button>
+  </dialog>
+  <script src="app.js?v=20261220-dev1"></script>
+  <script type="module" src="auth.js?v=20261220-dev1"></script>
+</body>
+</html>

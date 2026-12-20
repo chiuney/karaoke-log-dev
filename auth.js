@@ -1,0 +1,150 @@
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+
+const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
+const el=id=>document.getElementById(id), gate=el('gate'), app=el('app'), dialog=el('account');
+const appUrl=new URL('./',location.href).href;
+const inviteKey='karaokeInviteV13';
+const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
+if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
+let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
+
+async function rpc(name,args){
+  const {data,error}=await client.rpc(name,args);
+  if(error)throw error;
+  return data;
+}
+function closeAccount(){
+  if(dialog.open)dialog.close();
+  el('invite-link').value='';
+  el('invite-label').hidden=true;el('copy').hidden=true;el('account-status').textContent='';
+}
+function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
+  ready=false;closeAccount();window.KaraokeDashboard.clearRecords();
+  app.hidden=true;gate.hidden=false;
+  el('auth-status').textContent=message;
+  el('login').hidden=!login;el('login').disabled=!login;
+  el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
+  el('issue').hidden=true;
+}
+async function loadRecords(){
+  // list_my_records is restricted server-side to the active authenticated owner.
+  // It includes sung_at/source_order and visibility, unlike get_dashboard_records.
+  const rows=[];let after=0;
+  for(;;){
+    const page=await rpc('list_my_records',{after_no:after,page_size:200});
+    if(!Array.isArray(page))throw Error('履歴の形式が不正です');
+    rows.push(...page);
+    if(page.length<200)break;
+    const next=Number(page.at(-1).registration_no);
+    if(!Number.isSafeInteger(next)||next<=after)throw Error('履歴の取得が進みません');
+    after=next;
+  }
+  return rows;
+}
+async function refresh(session){
+  const g=++generation;
+  const uid=session?.user?.id??null;
+  if(uid!==currentUser){
+    currentUser=uid;
+    showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid});
+  }
+  if(!uid){showGate('Googleアカウントでログインしてください',{login:true});return}
+  if(!ready)showGate('利用権限を確認中…',{logout:true});
+  try{
+    // Successful execution confirms formal membership; null is valid for no profile yet.
+    await rpc('get_my_profile');
+    if(g!==generation)return;
+    const rows=await loadRecords();
+    if(g!==generation)return;
+    window.KaraokeDashboard.setRecords(rows);
+    gate.hidden=true;app.hidden=false;ready=true;
+    // A successful admin-only read is a permission check; do not retain the result.
+    el('issue').hidden=true;
+    try{await rpc('list_invitations',{page_size:1});if(g===generation&&ready)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
+  }catch(e){
+    if(g!==generation)return;
+    if(e.message==='MEMBERSHIP_REQUIRED'){
+      const haveInvite=!!sessionStorage.getItem(inviteKey);
+      showGate(haveInvite?'招待を使用して登録してください':'利用には招待リンクが必要です',{redeem:haveInvite,logout:true});
+    }else if(e.message==='AUTH_REQUIRED'){
+      showGate('ログイン状態を確認できません',{login:true,logout:true,retry:true});
+    }else{
+      showGate('データを取得できません。再試行してください。',{retry:true,logout:true});
+      console.error('Dashboard load failed:',e.message);
+    }
+  }
+}
+window.KaraokeOpenSettings=()=>{if(ready&&!dialog.open)dialog.showModal()};
+el('close-account').onclick=closeAccount;
+dialog.addEventListener('close',closeAccount);
+el('login').onclick=async()=>{
+  el('login').disabled=true;
+  try{
+    const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:appUrl}});
+    if(error)throw error;
+  }catch(e){el('auth-status').textContent='ログインできませんでした。再試行してください。';el('login').disabled=false}
+};
+async function logout(){
+  const button=ready?el('logout'):el('gate-logout');
+  button.disabled=true;
+  try{
+    const {error}=await client.auth.signOut();
+    if(error)throw error;
+    sessionRevision++;currentUser=null;generation++;
+    showGate('Googleアカウントでログインしてください',{login:true});
+  }catch(e){(ready?el('account-status'):el('auth-status')).textContent='ログアウトできませんでした。再試行してください。'}
+  finally{button.disabled=false}
+}
+el('logout').onclick=logout;el('gate-logout').onclick=logout;
+el('redeem').onclick=async()=>{
+  const token=sessionStorage.getItem(inviteKey);
+  if(!token)return;
+  const g=generation;
+  el('redeem').disabled=true;
+  try{
+    await rpc('redeem_invite',{token});
+    if(g!==generation)return;
+    sessionStorage.removeItem(inviteKey);
+    await resume();
+  }catch(e){if(g===generation)el('auth-status').textContent=e.message==='INVITE_INVALID'?'招待リンクが無効か、有効期限が切れています。':'招待を使用できませんでした。'}
+  finally{el('redeem').disabled=false}
+};
+el('issue').onclick=async()=>{
+  const g=generation;
+  el('issue').disabled=true;
+  try{
+    const token=await rpc('issue_invite');
+    if(g!==generation||!ready||!dialog.open)return;
+    el('invite-link').value=appUrl+'#invite='+encodeURIComponent(token);
+    el('invite-label').hidden=false;el('copy').hidden=false;
+    el('account-status').textContent='招待リンクを発行しました';
+  }catch(e){if(g===generation&&dialog.open)el('account-status').textContent='招待リンクを発行できませんでした'}
+  finally{el('issue').disabled=false}
+};
+el('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(el('invite-link').value);el('account-status').textContent='コピーしました'}
+  catch{el('invite-link').select();el('account-status').textContent='リンクをコピーしてください'}
+};
+async function resume(){
+  if(refreshRunning||document.visibilityState!=='visible')return;
+  refreshRunning=true;
+  const revision=sessionRevision;
+  try{
+    const {data,error}=await client.auth.getSession();
+    if(revision!==sessionRevision)return;
+    if(error)throw error;
+    await refresh(data.session);
+  }catch(e){if(revision===sessionRevision)showGate('ログイン状態を確認できません。再試行してください。',{retry:true,login:true,logout:true})}
+  finally{refreshRunning=false}
+}
+el('retry').onclick=resume;
+client.auth.onAuthStateChange((event,session)=>{
+  // Do not await another Supabase operation inside this synchronous callback.
+  const revision=++sessionRevision;
+  const uid=session?.user?.id??null;
+  if(uid!==currentUser||!uid){generation++;currentUser=uid;showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
+  if(event==='TOKEN_REFRESHED'&&ready&&uid===currentUser)return;
+  setTimeout(()=>{if(revision===sessionRevision)refresh(session)},0);
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resume()});
+window.addEventListener('pageshow',e=>{if(e.persisted)resume()});

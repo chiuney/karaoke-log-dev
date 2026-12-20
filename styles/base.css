@@ -1,0 +1,73 @@
+/* Shared document and header. */
+* {
+  box-sizing:border-box
+}
+body {
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--font-family)
+}
+button,input {
+  font-family:inherit
+}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px
+}
+.app-shell {
+  max-width:var(--page-max);
+  margin:0 auto;
+  min-height:100vh;
+  padding-bottom:calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-4))
+}
+.content {
+  padding:0 var(--page-padding) var(--space-section)
+}
+.top {
+  display:flex;
+  align-items:center;
+  gap:var(--space-3);
+  padding:calc(var(--space-section) + env(safe-area-inset-top)) 0 var(--space-4);
+  border-bottom:1px solid var(--line)
+}
+.brand-mark {
+  width:var(--brand-size);
+  height:var(--brand-size);
+  flex:0 0 var(--brand-size);
+  border:1px solid var(--accent);
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  color:var(--accent)
+}
+.ui-icon {
+  width:var(--icon-size);
+  height:var(--icon-size);
+  display:block;
+  flex-shrink:0
+}
+.header-text {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:var(--space-1);
+  min-width:0
+}
+.eyebrow {
+  font-size:var(--font-brand);
+  letter-spacing:.14em;
+  color:var(--accent);
+  font-weight:var(--font-semibold);
+  line-height:1.2
+}
+.top h1 {
+  font-size:var(--font-title);
+  line-height:1.2;
+  letter-spacing:.02em;
+  margin:0;
+  font-weight:var(--font-semibold)
+}
+.hero,.lede {
+  display:none
+}

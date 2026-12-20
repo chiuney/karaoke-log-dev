@@ -1,0 +1,50 @@
+/* Bottom navigation and viewport adjustments. */
+.tabs {
+  position:fixed;
+  z-index:10;
+  bottom:0;
+  left:0;
+  right:0;
+  margin:auto;
+  max-width:var(--page-max);
+  height:calc(var(--nav-height) + env(safe-area-inset-bottom));
+  background:var(--nav-bg);
+  border-top:1px solid var(--line);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  padding-bottom:env(safe-area-inset-bottom)
+}
+.tab {
+  border:0;
+  background:none;
+  color:var(--muted);
+  font-size:var(--font-caption);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-1);
+  min-height:var(--control-height);
+  cursor:pointer
+}
+.tab span {
+  line-height:1.2
+}
+.tab.active {
+  color:var(--accent);
+  font-weight:var(--font-semibold)
+}
+@media(min-width:600px) {
+  .content {
+    padding-left:32px;
+    padding-right:32px
+  }
+  .top {
+    padding-top:38px
+  }
+  .tabs {
+    border:1px solid var(--line);
+    border-bottom:0;
+    border-radius:var(--radius-card) var(--radius-card) 0 0
+  }
+}
