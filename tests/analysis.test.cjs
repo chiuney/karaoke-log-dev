@@ -25,3 +25,30 @@ const x=A.songModel([row(1,"2026-12-01",[30,26,9,14,4])]);
 const y=A.songModel(Array.from({length:10},(_,i)=>row(i,"2026-12-01",[40,26,9,14,4])));
 assert.equal(A.aggregate([x,y]).items[0].now,35000);
 console.log("analysis calculation assertions passed");
+
+// Sparse records: relative deficit from the median, weighted by maximum points.
+const sparse=A.songModel([row(1,"2026-12-01",[34,24,7.5,14,4.5],null)]);
+assert.equal(sparse.practice.key,"stability");
+assert.equal(sparse.practice.basis,"relative");
+assert.equal(A.songModel([row(1,"2026-12-01",[32,24,8,12,4])]).practice,null);
+assert.equal(A.songModel([]).practice,null);
+assert.equal(A.songModel([row(1,"2026-12-01",[36,27,6,13.5,4.5])]).practice.key,"long_tone");
+assert.equal(A.songModel([row(1,"2026-12-01",[32,24,8,12,4]),row(2,"2026-12-02",[32,24,8,12,4])]).practice,null);
+const plentiful=A.songModel(Array.from({length:10},(_,i)=>row(i,"2026-12-"+String(i+1).padStart(2,"0"),i<5?[35,27,9,14,4]:[35,26,9,14,4])));
+assert.equal(plentiful.practice.key,"stability");
+assert.equal(plentiful.practice.basis,"history");
+// One-record analysis must not imply averaging or growth.
+const oneHTML=A.panel(sparse,"song","pitch");
+assert.doesNotMatch(oneHTML,/1回の平均|比較なし|比較できる記録|採点方式未記録|図は歌い方のイメージ/);
+assert.doesNotMatch(A.panel(A.aggregate([sparse]),"artist",null),/比較なし|曲の平均/);
+assert.match(A.practicePanel(sparse),/達成率と配点から選出/);
+assert.equal(A.practicePanel(A.songModel([])),"");
+const techHTML=A.panel(sparse,"song","technique");
+assert.match(techHTML,/こぶし/);assert.match(techHTML,/しゃくり/);assert.match(techHTML,/ビブラート/);
+assert.doesNotMatch(techHTML,/高得点.*回平均|テクニック詳細/);
+const excluded=A.songModel([row(1,"2026-12-01"),row(2,"2026-12-02",undefined,"AI+")]);
+assert.match(A.panel(excluded,"song",null),/分析対象外 1件/);
+const individual=A.recordDetail({...row(1,"2026-12-01"),scoringDetails:{...row(1,"2026-12-01").scoringDetails,kobushi_count:0,shakuri_count:8,vibrato_count:10,vibrato_speed:"標準",vibrato_depth:"浅い",vibrato_type:"タイプ2"}});
+assert.match(individual,/採点内訳.*音程.*テクニック.*テクニック内訳.*こぶし.*ビブラートの特徴.*速さ.*タイプ/);
+assert.match(individual,/0<small>回/);
+console.log("sparse practice and presentation assertions passed");

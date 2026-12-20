@@ -87,38 +87,59 @@ function bindChart(){
   points.forEach(p=>p.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(p)}}));
 }
 function pickerOptions(op,selected,query=""){let q=query.trim().toLocaleLowerCase("ja"),rows=op.filter(x=>!q||(x.song+" "+x.artist).toLocaleLowerCase("ja").includes(q)),groups=rows.reduce((a,x)=>{(a[x.artist]??=[]).push(x);return a},Object.create(null));return Object.keys(groups).sort((a,b)=>a.localeCompare(b,"ja")).map(a=>"<section class='artist-group'><h3>"+rankEscape(a)+"</h3>"+groups[a].slice().sort((x,y)=>x.song.localeCompare(y.song,"ja")).map(x=>{let yes=selected&&selected.artist===x.artist&&selected.song===x.song;return "<button class='select-option "+(yes?"selected":"")+"' data-song='"+rankEscape(JSON.stringify([x.artist,x.song]))+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(x.song)+"</span></button>"}).join("")+"</section>").join("")||"<p class='picker-empty'>該当する曲がありません</p>"}
-const analysisState={scope:"song",artist:null,expanded:null,tech:false};
+const analysisState={scope:"song",artist:null,expanded:null};
 const analysisKey=s=>JSON.stringify([s.artist,s.song]);
 function analysisRedraw(){const scroll=window.scrollY;render();window.scrollTo(0,scroll)}
+function artistPickerOptions(options,selected,query=""){
+ const q=query.trim().toLocaleLowerCase("ja");
+ return options.filter(a=>!q||a.toLocaleLowerCase("ja").includes(q)).map(a=>{
+  const yes=a===selected;
+  return "<button type='button' class='select-option "+(yes?"selected":"")+"' data-analysis-artist='"+rankEscape(a)+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(a)+"</span></button>";
+ }).join("")||"<p class='picker-empty'>該当するアーティストがありません</p>";
+}
+function analysisPicker(scope,selected,options){
+ const song=scope==="song";
+ const title=song?selected.song:selected;
+ const subtitle=song?"<small>"+rankEscape(selected.artist)+"</small>":"";
+ const picker=song?pickerOptions(options,selected):artistPickerOptions(options,selected);
+ return "<section class='detail-select analysis-select'><label>"+(song?"曲":"アーティスト")+"を選択</label><div class='custom-select'><button type='button' class='select-trigger' id='songTrigger' aria-expanded='false' aria-controls='analysisPickerMenu'><span class='selected-song'><b>"+rankEscape(title)+"</b>"+subtitle+"</span><span class='trigger-chevron'>⌄</span></button><div class='select-menu' id='analysisPickerMenu'><div class='song-search-wrap'><input id='songSearch' type='search' placeholder='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"' aria-label='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"'></div><div id='songOptions'>"+picker+"</div></div></div></section>";
+}
 function detail(){
  const scope=analysisState.scope,op=dashboardCache.detailOptions,s=state.selected||op[0],artistOptions=dashboardCache.analysisArtists;
  const chosenArtist=analysisState.artist;
  const modes="<div class='analysis-scope'>"+[["all","全曲"],["artist","アーティスト別"],["song","曲別"]].map(([key,label])=>"<button type='button' data-analysis-scope='"+key+"' aria-pressed='"+(scope===key)+"'>"+label+"</button>").join("")+"</div>";
  let html=header("分析")+modes;
  if(!op.length)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
- if(scope==="song"){
-  html+="<section class='detail-select analysis-select'><label>曲を選択</label><div class='custom-select'><button type='button' class='select-trigger' id='songTrigger' aria-expanded='false'><span class='selected-song'><b>"+rankEscape(s.song)+"</b><small>"+rankEscape(s.artist)+"</small></span><span class='trigger-chevron'>⌄</span></button><div class='select-menu'><div class='song-search-wrap'><input id='songSearch' type='search' placeholder='曲名・アーティストを検索'></div><div id='songOptions'>"+pickerOptions(op,s)+"</div></div></div></section>";
- }else if(scope==="artist"){
-  html+="<section class='detail-select analysis-select'><label for='analysisArtist'>アーティストを選択</label><select id='analysisArtist' class='analysis-artist-picker'>"+artistOptions.map(a=>"<option value='"+rankEscape(a)+"'"+(a===chosenArtist?" selected":"")+">"+rankEscape(a)+"</option>").join("")+"</select></section>";
- }
+ if(scope==="song")html+=analysisPicker(scope,s,op);
+ else if(scope==="artist")html+=analysisPicker(scope,chosenArtist,artistOptions);
  const selection=scope==="song"?{model:s.analysisModel,rows:s.records,avg:s.avg,unique:1,chart:s.chartHtml}:scope==="artist"?dashboardCache.analysisByArtist.get(chosenArtist):dashboardCache.analysisAll;
  if(!selection)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
- const model=selection.model,rows=selection.rows;
- html+="<section class='detail-summary'><div class='summary-scores'>"+(scope==="song"?"<div><small>最高得点</small><strong>"+fmt(s.max)+"</strong></div><div><small>平均点</small><strong>"+fmt(s.avg)+"</strong></div>":"<div><small>平均点</small><strong>"+fmt(selection.avg)+"</strong></div><div><small>曲数</small><strong>"+selection.unique+"<small style='display:inline'> 曲</small></strong></div>")+"</div><div class='analysis-summary-meta'><span>歌った回数 "+rows.length+"回</span></div></section>";
- html+="<section class='section'><h2>"+(scope==="song"?"得点推移":"日別平均点")+"</h2>"+(selection.chart||"<p class='analysis-note'>日付のある履歴がありません。</p>")+"</section>";
+ const model=selection.model,rows=selection.rows,one=rows.length===1;
+ const primary=one?"<div><small>得点</small><strong>"+fmt(rows[0].score)+"</strong></div>":scope==="song"?"<div><small>最高得点</small><strong>"+fmt(s.max)+"</strong></div><div><small>平均点</small><strong>"+fmt(s.avg)+"</strong></div>":"<div><small>平均点</small><strong>"+fmt(selection.avg)+"</strong></div><div><small>曲数</small><strong>"+selection.unique+"<small style='display:inline'> 曲</small></strong></div>";
+ const unique=one&&scope!=="song"?"<span>曲数 "+selection.unique+"曲</span>":"";
+ html+="<section class='detail-summary'><div class='summary-scores"+(one?" analysis-single-score":"")+"'>"+primary+"</div><div class='analysis-summary-meta'><span>歌った回数 "+rows.length+"回</span>"+unique+"</div></section>";
+ if(!one)html+="<section class='section'><h2>"+(scope==="song"?"得点推移":"日別平均点")+"</h2>"+(selection.chart||"<p class='analysis-note'>日付のある履歴がありません。</p>")+"</section>";
  html+=KaraokeAnalysis.panel(model,scope,analysisState.expanded)+KaraokeAnalysis.practicePanel(model);
- if(scope==="song")html+=KaraokeAnalysis.techniquePanel(model,analysisState.tech);
- const list=scope==="song"?s.detailRows:rows.map(r=>({r})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||""))||b.r.id-a.r.id);
- html+="<section class='section'><h2>履歴</h2><div class='detail-list'><div class='detail-list-head'><span>日付</span><span>"+(scope==="song"?"回数":"曲名")+"</span><span>得点</span></div>"+list.map(({r,i})=>"<div class='detail-record"+(scope==="song"?"":" analysis-list-record")+"'><span class='detail-date'>"+rankEscape(displayDate(r.date))+(r.importDate?"<small>取込日："+rankEscape(displayDate(r.importDate))+"</small>":"")+"</span><span>"+(scope==="song"?(i+1)+"回目":rankEscape(r.song))+"</span><b>"+fmt(r.score)+"</b></div>").join("")+"</div></section>";
+ if(scope==="song"){
+  html+="<section class='section'><h2>履歴</h2><div class='detail-list'><div class='detail-list-head'><span>日付</span><span>回数</span><span>得点</span></div>"+s.detailRows.map(({r,i})=>"<div class='detail-record'><span class='detail-date'>"+rankEscape(displayDate(r.date))+"</span><span>"+(i+1)+"回目</span><b>"+fmt(r.score)+"</b></div>").join("")+"</div></section>";
+ }
  return html;
 }
-function bindSongs(){app.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>{state.selected=songs.find(s=>analysisKey(s)===b.dataset.song);analysisState.expanded=null;analysisState.tech=false;analysisRedraw()})}
+function bindSongs(){
+ app.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>{state.selected=songs.find(s=>analysisKey(s)===b.dataset.song);analysisState.expanded=null;analysisRedraw()});
+ app.querySelectorAll("[data-analysis-artist]").forEach(b=>b.onclick=()=>{analysisState.artist=b.dataset.analysisArtist;analysisState.expanded=null;analysisRedraw()});
+}
 function bindAnalysis(){
  if(state.page!=="detail")return;
- app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;analysisState.expanded=null;analysisState.tech=false;analysisRedraw()});
- const artist=app.querySelector("#analysisArtist");if(artist)artist.onchange=()=>{analysisState.artist=artist.value;analysisState.expanded=null;analysisState.tech=false;analysisRedraw()};
+ app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;analysisState.expanded=null;analysisRedraw()});
+ const trigger=app.querySelector("#songTrigger"),search=app.querySelector("#songSearch"),opts=app.querySelector("#songOptions");
+ if(trigger)trigger.onclick=()=>trigger.setAttribute("aria-expanded",String(trigger.parentElement.classList.toggle("open")));
+ if(search&&opts)search.oninput=()=>{
+  opts.innerHTML=analysisState.scope==="artist"?artistPickerOptions(dashboardCache.analysisArtists,analysisState.artist,search.value):pickerOptions(dashboardCache.detailOptions,state.selected||dashboardCache.detailOptions[0],search.value);
+  bindSongs();
+ };
+ bindSongs();
  app.querySelectorAll("[data-analysis-metric]").forEach(b=>b.onclick=()=>{const k=b.dataset.analysisMetric;analysisState.expanded=analysisState.expanded===k?null:k;analysisRedraw();app.querySelector("[data-analysis-metric='"+k+"']")?.focus({preventScroll:true})});
- const tech=app.querySelector("[data-analysis-tech]");if(tech)tech.onclick=()=>{analysisState.tech=!analysisState.tech;analysisRedraw();app.querySelector("[data-analysis-tech]")?.focus({preventScroll:true})};
 }
 
 const historyState={open:null,hiddenOpen:null,hidden:false,swiped:null,detail:null,pending:null,notice:"",error:false};
@@ -258,7 +279,7 @@ function bindHistory(){
   app.querySelectorAll("[data-detail-visibility]").forEach(b=>b.onclick=()=>changeVisibility(b.dataset.detailVisibility));
 }
 
-function render(){app.innerHTML="<div class='content'>"+(state.page==="home"?home():state.page==="ranking"?rankings():state.page==="history"?historyPage():detail())+"</div>"+nav();app.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{const previousPage=state.page;if(state.page==="home")hs.scroll=window.scrollY;if(b.dataset.page==="songs"){rankingState.mode="song";state.page="ranking"}else state.page=b.dataset.page;if(state.page==="history"||previousPage==="history")resetHistoryView();render();if(state.page==="home")window.scrollTo(0,hs.scroll);else if(state.page==="history"&&previousPage!=="history")window.scrollTo(0,0)});bindRanking();let tr=app.querySelector("#songTrigger");if(tr)tr.onclick=()=>tr.setAttribute("aria-expanded",String(tr.parentElement.classList.toggle("open")));let search=app.querySelector("#songSearch"),opts=app.querySelector("#songOptions");if(search&&opts)search.oninput=()=>{let op=dashboardCache.detailOptions;opts.innerHTML=pickerOptions(op,state.selected||op[0],search.value);bindSongs()};bindSongs();bindChart();bindHome();bindHistory();bindAnalysis();const settings=app.querySelector("[data-account]");if(settings)settings.onclick=()=>window.KaraokeOpenSettings?.()}
+function render(){app.innerHTML="<div class='content'>"+(state.page==="home"?home():state.page==="ranking"?rankings():state.page==="history"?historyPage():detail())+"</div>"+nav();app.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{const previousPage=state.page;if(state.page==="home")hs.scroll=window.scrollY;if(b.dataset.page==="songs"){rankingState.mode="song";state.page="ranking"}else state.page=b.dataset.page;if(state.page==="history"||previousPage==="history")resetHistoryView();render();if(state.page==="home")window.scrollTo(0,hs.scroll);else if(state.page==="history"&&previousPage!=="history")window.scrollTo(0,0)});bindRanking();bindChart();bindHome();bindHistory();bindAnalysis();const settings=app.querySelector("[data-account]");if(settings)settings.onclick=()=>window.KaraokeOpenSettings?.()}
 // The RPC returns registration order (newest-first for the initial import).
 // Adapt authorized rows to the existing dashboard's chronological record shape.
 function adaptRecords(input){
@@ -283,7 +304,7 @@ function rebuildDashboard(){
   const home=homeData(records),donut={plays:hgroups(home.all,true),songs:hgroups(home.all,false)};
   const detailOptions=songs.slice().sort((x,y)=>x.artist.localeCompare(y.artist,"ja")||x.song.localeCompare(y.song,"ja"));
   for(const s of detailOptions){
-    s.chartHtml=chart(s.records);s.analysisModel=KaraokeAnalysis.songModel(s.records);
+    s.chartHtml=s.records.length>1?chart(s.records):"";s.analysisModel=KaraokeAnalysis.songModel(s.records);
     s.detailRows=s.records.map((r,i)=>({r,i})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||""))||b.i-a.i);
   }
   const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs);return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg:rs.length?rs.reduce((a,r)=>a+r.score,0)/rs.length:0,unique:ss.length,chart:days.length?chart(days,true):""}};
@@ -303,7 +324,7 @@ function clearRecords(){
   allRecords=[];records=[];hiddenRecords=[];songs=[];artists=[];dashboardCache=null;state.page="home";state.selected=null;
   hs.open={};hs.mode="plays";hs.artist=null;hs.scroll=0;
   rankingState.mode="song";rankingState.sort={song:"max",artist:"max"};rankingState.expanded=null;
-  historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;analysisState.expanded=null;analysisState.tech=false;resetHistoryView();app.replaceChildren();
+  historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;analysisState.expanded=null;resetHistoryView();app.replaceChildren();
 }
 window.KaraokeDashboard={setRecords,clearRecords};
 

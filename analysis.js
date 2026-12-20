@@ -6,7 +6,7 @@ const metrics=[
  {key:"stability",name:"安定感",max:30,meaning:"音の高さなどを安定して保てているか。",tip:"音程を合わせた後、その高さを保つことを意識する。",good:"高さが安定",bad:"不要な揺れがある"},
  {key:"long_tone",name:"ロングトーン",max:10,meaning:"長く伸ばす音を安定して歌えているか。",tip:"長い音程バーの終わりまで、無理なく声を伸ばす。",good:"終わりまで伸ばす",bad:"途中で高さが変わる"},
  {key:"dynamics",name:"抑揚",max:15,meaning:"曲に合わせて声の強弱を表現できているか。",tip:"静かな部分と盛り上がる部分で、声の強さを変えてみる。",good:"声の強弱を変える",bad:"強さが一様"},
- {key:"technique",name:"テクニック",max:5,meaning:"しゃくり・こぶし・ビブラートなどの歌い方を評価する項目。",tip:"回数を増やすことだけを目標にせず、自然な歌い方を意識する。",good:"自然な音の変化",bad:"無理に回数を増やさない"}
+ {key:"technique",name:"テクニック",max:5,meaning:"しゃくり・こぶし・ビブラートなどの歌い方を評価する項目。",tip:"伸ばす音で、音の高さを小さく一定の間隔で揺らす練習から始める。",good:"自然な音の変化",bad:"無理に回数を増やさない"}
 ];
 const counts=[["kobushi_count","こぶし"],["shakuri_count","しゃくり"],["vibrato_count","ビブラート"]];
 const kinds=[["vibrato_speed","速さ"],["vibrato_depth","深さ"],["vibrato_type","タイプ"]];
@@ -36,6 +36,7 @@ function songModel(input){
  const past=k?ds.slice(0,k):[],recent=k?ds.slice(-k):[];
  const distinct=k>0&&past[0].date!==recent[recent.length-1].date;
  const comparable=n>=4&&distinct;
+ const hasHistory=valid.length>=5&&n>=4&&distinct;
  const current=n>=4?recent:valid;
  const reference=valid.filter(r=>eligibility(r)==="reference").length;
  const items=metrics.map(m=>{
@@ -43,23 +44,34 @@ function songModel(input){
   const delta=before===null||after===null?null:after-before;
   const trend=comparable?trendOf(delta,m.max):null;
   const top=valid.slice().sort((a,b)=>num(b.scoringDetails[m.key])-num(a.scoringDetails[m.key])).slice(0,3);
-  const gap=valid.length>=5&&n>=4&&distinct&&now!==null?average(top,m.key)-now:null;
+  const gap=hasHistory&&now!==null?average(top,m.key)-now:null;
   return {...m,now,before,after,delta,trend,gap,compareCount:comparable?1:0,referenceComparison:!comparable&&k>0,
     sameDay:!distinct&&k>0};
  });
- return {rs,valid,current,reference,excluded:rs.length-valid.length,items,k,n,comparable,practice:practice(items),
-  label:n>=4?"直近"+k+"回":valid.length?valid.length+"回の平均":"",top:valid.slice().sort((a,b)=>b.score-a.score||ordered(b,a)).slice(0,3)};
+ return {rs,valid,current,reference,excluded:rs.length-valid.length,items,k,n,comparable,hasHistory,recordCount:rs.length,practice:practice(items,hasHistory),
+  label:n>=4?"直近"+k+"回":valid.length>1?valid.length+"回の平均":""};
 }
 function trendOf(delta,max){
  if(delta===null)return null;
  const p=delta/(max*10);
  return p>=1-1e-9?"up":p<=-1+1e-9?"down":"flat";
 }
-function practice(items){
- return items.filter(m=>m.gap!==null&&m.gap>0&&m.gap/(m.max*10)>=1-1e-9).sort((a,b)=>b.gap-a.gap)[0]??null;
+// If there is insufficient history, use the median attainment of the five
+// categories as a relative benchmark, not a prediction of score improvement.
+function practice(items,hasHistory){
+ if(hasHistory){
+  const candidate=items.filter(m=>m.gap!==null&&m.gap>0&&m.gap/(m.max*10)>=1-1e-9).sort((a,b)=>b.gap-a.gap)[0];
+  return candidate?{...candidate,basis:"history"}:null;
+ }
+ const present=items.filter(m=>m.now!==null);
+ if(present.length!==metrics.length)return null;
+ const rates=present.map(m=>m.now/(m.max*10)).sort((a,b)=>a-b),median=rates[Math.floor(rates.length/2)];
+ const candidate=present.map(m=>({...m,relativeGap:median-m.now/(m.max*10),priority:(median-m.now/(m.max*10))*m.max*10}))
+  .filter(m=>m.relativeGap>=1-1e-9).sort((a,b)=>b.priority-a.priority||b.relativeGap-a.relativeGap)[0];
+ return candidate?{...candidate,basis:"relative"}:null;
 }
 function aggregate(models){
- const good=models.filter(m=>m.valid.length), compared=good.filter(m=>m.comparable);
+ const good=models.filter(m=>m.valid.length), compared=good.filter(m=>m.comparable), hasHistory=good.some(m=>m.hasHistory);
  const items=metrics.map((m,i)=>{
   const now=mean(good.map(s=>s.items[i].now).filter(v=>v!==null));
   const before=mean(compared.map(s=>s.items[i].before)),after=mean(compared.map(s=>s.items[i].after));
@@ -69,55 +81,77 @@ function aggregate(models){
  });
  return {items,reference:good.reduce((s,m)=>s+m.reference,0),excluded:models.reduce((s,m)=>s+m.excluded,0),
   validCount:good.reduce((s,m)=>s+m.valid.length,0),songCount:good.length,compared:compared.length,
-  practice:practice(items),label:good.length+"曲の平均"};
+  recordCount:models.reduce((s,m)=>s+m.rs.length,0),practice:practice(items,hasHistory),label:good.length+"曲の平均"};
 }
 function daily(rows){
  const groups=new Map();
  for(const r of rows)if(dated(r)){if(!groups.has(r.date))groups.set(r.date,[]);groups.get(r.date).push(r.score)}
  return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,ss])=>({date,score:mean(ss),count:ss.length}));
 }
-/* Fixed, explanatory schematics; never derived from recorded voice or attainment. */
+/* Fixed explanatory schematics, never the user's recorded voice.
+   Thin lines and restrained guide marks use the existing design tokens. */
+const techniqueExamples=[
+ {name:"こぶし",desc:"音の高さを瞬間的に上下させる。",tip:"一つの音の中で、軽く上げて元に戻す。",path:"M5 25H28Q35 25 41 12Q46 3 52 13Q58 25 65 25H85"},
+ {name:"しゃくり",desc:"低い音から目的の音へ滑らかに上げる。",tip:"歌い出しで少し低い高さから目標の音に合わせる。",path:"M5 34H20Q35 34 49 13Q53 9 65 9H85"},
+ {name:"ビブラート",desc:"伸ばした音の高さを周期的に揺らす。",tip:"小さな揺れを、できるだけ同じ幅・間隔にそろえる。",path:"M5 22H17C22 22 22 10 28 10S34 34 40 34S46 10 52 10S58 34 64 34S70 22 76 22H85"}
+];
+function miniPath(d,cls="diagram-ideal"){return '<path class="'+cls+'" d="'+d+'"/>'}
 function diagram(key,contrast=false){
- const goal={pitch:"M4 30H24V18H45V8H66V22H86",stability:"M4 22H86",long_tone:"M4 22H86",dynamics:"M4 27Q17 27 24 20T42 10T60 19T86 27",technique:"M4 22H18Q24 7 30 22T42 22T54 22T66 22T78 22L86 22"}[key];
- const caution={pitch:"M4 36H24V24H45V14H66V27H86",stability:"M4 22Q10 9 17 22T31 22T45 22T59 22T73 22T86 22",long_tone:"M4 22H43Q56 22 66 33",dynamics:"M4 22H86",technique:"M4 24Q10 4 18 28T33 14T48 29Q57 8 63 23T86 28"}[key];
- return '<svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true"><path class="diagram-guide" d="'+goal+'"/><path class="diagram-ideal" d="'+goal+'"/>'+(contrast&&key!=="technique"?'<path class="diagram-example" d="'+caution+'"/>':"")+'</svg>';
+ let body="";
+ if(key==="pitch"){
+  body=miniPath("M5 30H23M28 19H44M49 10H64M69 23H85","diagram-guide")+
+    miniPath("M5 30H20Q24 30 28 19H41Q45 19 49 10H61Q65 10 69 23H85");
+  if(contrast)body+=miniPath("M5 36H20Q24 36 28 25H41Q45 25 49 16H61Q65 16 69 29H85","diagram-example");
+ }else if(key==="stability"){
+  body=miniPath("M5 22H85","diagram-reference")+miniPath("M5 24Q13 19 22 22T39 22T56 22T73 22H85");
+  if(contrast)body+=miniPath("M5 22Q10 10 15 22T27 22T39 22T51 22T63 22T75 22T85 22","diagram-example");
+ }else if(key==="long_tone"){
+  body=miniPath("M5 22H85","diagram-guide")+miniPath("M5 22H85")+
+   '<circle class="diagram-endpoint" cx="5" cy="22" r="1.85"/><circle class="diagram-endpoint" cx="85" cy="22" r="1.85"/>';
+  if(contrast)body+=miniPath("M5 22H38Q49 22 64 32","diagram-example");
+ }else if(key==="dynamics"){
+  const heights=[2,4,6,10,15,17,12,6,3,7,12,17,13,7];
+  body=heights.map((h,i)=>miniPath("M"+(6+i*6)+" "+(22-h)+"V"+(22+h))).join("");
+  if(contrast)body+=miniPath("M5 22H85","diagram-example");
+ }else{
+  body=miniPath("M5 22H85","diagram-reference")+miniPath(techniqueExamples[2].path);
+ }
+ return '<svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+body+'</svg>';
+}
+function techniqueGuide(){
+ return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div><span><b>'+t.name+'</b><small>'+t.desc+'</small><small>'+t.tip+'</small></span><svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+miniPath(t.name==="しゃくり"?"M5 9H85":t.name==="こぶし"?"M5 25H85":"M5 22H85","diagram-reference")+miniPath(t.path)+'</svg></div>').join("")+'</div>';
 }
 const status={up:["↗","上昇"],down:["↘","低下"],flat:["−","横ばい"]};
 function panel(model,scope,open){
  if(!model.items.some(m=>m.now!==null))return '<section class="section"><h2>各項目の分析</h2><div class="analysis-card analysis-empty">分析できる採点詳細がありません。'+(model.excluded?"（対象外 "+model.excluded+"件）":"")+'</div></section>';
- const single=scope==="song",notice=[model.reference?"採点方式未記録 "+model.reference+"件を参考集計":null,model.excluded?"分析対象外 "+model.excluded+"件":null].filter(Boolean);
- return '<section class="section analysis-section"><div class="analysis-heading"><h2>各項目の分析</h2><small>'+esc(model.label+(single?"":"・比較"+model.compared+"曲"))+'</small></div><div class="analysis-card">'+model.items.map(m=>{
+ const single=scope==="song",one=model.recordCount===1;
+ const label=one?"":model.label+(single?"":"・比較"+model.compared+"曲");
+ // Routine reference data is not called out on every screen, but exclusions
+ // that affect the analysis remain discoverable.
+ const notice=model.excluded?'<details class="analysis-quality"><summary>分析対象外 '+model.excluded+'件</summary><p>配点・総合得点の不整合や採点方式の違いがある記録は、この分析から除外しています。採点方式未記録のうち整合する記録'+(model.reference?'（'+model.reference+'件）':'')+'は参考として含めます。</p></details>':"";
+ return '<section class="section analysis-section"><div class="analysis-heading"><h2>各項目の分析</h2>'+(label?'<small>'+esc(label)+'</small>':"")+'</div><div class="analysis-card">'+model.items.map(m=>{
   const expanded=open===m.key,st=status[m.trend]??["",m.referenceComparison?"参考":"比較なし"];
-  return '<button type="button" class="analysis-metric" data-analysis-metric="'+m.key+'" aria-expanded="'+expanded+'"><span class="analysis-metric-label"><b>'+m.name+'</b><small>'+points(m.now)+' / '+m.max+'点</small></span>'+diagram(m.key)+'<span class="analysis-metric-result"><strong>'+percent(m.now,m.max)+'</strong><small class="analysis-status '+(m.trend??"")+'"><span aria-hidden="true">'+st[0]+'</span> '+st[1]+'</small></span><span class="analysis-chevron" aria-hidden="true">⌄</span></button>'+
-   (expanded?'<div class="analysis-expanded"><p>'+m.meaning+'</p>'+(m.key!=="technique"?'<div class="analysis-contrast">'+diagram(m.key,true)+'<div><small class="analysis-good">実線：'+m.good+'</small><small>破線：'+m.bad+'</small></div></div>':"")+
-   (m.delta!==null?'<div class="analysis-comparison"><small>'+(single?(m.sameDay?"同日の参考比較":m.referenceComparison?"初回・最終回（参考）":"比較各"+model.k+"回"):"比較対象 "+m.compareCount+"曲")+'</small><div><span>以前 <b>'+points(m.before)+'</b></span><span>→</span><span>最近 <b>'+points(m.after)+'</b></span><strong>'+signed(m.delta)+'点</strong></div></div>':'<p class="analysis-note">比較できる記録がまだありません。</p>')+
-   '<div class="analysis-tip"><b>練習のコツ</b><p>'+m.tip+'</p></div></div>':"");
- }).join("")+'<p class="analysis-note analysis-diagram-note">図は歌い方のイメージ</p>'+(notice.length?'<p class="analysis-note analysis-diagram-note">'+esc(notice.join("・"))+'</p>':"")+'</div></section>';
+  return '<button type="button" class="analysis-metric" data-analysis-metric="'+m.key+'" aria-expanded="'+expanded+'"><span class="analysis-metric-label"><b>'+m.name+'</b><small>'+points(m.now)+' / '+m.max+'点</small></span>'+diagram(m.key)+'<span class="analysis-metric-result"><strong>'+percent(m.now,m.max)+'</strong>'+(!one?'<small class="analysis-status '+(m.trend??"")+'"><span aria-hidden="true">'+st[0]+'</span> '+st[1]+'</small>':"")+'</span><span class="analysis-chevron" aria-hidden="true">⌄</span></button>'+
+   (expanded?'<div class="analysis-expanded"><p>'+m.meaning+'</p>'+(m.key!=="technique"?'<div class="analysis-contrast">'+diagram(m.key,true)+'<div><small class="analysis-good">実線：'+m.good+'</small><small>破線：'+m.bad+'</small></div></div>':techniqueGuide())+
+   (m.delta!==null?'<div class="analysis-comparison"><small>'+(single?(m.sameDay?"同日の参考比較":m.referenceComparison?"初回・最終回（参考）":"比較各"+model.k+"回"):"比較対象 "+m.compareCount+"曲")+'</small><div><span>以前 <b>'+points(m.before)+'</b></span><span>→</span><span>最近 <b>'+points(m.after)+'</b></span><strong>'+signed(m.delta)+'点</strong></div></div>':(!one?'<p class="analysis-note">比較できる記録がまだありません。</p>':""))+
+   (m.key!=="technique"?'<div class="analysis-tip"><b>練習のコツ</b><p>'+m.tip+'</p></div>':"")+'</div>':"");
+ }).join("")+notice+'</div></section>';
 }
 function practicePanel(model){
  const m=model.practice;
- return '<section class="section"><h2>練習ポイント</h2><div class="analysis-card analysis-practice">'+(m?'<div class="analysis-practice-top"><strong>'+m.name+'</strong><div><b>'+points(m.gap)+'点</b><small>項目別の上位3回平均との差</small></div></div><p>'+m.tip+'</p>':'<p class="analysis-note">優先課題を判断できるほどの記録や得点差がありません。</p>')+'</div></section>';
-}
-function tendency(rows,key){
- const map=new Map();for(const r of rows){const v=r.scoringDetails?.[key];if(v!=null&&v!=="")map.set(String(v),(map.get(String(v))??0)+1)}
- return [...map].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ja")).map(([v,n])=>esc(v)+" "+n+"回").join("・")||"—";
-}
-function techniquePanel(model,open){
- const val=(rows,key)=>{const m=mean(rows.map(r=>num(r.scoringDetails?.[key])).filter(x=>x!==null));return m==null?"—":m.toFixed(1)+"回"};
- const has=model.valid.length>0;
- return '<section class="section"><div class="analysis-card"><button type="button" class="analysis-tech-trigger" data-analysis-tech aria-expanded="'+open+'"><b>テクニック詳細</b><span class="analysis-chevron">⌄</span></button>'+
- (open?'<div class="analysis-tech-body">'+(has?'<div class="analysis-tech-table"><div><span>項目</span><span>'+esc(model.label)+'</span><span>高得点'+model.top.length+'回平均</span></div>'+
- counts.map(([key,name])=>'<div><b>'+name+'</b><span>'+val(model.current,key)+'</span><span>'+val(model.top,key)+'</span></div>').join("")+'</div><div class="analysis-tendency">'+kinds.slice(0,2).map(([key,name])=>'<div><span>ビブラートの'+name+'</span><b>'+tendency(model.current,key)+'</b></div>').join("")+'</div><p class="analysis-note">回数の多さだけで上手さは判断できません。</p>':'<p class="analysis-note">採点詳細がありません。</p>')+
- '<div class="analysis-tech-defs">'+[["こぶし","音の高さを瞬間的に変化させる","M4 28H30Q38 28 45 10Q52 4 59 16Q66 28 76 28H86"],["しゃくり","低い音から目標の高さに滑らかに上げる","M4 33H23Q40 33 54 13Q60 9 73 9H86"],["ビブラート","音の高さを周期的に揺らす","M4 22H18Q24 7 30 22T42 22T54 22T66 22T78 22L86 22"]].map(([name,desc,path])=>'<div><span><b>'+name+'</b><small>'+desc+'</small></span><svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true"><path class="diagram-ideal" d="'+path+'"/></svg></div>').join("")+'</div></div>':"")+'</div></section>';
+ if(!m)return "";
+ const history=m.basis==="history";
+ return '<section class="section"><h2>練習ポイント</h2><div class="analysis-card analysis-practice"><div class="analysis-practice-top"><strong>'+m.name+'</strong><div><b>'+(history?points(m.gap)+'点':percent(m.now,m.max))+'</b><small>'+(history?'項目別の上位3回平均との差':'達成率と配点から選出')+'</small></div></div><p>'+m.tip+'</p></div></section>';
 }
 function recordDetail(r){
  const d=r.scoringDetails;
  if(!d)return '<p class="analysis-note">採点詳細がありません。</p>';
- return '<div class="analysis-record-values">'+metrics.map(m=>'<div><span>'+m.name+'</span><b>'+(num(d[m.key])===null?"—":num(d[m.key]).toFixed(3)+"点")+'</b></div>').join("")+
- counts.map(([key,name])=>'<div><span>'+name+'</span><b>'+(num(d[key])===null?"—":num(d[key])+"回")+'</b></div>').join("")+
- kinds.map(([key,name])=>'<div><span>ビブラートの'+name+'</span><b>'+esc(d[key]??"—")+'</b></div>').join("")+'</div>';
+ const compatible=eligibility(r)!=="excluded";
+ return '<div class="analysis-record-group"><h3>採点内訳</h3><div class="analysis-record-values">'+metrics.map(m=>'<div><span>'+m.name+'</span><span class="analysis-record-score"><b>'+(num(d[m.key])===null?"—":num(d[m.key]).toFixed(3)+(compatible?"":"点"))+'</b>'+(compatible?' <small>/ '+m.max+'点</small>':"")+'</span></div>').join("")+'</div></div>'+
+ '<div class="analysis-record-group"><h3>テクニック内訳</h3><div class="analysis-record-grid">'+counts.map(([key,name])=>'<div><small>'+name+'</small><b>'+(num(d[key])===null?"—":num(d[key])+'<small>回</small>')+'</b></div>').join("")+'</div>'+
+ '<div class="analysis-vibrato"><h4>ビブラートの特徴</h4><div class="analysis-record-grid">'+kinds.map(([key,name])=>'<div><small>'+name+'</small><b>'+esc(d[key]??"—")+'</b></div>').join("")+'</div></div></div>';
 }
-const api={metrics,eligibility,songModel,aggregate,daily,trendOf,panel,practicePanel,techniquePanel,recordDetail};
+const api={metrics,eligibility,songModel,aggregate,daily,trendOf,panel,practicePanel,recordDetail};
 root.KaraokeAnalysis=api;
 if(typeof module!=="undefined")module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
