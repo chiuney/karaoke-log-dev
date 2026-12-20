@@ -13,10 +13,10 @@ const rankEscape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const hs={open:{},mode:"plays",artist:null,scroll:0};
 const hx=rankEscape, hd=r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||"")), ho=(a,b)=>String(a.date||"").localeCompare(String(b.date||""))||a.id-b.id, averageScore=rs=>rs.reduce((a,r)=>a+r.score,0)/rs.length;
 const hn=(a,b)=>{const cmp=(x,y)=>Number(!/^[a-z]/i.test(x))-Number(!/^[a-z]/i.test(y))||x.localeCompare(y,"ja");return cmp(a.artist,b.artist)||cmp(a.song||"",b.song||"")};
+function groupBy(items,key){const map=new Map();for(const item of items){const k=key(item);if(!map.has(k))map.set(k,[]);map.get(k).push(item)}return map}
 function homeData(input){
  const valid=input.filter(r=>Number.isFinite(r.score)&&r.score>=0&&r.score<=100&&!["0","false"].includes(String(r.displayFlag??r.display_flag??r.visible??r.show??r["表示フラグ"]??1)));
- const date=valid.filter(hd).map(r=>r.date).sort().at(-1)||"",map=new Map(),fresh=[],best=[],growth=[],stable=[];
- valid.forEach(r=>{const k=JSON.stringify([r.artist,r.song]);if(!map.has(k))map.set(k,[]);map.get(k).push(r)});
+ const date=valid.filter(hd).map(r=>r.date).sort().at(-1)||"",map=groupBy(valid,analysisKey),fresh=[],best=[],growth=[],stable=[];
  const all=[...map.values()].map(rs=>{rs.sort(ho);return {song:rs[0].song,artist:rs[0].artist,rs,count:rs.length,max:Math.max(...rs.map(r=>r.score)),avg:averageScore(rs)}});
  all.forEach(s=>{const today=s.rs.filter(r=>hd(r)&&r.date===date),prior=s.rs.filter(r=>hd(r)&&r.date<date);
  if(today.length){if(!prior.length){if(s.rs.every(hd))fresh.push({...s,first:today[0]})}else{const old=Math.max(...prior.map(r=>r.score)),now=Math.max(...today.map(r=>r.score));if(now>old)best.push({...s,old,now,delta:now-old})}}
@@ -38,7 +38,7 @@ function hbins(all){const bins=new Map();all.forEach(s=>{for(const [k,v] of [["m
 function hdist(all){if(!all.length)return "<div class='zero'>0曲</div>";const bins=dashboardCache.bins,lo=Math.min(...bins.keys()),hi=Math.max(...bins.keys()),n=hi-lo+1,w=286/n,top=Math.max(1,...[...bins.values()].flatMap(b=>[b.m,b.a])),y=v=>158-v/top*125;
 return "<div class='legend'><span><b style='color:#507c6b'>■</b> 最高得点</span><span><b style='color:#91a89c'>■</b> 通算平均点</span></div><svg viewBox='0 0 320 190'><text x='2' y='12' font-size='9' fill='#687971'>曲数</text>"+[...new Set([0,Math.ceil(top/2),top])].map(v=>"<line x1='25' x2='315' y1='"+y(v)+"' y2='"+y(v)+"' stroke='#dce4df'/><text x='21' y='"+(y(v)+3)+"' font-size='9' text-anchor='end' fill='#687971'>"+v+"</text>").join("")+Array.from({length:n},(_,i)=>{const b=bins.get(lo+i)||{m:0,a:0},x=27+i*w;return "<g role='button' tabindex='0' data-htip='dist' data-hv='"+(lo+i)+"点帯：最高得点 "+b.m+"曲／通算平均点 "+b.a+"曲'><rect x='"+x+"' y='22' width='"+w+"' height='140' fill='transparent'/><rect x='"+(x+w*.08)+"' y='"+y(b.m)+"' width='"+w*.4+"' height='"+(158-y(b.m))+"' fill='#507c6b'/><rect x='"+(x+w*.52)+"' y='"+y(b.a)+"' width='"+w*.4+"' height='"+(158-y(b.a))+"' fill='#b9ccc0'/>"+["m","a"].map((k,j)=>b[k]?"<text x='"+(x+w*(j?.72:.28))+"' y='"+(y(b[k])-3)+"' font-size='"+Math.min(8,w*.38)+"' text-anchor='middle' fill='#687971'>"+b[k]+"</text>":"").join("")+"<text x='"+(x+w/2)+"' y='173' font-size='"+Math.min(9,w*.65)+"' text-anchor='middle' fill='#687971'>"+(lo+i)+"</text></g>"}).join("")+"<text x='315' y='188' font-size='9' text-anchor='end' fill='#687971'>得点帯</text></svg><div class='tip' data-hout='dist'></div>"}
 function hcolor(name){let h=0;for(const c of name)h=(Math.imul(h,31)+c.codePointAt(0))>>>0;return h%360}
-function hgroups(all,plays){const map=new Map();all.forEach(s=>{if(!map.has(s.artist))map.set(s.artist,[]);map.get(s.artist).push(s)});return [...map].map(([artist,ss])=>({artist,ss:ss.sort((a,b)=>(plays?b.count-a.count:0)||hn(a,b)),v:ss.reduce((a,s)=>a+(plays?s.count:1),0)})).sort((a,b)=>b.v-a.v||hn(a,b))}
+function hgroups(all,plays){const map=groupBy(all,s=>s.artist);return [...map].map(([artist,ss])=>({artist,ss:ss.sort((a,b)=>(plays?b.count-a.count:0)||hn(a,b)),v:ss.reduce((a,s)=>a+(plays?s.count:1),0)})).sort((a,b)=>b.v-a.v||hn(a,b))}
 function hdonut(all){if(!all.length)return "<div class='zero'>0曲</div>";const plays=hs.mode==="plays",groups=dashboardCache.donut[hs.mode],total=dashboardCache.donutTotal[hs.mode],isSmall=g=>Number((g.v/total*100).toFixed(1))<=2,small=groups.filter(isSmall),other={artist:"その他",key:"__home_other__",v:small.reduce((a,g)=>a+g.v,0),ss:[]},chart=groups.filter(g=>!isSmall(g)).concat(small.length?[other]:[]),selected=hs.artist===other.key?(small.length?other:null):chart.find(g=>g.artist===hs.artist),unit=plays?"回":"曲";let pos=0,outer=0;
 if(selected&&chart.indexOf(selected)>=3)hs.open.artists=true;
 const arc=(r,width,start,v,color,g)=>{const c=2*Math.PI*r,len=v/total*c,d=Math.max(0,len-Math.min(1,len*.12));return "<circle role='button' tabindex='0' aria-label='"+hx(g.artist)+"' data-ha='"+hx(g.key||g.artist)+"' cx='160' cy='145' r='"+r+"' fill='none' stroke='"+color+"' stroke-width='"+width+"' stroke-dasharray='"+d+" "+(c-d)+"' stroke-dashoffset='"+(-start/total*c)+"' transform='rotate(-90 160 145)' opacity='"+(!selected||selected===g||(g===other&&small.includes(selected))?1:.18)+"'/>"};
@@ -308,8 +308,8 @@ function rebuildDashboard(){
   const previous=state.selected;
   records=allRecords.filter(r=>r.isVisible);
   hiddenRecords=allRecords.filter(r=>!r.isVisible);
-  const group=(key)=>{const map=new Map();for(const r of records){const k=key(r);if(!map.has(k))map.set(k,[]);map.get(k).push(r)}return [...map.values()]};
-  songs=group(r=>JSON.stringify([r.artist,r.song])).map(rs=>rankStats({artist:rs[0].artist,song:rs[0].song,records:rs,max:Math.max(...rs.map(r=>r.score))}));
+  const group=key=>[...groupBy(records,key).values()];
+  songs=group(analysisKey).map(rs=>rankStats({artist:rs[0].artist,song:rs[0].song,records:rs,max:Math.max(...rs.map(r=>r.score))}));
   artists=group(r=>r.artist).map(rs=>rankStats({artist:rs[0].artist,records:rs,max:Math.max(...rs.map(r=>r.score))}));
   const sorted=items=>Object.fromEntries(["max","avg","count"].map(key=>[key,rankItems(items,key)]));
   const artistSongs=new Map(artists.map(a=>[a.artist,sorted(songs.filter(s=>s.artist===a.artist))]));
