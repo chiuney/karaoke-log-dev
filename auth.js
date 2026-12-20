@@ -38,12 +38,14 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
 }
-async function loadRecords(){
+async function loadRecords(expectedGeneration=generation){
   // list_my_records is restricted server-side to the active authenticated owner.
   // It includes sung_at/source_order and visibility, unlike get_dashboard_records.
   const rows=[];let after=0;
   for(;;){
+    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
     const page=await rpc('list_my_records',{after_no:after,page_size:200});
+    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
     if(!Array.isArray(page))throw Error('履歴の形式が不正です');
     rows.push(...page);
     if(page.length<200)break;
@@ -70,7 +72,7 @@ async function refresh(session){
     // Successful execution confirms formal membership; null is valid for no profile yet.
     if(!wasReady)await rpc('get_my_profile');
     if(g!==generation)return;
-    const rows=await loadRecords();
+    const rows=await loadRecords(g);
     if(g!==generation)return;
     if(!wasReady){
       // A successful admin-only read is a permission check; do not retain the result.
