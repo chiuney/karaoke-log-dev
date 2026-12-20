@@ -9,18 +9,19 @@ function bestDate(r){return r.records.filter(x=>x.score===r.max&&/^\d{4}-\d{2}-\
 function rankScore(r,showBestDate){let date=showBestDate?bestDate(r):"";return date?"<span class='score home-best-score'>"+fmt(r.max)+"<small>"+displayDate(date)+"</small></span>":"<span class='score'>"+fmt(r.max)+"</span>"}
 function table(rs,k,showBestDate=false){return "<div class='table'>"+rs.map((r,i)=>"<div class='row'><span class='rank'>"+(i+1)+"</span><div class='primary'><b>"+rankEscape(k==="song"?r.song:r.artist)+"</b><small>"+(k==="song"?rankEscape(r.artist)+" · "+r.records.length+"回":r.records.length+"曲")+"</small></div>"+rankScore(r,showBestDate)+"</div>").join("")+"</div>"}
 
+const rankEscape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hs={open:{},mode:"plays",artist:null,scroll:0};
-const hx=v=>rankEscape(v), hd=r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||"")), ho=(a,b)=>String(a.date||"").localeCompare(String(b.date||""))||a.id-b.id, hav=rs=>rs.reduce((a,r)=>a+r.score,0)/rs.length;
+const hx=rankEscape, hd=r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||"")), ho=(a,b)=>String(a.date||"").localeCompare(String(b.date||""))||a.id-b.id, averageScore=rs=>rs.reduce((a,r)=>a+r.score,0)/rs.length;
 const hn=(a,b)=>{const cmp=(x,y)=>Number(!/^[a-z]/i.test(x))-Number(!/^[a-z]/i.test(y))||x.localeCompare(y,"ja");return cmp(a.artist,b.artist)||cmp(a.song||"",b.song||"")};
 function homeData(input){
  const valid=input.filter(r=>Number.isFinite(r.score)&&r.score>=0&&r.score<=100&&!["0","false"].includes(String(r.displayFlag??r.display_flag??r.visible??r.show??r["表示フラグ"]??1)));
  const date=valid.filter(hd).map(r=>r.date).sort().at(-1)||"",map=new Map(),fresh=[],best=[],growth=[],stable=[];
  valid.forEach(r=>{const k=JSON.stringify([r.artist,r.song]);if(!map.has(k))map.set(k,[]);map.get(k).push(r)});
- const all=[...map.values()].map(rs=>{rs.sort(ho);return {song:rs[0].song,artist:rs[0].artist,rs,count:rs.length,max:Math.max(...rs.map(r=>r.score)),avg:hav(rs)}});
+ const all=[...map.values()].map(rs=>{rs.sort(ho);return {song:rs[0].song,artist:rs[0].artist,rs,count:rs.length,max:Math.max(...rs.map(r=>r.score)),avg:averageScore(rs)}});
  all.forEach(s=>{const today=s.rs.filter(r=>hd(r)&&r.date===date),prior=s.rs.filter(r=>hd(r)&&r.date<date);
  if(today.length){if(!prior.length){if(s.rs.every(hd))fresh.push({...s,first:today[0]})}else{const old=Math.max(...prior.map(r=>r.score)),now=Math.max(...today.map(r=>r.score));if(now>old)best.push({...s,old,now,delta:now-old})}}
- const last=s.rs.slice(-5);if(s.count>=10){const recent=hav(last),before=hav(s.rs.slice(-10,-5));if(recent>before)growth.push({...s,recent,before,delta:recent-before,ten:s.rs.slice(-10)})}
- if(s.count>=5){const min=Math.min(...last.map(r=>r.score)),max5=Math.max(...last.map(r=>r.score));stable.push({...s,min,max5,recent:hav(last),range:max5-min})}});
+ const last=s.rs.slice(-5);if(s.count>=10){const recent=averageScore(last),before=averageScore(s.rs.slice(-10,-5));if(recent>before)growth.push({...s,recent,before,delta:recent-before,ten:s.rs.slice(-10)})}
+ if(s.count>=5){const min=Math.min(...last.map(r=>r.score)),max5=Math.max(...last.map(r=>r.score));stable.push({...s,min,max5,recent:averageScore(last),range:max5-min})}});
  fresh.sort((a,b)=>ho(a.first,b.first)||hn(a,b));best.sort((a,b)=>b.delta-a.delta||hn(a,b));growth.sort((a,b)=>b.delta-a.delta||hn(a,b));stable.sort((a,b)=>b.min-a.min||b.recent-a.recent||hn(a,b));
  return {all,date,fresh,best,growth,stable,plays:valid.filter(r=>hd(r)&&r.date===date).length};
 }
@@ -54,8 +55,7 @@ app.querySelectorAll("[data-htip]").forEach(b=>{b.onclick=()=>{const o=app.query
 }
 
 const rankingState={mode:"song",sort:{song:"max",artist:"max"},expanded:null};
-const rankEscape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function rankStats(r){return {...r,avg:r.records.reduce((a,x)=>a+x.score,0)/r.records.length,count:r.records.length,unique:new Set(r.records.map(x=>x.song)).size,date:bestDate(r)}}
+function rankStats(r){return {...r,avg:averageScore(r.records),count:r.records.length,unique:new Set(r.records.map(x=>x.song)).size,date:bestDate(r)}}
 function rankItems(items,sort){return items.slice().sort((a,b)=>b[sort]-a[sort]||String(a.song||a.artist).localeCompare(String(b.song||b.artist),"ja")||a.artist.localeCompare(b.artist,"ja"))}
 function rankingRow(r,i,mode,sort,child=false){
   const parent=mode==="artist"&&!child,open=parent&&rankingState.expanded===r.artist,active=k=>sort===k?" is-metric":"";
@@ -75,7 +75,7 @@ function bindRanking(){
   app.querySelectorAll("[data-rank-sort]").forEach(b=>b.onclick=()=>{rankingState.sort[rankingState.mode]=b.dataset.rankSort;render()});
   app.querySelectorAll("[data-rank-artist]").forEach(b=>b.onclick=()=>{rankingState.expanded=rankingState.expanded===b.dataset.rankArtist?null:b.dataset.rankArtist;render()});
 }
-function chart(rs,byDate=false,average=rs.reduce((sum,r)=>sum+r.score,0)/rs.length){
+function chart(rs,byDate=false,average=averageScore(rs)){
   if(!rs.length)return "";
   let lo=Math.floor(Math.min(average,...rs.map(r=>r.score))-1),hi=Math.ceil(Math.max(average,...rs.map(r=>r.score))+1),w=320,h=150,p=24,x=i=>p+i*(w-p*2)/Math.max(1,rs.length-1),y=s=>h-p-(s-lo)/(hi-lo)*(h-p*2),pts=rs.map((r,i)=>x(i)+","+y(r.score)).join(" ");
   const averageY=y(average),gridMid=Math.abs(averageY-h/2)>4?"<line class='grid' x1='"+p+"' y1='"+(h/2)+"' x2='"+(w-p)+"' y2='"+(h/2)+"'/>":"";
@@ -319,7 +319,7 @@ function rebuildDashboard(){
     s.chartHtml=s.records.length>1?chart(s.records,false,s.avg):"";s.analysisModel=KaraokeAnalysis.songModel(s.records);
     s.detailRows=s.records.map((r,i)=>({r,i})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||""))||b.i-a.i);
   }
-  const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs),avg=rs.length?rs.reduce((a,r)=>a+r.score,0)/rs.length:0;return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg,unique:ss.length,chart:days.length?chart(days,true,avg):""}};
+  const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs),avg=rs.length?averageScore(rs):0;return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg,unique:ss.length,chart:days.length?chart(days,true,avg):""}};
   const analysisArtists=artists.map(a=>a.artist).sort((a,b)=>a.localeCompare(b,"ja"));
   const analysisByArtist=new Map(artists.map(a=>[a.artist,analysisGroup(songs.filter(s=>s.artist===a.artist),a.records)]));
   const analysisAll=analysisGroup(songs,records);
