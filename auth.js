@@ -7,6 +7,12 @@ const inviteKey='karaokeInviteV13';
 const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
+let loadingUser=null, observedMarker=null, visibilityWriting=false;
+const markerKey=uid=>'karaokeDataChangeV1:'+uid;
+function dataMarker(uid){try{return localStorage.getItem(markerKey(uid))}catch{return null}}
+function checkDirty(){
+  if(ready&&currentUser&&document.visibilityState==='visible'&&!visibilityWriting&&!loadingUser&&dataMarker(currentUser)!==observedMarker)resume();
+}
 
 async function rpc(name,args){
   const {data,error}=await client.rpc(name,args);
@@ -19,7 +25,7 @@ function closeAccount(){
   el('invite-label').hidden=true;el('copy').hidden=true;el('account-status').textContent='';
 }
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
-  ready=false;closeAccount();window.KaraokeDashboard.clearRecords();
+  ready=false;observedMarker=null;closeAccount();window.KaraokeDashboard.clearRecords();
   app.hidden=true;gate.hidden=false;
   el('auth-status').textContent=message;
   el('login').hidden=!login;el('login').disabled=!login;
@@ -42,25 +48,32 @@ async function loadRecords(){
   return rows;
 }
 async function refresh(session){
-  const g=++generation;
   const uid=session?.user?.id??null;
+  if(uid&&loadingUser===uid)return;
+  const g=++generation;
   if(uid!==currentUser){
     currentUser=uid;
     showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid});
   }
   if(!uid){showGate('Googleアカウントでログインしてください',{login:true});return}
-  if(!ready)showGate('利用権限を確認中…',{logout:true});
+  const wasReady=ready;
+  if(!wasReady)showGate('利用権限を確認中…',{logout:true});
+  loadingUser=uid;
+  const marker=dataMarker(uid);
   try{
     // Successful execution confirms formal membership; null is valid for no profile yet.
-    await rpc('get_my_profile');
+    if(!wasReady)await rpc('get_my_profile');
     if(g!==generation)return;
     const rows=await loadRecords();
     if(g!==generation)return;
+    if(!wasReady){
+      // A successful admin-only read is a permission check; do not retain the result.
+      el('issue').hidden=true;
+      try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
+    }
+    if(g!==generation)return;
     window.KaraokeDashboard.setRecords(rows);
-    gate.hidden=true;app.hidden=false;ready=true;
-    // A successful admin-only read is a permission check; do not retain the result.
-    el('issue').hidden=true;
-    try{await rpc('list_invitations',{page_size:1});if(g===generation&&ready)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
+    gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
   }catch(e){
     if(g!==generation)return;
     if(e.message==='MEMBERSHIP_REQUIRED'){
@@ -72,8 +85,27 @@ async function refresh(session){
       showGate('データを取得できません。再試行してください。',{retry:true,logout:true});
       console.error('Dashboard load failed:',e.message);
     }
+  }finally{
+    if(g===generation){loadingUser=null;setTimeout(checkDirty,0)}
   }
 }
+window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
+  if(!ready||!currentUser||loadingUser||visibilityWriting)throw Error('AUTH_REQUIRED');
+  const g=generation,uid=currentUser;
+  visibilityWriting=true;
+  try{
+    const versionResult=await rpc('set_record_visibility',{rid:id,visible,expected_version:version});
+    if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
+    return versionResult;
+  }catch(e){
+    if(g===generation&&['MEMBERSHIP_REQUIRED','AUTH_REQUIRED'].includes(e.message)){
+      generation++;showGate(e.message==='MEMBERSHIP_REQUIRED'?'利用には招待リンクが必要です':'ログイン状態を確認できません',{login:e.message==='AUTH_REQUIRED',logout:true,retry:true});
+    }
+    throw e;
+  }finally{
+    visibilityWriting=false;setTimeout(checkDirty,0);
+  }
+};
 window.KaraokeOpenSettings=()=>{if(ready&&!dialog.open)dialog.showModal()};
 el('close-account').onclick=closeAccount;
 dialog.addEventListener('close',closeAccount);
@@ -90,7 +122,7 @@ async function logout(){
   try{
     const {error}=await client.auth.signOut();
     if(error)throw error;
-    sessionRevision++;currentUser=null;generation++;
+    sessionRevision++;currentUser=null;generation++;loadingUser=null;
     showGate('Googleアカウントでログインしてください',{login:true});
   }catch(e){(ready?el('account-status'):el('auth-status')).textContent='ログアウトできませんでした。再試行してください。'}
   finally{button.disabled=false}
@@ -126,7 +158,7 @@ el('copy').onclick=async()=>{
   catch{el('invite-link').select();el('account-status').textContent='リンクをコピーしてください'}
 };
 async function resume(){
-  if(refreshRunning||document.visibilityState!=='visible')return;
+  if(refreshRunning||loadingUser||visibilityWriting||document.visibilityState!=='visible')return;
   refreshRunning=true;
   const revision=sessionRevision;
   try{
@@ -135,16 +167,17 @@ async function resume(){
     if(error)throw error;
     await refresh(data.session);
   }catch(e){if(revision===sessionRevision)showGate('ログイン状態を確認できません。再試行してください。',{retry:true,login:true,logout:true})}
-  finally{refreshRunning=false}
+  finally{refreshRunning=false;setTimeout(checkDirty,0)}
 }
 el('retry').onclick=resume;
 client.auth.onAuthStateChange((event,session)=>{
   // Do not await another Supabase operation inside this synchronous callback.
-  const revision=++sessionRevision;
   const uid=session?.user?.id??null;
-  if(uid!==currentUser||!uid){generation++;currentUser=uid;showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
-  if(event==='TOKEN_REFRESHED'&&ready&&uid===currentUser)return;
+  if(uid!==currentUser||!uid){sessionRevision++;generation++;currentUser=uid;loadingUser=null;showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
+  const revision=sessionRevision;
+  if(uid&&(ready||loadingUser===uid)){setTimeout(checkDirty,0);return;}
   setTimeout(()=>{if(revision===sessionRevision)refresh(session)},0);
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resume()});
-window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+document.addEventListener('visibilitychange',checkDirty);
+window.addEventListener('pageshow',e=>{if(e.persisted)checkDirty()});
+window.addEventListener('storage',e=>{if(currentUser&&e.key===markerKey(currentUser))checkDirty()});

@@ -82,3 +82,18 @@
   margin-left:var(--space-2);
   color:var(--accent);
 }
+
+/* One action behind each row. Vertical scrolling remains native on touch devices. */
+.history-view-trigger { white-space:nowrap; }
+.history-notice { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.history-notice.is-error { position:static; width:auto; height:auto; margin:var(--space-3) 0 0; overflow:visible; clip-path:none; white-space:normal; color:var(--ink); font-size:var(--font-caption); }
+.history-swipe { position:relative; overflow:hidden; border-top:1px solid var(--line); }
+.history-swipe .history-row { position:relative; width:100%; min-height:var(--control-height); border:0; text-align:left; font:inherit; color:var(--ink); background:var(--card); z-index:1; cursor:pointer; }
+.history-front { touch-action:pan-y; user-select:none; -webkit-user-select:none; transform:translateX(var(--history-offset,0px)); transition:transform .18s ease; }
+.history-swipe.is-open .history-front { --history-offset:-84px; }
+.history-front.is-dragging { transition:none; }
+.history-action { position:absolute; right:0; top:0; bottom:0; width:84px; border:0; background:#677b72; color:#fff; font:inherit; font-size:var(--font-caption); font-weight:var(--font-semibold); cursor:pointer; }
+.history-action.is-restore { background:var(--accent); }
+.history-action:disabled { cursor:default; }
+.history-front:focus-visible,.history-action:focus-visible { outline-offset:-3px; }
+@media(prefers-reduced-motion:reduce) { .history-front { transition:none; } }
