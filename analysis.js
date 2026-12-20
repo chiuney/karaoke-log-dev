@@ -119,7 +119,7 @@ function diagram(key,contrast=false){
  return '<svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+body+'</svg>';
 }
 function techniqueGuide(){
- return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div><span><b>'+t.name+'</b><small>'+t.desc+'</small><small>'+t.tip+'</small></span><svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+miniPath(t.name==="しゃくり"?"M5 9H85":t.name==="こぶし"?"M5 25H85":"M5 22H85","diagram-reference")+miniPath(t.path)+'</svg></div>').join("")+'</div>';
+ return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div class="analysis-contrast"><svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+miniPath(t.name==="しゃくり"?"M5 9H85":t.name==="こぶし"?"M5 25H85":"M5 22H85","diagram-reference")+miniPath(t.path)+'</svg><div><b>'+t.name+'</b><small>'+t.desc+'</small><small>'+t.tip+'</small></div></div>').join("")+'</div>';
 }
 const status={up:["↗","上昇"],down:["↘","低下"],flat:["−","横ばい"]};
 function panel(model,scope,open){

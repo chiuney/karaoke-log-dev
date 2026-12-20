@@ -75,9 +75,12 @@ function bindRanking(){
   app.querySelectorAll("[data-rank-sort]").forEach(b=>b.onclick=()=>{rankingState.sort[rankingState.mode]=b.dataset.rankSort;render()});
   app.querySelectorAll("[data-rank-artist]").forEach(b=>b.onclick=()=>{rankingState.expanded=rankingState.expanded===b.dataset.rankArtist?null:b.dataset.rankArtist;render()});
 }
-function chart(rs,byDate=false){
-  let lo=Math.floor(Math.min(...rs.map(r=>r.score))-1),hi=Math.ceil(Math.max(...rs.map(r=>r.score))+1),w=320,h=150,p=24,x=i=>p+i*(w-p*2)/Math.max(1,rs.length-1),y=s=>h-p-(s-lo)/(hi-lo)*(h-p*2),pts=rs.map((r,i)=>x(i)+","+y(r.score)).join(" ");
-  return "<div class='chart'><svg viewBox='0 0 "+w+" "+h+"' role='group' aria-label='"+(byDate?"日別平均点":"得点推移")+"'><line class='grid' x1='"+p+"' y1='"+p+"' x2='"+(w-p)+"' y2='"+p+"'/><line class='grid' x1='"+p+"' y1='"+(h/2)+"' x2='"+(w-p)+"' y2='"+(h/2)+"'/><line class='grid' x1='"+p+"' y1='"+(h-p)+"' x2='"+(w-p)+"' y2='"+(h-p)+"'/><polyline class='trend' points='"+pts+"'/>"+rs.map((r,i)=>"<g class='chart-point' role='button' tabindex='0' aria-pressed='false' aria-label='"+(byDate?rankEscape(displayDate(r.date))+" 平均点":(i+1)+"回目")+" "+fmt(r.score)+"点' data-chart-score='"+fmt(r.score)+"' data-chart-x='"+x(i)+"' data-chart-y='"+y(r.score)+"'><circle class='point-hit' cx='"+x(i)+"' cy='"+y(r.score)+"' r='16'/><circle class='point' cx='"+x(i)+"' cy='"+y(r.score)+"' r='3'/></g><text class='axis' x='"+x(i)+"' y='"+(h-5)+"' text-anchor='middle'>"+(byDate?((i===0||i===rs.length-1||i%Math.max(1,Math.ceil(rs.length/5))===0)?rankEscape(r.date.slice(5).replace("-","/")):""):(i+1))+"</text>").join("")+"<g class='chart-tooltip' visibility='hidden' pointer-events='none'><rect width='70' height='23' rx='6'/><text x='35' y='15.5' text-anchor='middle'></text></g></svg></div>"
+function chart(rs,byDate=false,average=rs.reduce((sum,r)=>sum+r.score,0)/rs.length){
+  if(!rs.length)return "";
+  let lo=Math.floor(Math.min(average,...rs.map(r=>r.score))-1),hi=Math.ceil(Math.max(average,...rs.map(r=>r.score))+1),w=320,h=150,p=24,x=i=>p+i*(w-p*2)/Math.max(1,rs.length-1),y=s=>h-p-(s-lo)/(hi-lo)*(h-p*2),pts=rs.map((r,i)=>x(i)+","+y(r.score)).join(" ");
+  const averageY=y(average),gridMid=Math.abs(averageY-h/2)>4?"<line class='grid' x1='"+p+"' y1='"+(h/2)+"' x2='"+(w-p)+"' y2='"+(h/2)+"'/>":"";
+  const averageLine="<line class='chart-average-line' x1='"+p+"' y1='"+averageY+"' x2='"+(w-p)+"' y2='"+averageY+"'/><text class='chart-average-label' x='"+(w-p+3)+"' y='"+averageY+"' dominant-baseline='middle'>平均</text>";
+  return "<div class='chart'><svg viewBox='0 0 "+w+" "+h+"' role='group' aria-label='"+(byDate?"日別平均点":"得点推移")+"、平均 "+fmt(average)+"点'><line class='grid' x1='"+p+"' y1='"+p+"' x2='"+(w-p)+"' y2='"+p+"'/>"+gridMid+"<line class='grid' x1='"+p+"' y1='"+(h-p)+"' x2='"+(w-p)+"' y2='"+(h-p)+"'/>"+averageLine+"<polyline class='trend' points='"+pts+"'/>"+rs.map((r,i)=>"<g class='chart-point' role='button' tabindex='0' aria-pressed='false' aria-label='"+(byDate?rankEscape(displayDate(r.date))+" 平均点":(i+1)+"回目")+" "+fmt(r.score)+"点' data-chart-score='"+fmt(r.score)+"' data-chart-x='"+x(i)+"' data-chart-y='"+y(r.score)+"'><circle class='point-hit' cx='"+x(i)+"' cy='"+y(r.score)+"' r='16'/><circle class='point' cx='"+x(i)+"' cy='"+y(r.score)+"' r='3'/></g><text class='axis' x='"+x(i)+"' y='"+(h-5)+"' text-anchor='middle'>"+(byDate?((i===0||i===rs.length-1||i%Math.max(1,Math.ceil(rs.length/5))===0)?rankEscape(r.date.slice(5).replace("-","/")):""):(i+1))+"</text>").join("")+"<g class='chart-tooltip' visibility='hidden' pointer-events='none'><rect width='70' height='23' rx='6'/><text x='35' y='15.5' text-anchor='middle'></text></g></svg></div>"
 }
 function bindChart(){
   const svg=app.querySelector(".chart svg");if(!svg)return;
@@ -304,10 +307,10 @@ function rebuildDashboard(){
   const home=homeData(records),donut={plays:hgroups(home.all,true),songs:hgroups(home.all,false)};
   const detailOptions=songs.slice().sort((x,y)=>x.artist.localeCompare(y.artist,"ja")||x.song.localeCompare(y.song,"ja"));
   for(const s of detailOptions){
-    s.chartHtml=s.records.length>1?chart(s.records):"";s.analysisModel=KaraokeAnalysis.songModel(s.records);
+    s.chartHtml=s.records.length>1?chart(s.records,false,s.avg):"";s.analysisModel=KaraokeAnalysis.songModel(s.records);
     s.detailRows=s.records.map((r,i)=>({r,i})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||""))||b.i-a.i);
   }
-  const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs);return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg:rs.length?rs.reduce((a,r)=>a+r.score,0)/rs.length:0,unique:ss.length,chart:days.length?chart(days,true):""}};
+  const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs),avg=rs.length?rs.reduce((a,r)=>a+r.score,0)/rs.length:0;return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg,unique:ss.length,chart:days.length?chart(days,true,avg):""}};
   const analysisArtists=artists.map(a=>a.artist).sort((a,b)=>a.localeCompare(b,"ja"));
   const analysisByArtist=new Map(artists.map(a=>[a.artist,analysisGroup(songs.filter(s=>s.artist===a.artist),a.records)]));
   const analysisAll=analysisGroup(songs,records);

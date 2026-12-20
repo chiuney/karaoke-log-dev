@@ -7,7 +7,7 @@
 .analysis-heading{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)}
 .analysis-heading small{color:var(--muted);font-size:var(--font-caption);white-space:nowrap}
 .analysis-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden}
-.analysis-metric{width:100%;display:grid;grid-template-columns:minmax(100px,1fr) minmax(56px,86px) minmax(59px,auto) 12px;gap:var(--space-2);align-items:center;text-align:left;padding:var(--space-3);min-height:64px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.analysis-metric{width:100%;display:grid;grid-template-columns:108px minmax(0,1fr) 72px 12px;gap:var(--space-2);align-items:center;text-align:left;padding:var(--space-3);min-height:64px;border:0;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .analysis-metric:not(:first-child){border-top:1px solid var(--line)}
 .analysis-metric-label,.analysis-metric-result{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
 .analysis-metric-label b{font-size:var(--font-body);font-weight:var(--font-semibold)}
@@ -20,6 +20,9 @@
 .analysis-chevron{color:var(--muted);display:inline-block;text-align:right}
 [aria-expanded=true]>.analysis-chevron{transform:rotate(180deg)}
 .analysis-diagram{display:block;width:100%;height:44px;max-width:90px}
+.analysis-metric>.analysis-diagram{justify-self:center;width:100%;max-width:110px}
+.chart .chart-average-line{stroke:var(--accent);stroke-opacity:.68;stroke-width:1.15;stroke-dasharray:4 3;pointer-events:none}
+.chart .chart-average-label{fill:var(--muted);font-size:9px;pointer-events:none}
 .diagram-guide{fill:none;stroke:var(--line-accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .diagram-reference{fill:none;stroke:var(--line-accent);stroke-width:1;stroke-dasharray:2.5 2.5}
 .diagram-endpoint{fill:var(--accent)}
@@ -43,11 +46,10 @@
 .analysis-practice-top strong,.analysis-practice-top b{color:var(--accent);font-size:var(--font-heading);font-variant-numeric:tabular-nums}
 .analysis-practice-top>div{text-align:right}.analysis-practice-top small{display:block;color:var(--muted);font-size:11px}
 .analysis-tech-defs{display:grid;gap:0}
-.analysis-tech-defs>div{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:var(--space-3);align-items:center;padding:var(--space-2) 0;border-top:1px solid var(--line)}
+.analysis-tech-defs>.analysis-contrast{padding:var(--space-2) 0;border-top:1px solid var(--line)}
 .analysis-tech-defs b,.analysis-tech-defs small{display:block}
 .analysis-tech-defs b{font-weight:var(--font-semibold)}
 .analysis-tech-defs small{color:var(--muted);margin-top:var(--space-1);line-height:1.5}
-.analysis-tech-defs svg{width:80px}
 .analysis-record-group{margin-top:var(--space-3)}
 .analysis-record-group+ .analysis-record-group{border-top:1px solid var(--line);padding-top:var(--space-3)}
 .analysis-record-group h3,.analysis-vibrato h4{margin:0 0 var(--space-2);font-size:var(--font-caption);font-weight:var(--font-semibold);color:var(--ink)}
@@ -72,4 +74,4 @@
 .history-record-detail[hidden]{display:none}
 .history-record-detail .analysis-record-title{font-size:var(--font-caption);color:var(--muted);margin:0 0 var(--space-2)}
 .analysis-history-action{background:transparent;color:var(--accent);border:1px solid var(--line-accent);border-radius:var(--radius-control);font:inherit;font-size:var(--font-caption);min-height:var(--control-height);padding:var(--space-2) var(--space-3);margin-top:var(--space-3);width:100%;cursor:pointer}
-@media(max-width:359px){.analysis-metric{grid-template-columns:minmax(91px,1fr) minmax(46px,68px) auto 10px;gap:5px;padding:10px 8px}.analysis-metric-result strong{font-size:18px}.analysis-metric-label small{font-size:11px}.analysis-record-values{grid-template-columns:1fr}}
+@media(max-width:359px){.analysis-metric{grid-template-columns:94px minmax(0,1fr) 66px 10px;gap:5px;padding:10px 8px}.analysis-metric-result strong{font-size:18px}.analysis-metric-label small{font-size:11px}.analysis-record-values{grid-template-columns:1fr}}

@@ -52,3 +52,7 @@ const individual=A.recordDetail({...row(1,"2026-12-01"),scoringDetails:{...row(1
 assert.match(individual,/採点内訳.*音程.*テクニック.*テクニック内訳.*こぶし.*ビブラートの特徴.*速さ.*タイプ/);
 assert.match(individual,/0<small>回/);
 console.log("sparse practice and presentation assertions passed");
+
+// Technique explanations share the same left-diagram / right-copy layout.
+assert.equal((techHTML.match(/class="analysis-contrast"><svg class="analysis-diagram"/g)||[]).length,3);
+assert.match(A.panel(sparse,"song","pitch"),/class="analysis-contrast"><svg class="analysis-diagram"/);
