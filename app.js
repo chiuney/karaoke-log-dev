@@ -90,6 +90,7 @@ function bindChart(){
   points.forEach(p=>p.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(p)}}));
 }
 function pickerOptions(op,selected,query=""){let q=query.trim().toLocaleLowerCase("ja"),rows=op.filter(x=>!q||(x.song+" "+x.artist).toLocaleLowerCase("ja").includes(q)),groups=rows.reduce((a,x)=>{(a[x.artist]??=[]).push(x);return a},Object.create(null));return Object.keys(groups).sort((a,b)=>a.localeCompare(b,"ja")).map(a=>"<section class='artist-group'><h3>"+rankEscape(a)+"</h3>"+groups[a].slice().sort((x,y)=>x.song.localeCompare(y.song,"ja")).map(x=>{let yes=selected&&selected.artist===x.artist&&selected.song===x.song;return "<button class='select-option "+(yes?"selected":"")+"' data-song='"+rankEscape(JSON.stringify([x.artist,x.song]))+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(x.song)+"</span></button>"}).join("")+"</section>").join("")||"<p class='picker-empty'>該当する曲がありません</p>"}
+const analysisScopeFlags={all:false,artist:false,song:true};
 const analysisState={scope:"song",artist:null,expanded:null};
 const analysisKey=s=>JSON.stringify([s.artist,s.song]);
 function analysisRedraw(){const scroll=window.scrollY;render();window.scrollTo(0,scroll)}
@@ -108,9 +109,11 @@ function analysisPicker(scope,selected,options){
  return "<section class='detail-select analysis-select'><label>"+(song?"曲":"アーティスト")+"を選択</label><div class='custom-select'><button type='button' class='select-trigger' id='songTrigger' aria-expanded='false' aria-controls='analysisPickerMenu'><span class='selected-song'><b>"+rankEscape(title)+"</b>"+subtitle+"</span><span class='trigger-chevron'>⌄</span></button><div class='select-menu' id='analysisPickerMenu'><div class='song-search-wrap'><input id='songSearch' type='search' placeholder='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"' aria-label='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"'></div><div id='songOptions'>"+picker+"</div></div></div></section>";
 }
 function detail(){
+ if(!analysisScopeFlags[analysisState.scope])analysisState.scope="song";
  const scope=analysisState.scope,op=dashboardCache.detailOptions,s=state.selected||op[0],artistOptions=dashboardCache.analysisArtists;
  const chosenArtist=analysisState.artist;
- const modes="<div class='analysis-scope'>"+[["all","全曲"],["artist","アーティスト別"],["song","曲別"]].map(([key,label])=>"<button type='button' data-analysis-scope='"+key+"' aria-pressed='"+(scope===key)+"'>"+label+"</button>").join("")+"</div>";
+ const enabledModes=[["all","全曲"],["artist","アーティスト別"],["song","曲別"]].filter(([key])=>analysisScopeFlags[key]);
+ const modes=enabledModes.length>1?"<div class='analysis-scope'>"+enabledModes.map(([key,label])=>"<button type='button' data-analysis-scope='"+key+"' aria-pressed='"+(scope===key)+"'>"+label+"</button>").join("")+"</div>":"";
  let html=header("分析")+modes;
  if(!op.length)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
  if(scope==="song")html+=analysisPicker(scope,s,op);
@@ -134,7 +137,7 @@ function bindSongs(){
 }
 function bindAnalysis(){
  if(state.page!=="detail")return;
- app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;analysisState.expanded=null;analysisRedraw()});
+ app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(!analysisScopeFlags[b.dataset.analysisScope]||analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;analysisState.expanded=null;analysisRedraw()});
  const trigger=app.querySelector("#songTrigger"),search=app.querySelector("#songSearch"),opts=app.querySelector("#songOptions");
  if(trigger)trigger.onclick=()=>trigger.setAttribute("aria-expanded",String(trigger.parentElement.classList.toggle("open")));
  if(search&&opts)search.oninput=()=>{
