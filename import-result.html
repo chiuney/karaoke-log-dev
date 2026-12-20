@@ -1,12 +1,92 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>カラオケログ｜取り込み</title><body style="font:16px system-ui;padding:20px"><h1>採点履歴の取り込み</h1><p id="status">確認中</p><button id="run" disabled>登録を開始・再開</button><p><a href="./">カラオケログへ戻る</a></p><script type="module">
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>カラオケログ｜取り込み</title>
+<style>
+body{font:16px system-ui;padding:20px;margin:0;color:#263632}button{font:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:disabled{cursor:default}#reviews{margin-top:24px}.review-item{border:1px solid #d9dcd7;border-radius:12px;padding:14px;margin:12px 0}.review-item h3{margin:0 0 5px}.review-item p{margin:6px 0 12px}.candidate{border-top:1px solid #e0e3de;padding:12px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.review-actions{display:flex;flex-wrap:wrap;gap:8px}.review-actions button{flex:1}.review-error{color:#a43b31}#status{line-height:1.65}
+</style>
+<body><h1>採点履歴の取り込み</h1><p id="status" role="status">確認中</p><button id="run" disabled>登録を開始・再開</button>
+<section id="reviews" hidden><h2>確認待ちの履歴</h2><p>同じ履歴か別の履歴かを選択してください。</p><div id="review-list"></div><p id="review-error" class="review-error" role="alert"></p></section>
+<p><a href="./">カラオケログへ戻る</a></p><script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-const s=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}}),status=document.querySelector('#status'),run=document.querySelector('#run'),bid=new URLSearchParams(location.search).get('batch');
+const s=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}}),status=document.querySelector('#status'),run=document.querySelector('#run'),bid=new URLSearchParams(location.search).get('batch'),reviews=document.querySelector('#reviews'),reviewList=document.querySelector('#review-list'),reviewError=document.querySelector('#review-error');
 const rpc=async(n,args)=>{const {data,error}=await s.rpc(n,args);if(error)throw Error(error.message);return data};
-let importUserId=null,changed=false;
+let importUserId=null,changed=false,busy=false;
 function publishChange(){if(!changed||!importUserId)return;try{localStorage.setItem('karaokeDataChangeV1:'+importUserId,crypto.randomUUID());changed=false}catch{}}
 window.addEventListener('pagehide',publishChange);
-const show=b=>{const counts={};for(const i of b.items)counts[i.status]=(counts[i.status]||0)+1;status.textContent='受信 '+b.expected_count+'件 ／ 新規 '+(counts.inserted||0)+'件 ／ 補完 '+(counts.updated||0)+'件 ／ 重複 '+(counts.duplicate||0)+'件 ／ 確認待ち '+(counts.review_required||0)+'件 ／ 失敗 '+(counts.failed||0)+'件 ／ 未処理 '+(counts.pending||0)+'件';return counts.pending||0};
-async function process(){run.disabled=true;try{let b=await rpc('get_import_status',{bid});if(!b)throw Error('本人の受信データが見つかりません');let remaining=show(b);for(let n=0;remaining&&n<25;n++){if(!['pending','partial'].includes(b.status))break;const before=remaining;b=await rpc('process_import_chunk',{bid,chunk_size:20});changed=true;remaining=show(b);if(remaining>=before)throw Error('処理が進みませんでした')}if(!remaining)status.textContent+=' ／ 処理終了';else run.disabled=false}catch(e){status.textContent='エラー：'+e.message;run.disabled=false}finally{publishChange()}}
+const countsOf=b=>{const counts={};for(const i of b.items)counts[i.status]=(counts[i.status]||0)+1;return counts};
+const mutations=c=>(c.inserted||0)+(c.updated||0);
+const add=(parent,tag,content='',className='')=>{const el=document.createElement(tag);el.textContent=content;if(className)el.className=className;parent.append(el);return el};
+const dateFormat=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const dateOf=r=>{if(r.sung_at){const dt=new Date(r.sung_at);if(Number.isFinite(dt.getTime()))return dateFormat.format(dt)}return r.sung_date||r.sung_month||r.sung_at||'日時不明'};
+const scoreOf=r=>Number(r.score).toFixed(3);
+const reasons={AMBIGUOUS_MATCH:'一致の可能性がある履歴が複数あります。',MISSING_TIMESTAMP:'歌った日時が不明です。',UNCERTAIN_TIMESTAMP:'既存履歴の日時が不明です。',DETAIL_CONFLICT:'採点詳細が既存履歴と異なります。',REPEATED_IN_BATCH:'同じ取り込み内に一致する履歴が複数あります。'};
+function action(parent,label,callback){const b=add(parent,'button',label);b.type='button';b.addEventListener('click',callback);b.disabled=busy;return b}
+function setBusy(value){busy=value;for(const b of reviewList.querySelectorAll('button'))b.disabled=value}
+function renderReviews(b){
+ const items=b.items.filter(i=>i.status==='review_required');
+ reviews.hidden=Boolean(b.items.some(i=>i.status==='pending')||!items.length);
+ reviewList.replaceChildren();
+ if(reviews.hidden)return;
+ for(const i of items){
+  const j=i.extracted_data,card=add(reviewList,'article','','review-item');
+  add(card,'h3',j.title||'曲名不明');add(card,'p',(j.artist||'')+' ／ '+scoreOf(j)+' ／ '+dateOf(j));
+  add(card,'p',reasons[i.error_code]||'既存の履歴と一致する可能性があります。');
+  if(i.candidates?.length){
+   add(card,'strong','既存の履歴');
+   for(const r of i.candidates){
+    const row=add(card,'div','','candidate');
+    add(row,'span',dateOf(r)+' ／ '+scoreOf(r)+(r.is_visible?'':' ／ 非表示'));
+    action(row,'既存として扱う',()=>resolve(i,'duplicate',r.id));
+   }
+  }
+  const actions=add(card,'div','','review-actions');
+  action(actions,'別の履歴として登録',()=>resolve(i,'new',null));
+  action(actions,'取り込まない',()=>resolve(i,'discard',null));
+ }
+}
+function show(b){
+ const counts=countsOf(b);
+ status.textContent='受信 '+b.expected_count+'件 ／ 新規 '+(counts.inserted||0)+'件 ／ 補完 '+(counts.updated||0)+'件 ／ 重複 '+(counts.duplicate||0)+'件 ／ 確認待ち '+(counts.review_required||0)+'件 ／ 失敗 '+(counts.failed||0)+'件 ／ 未処理 '+(counts.pending||0)+'件'+(counts.discarded?' ／ 取り込まない '+counts.discarded+'件':'');
+ if(!counts.pending){if(counts.review_required)status.textContent+=' ／ 確認待ち';else if(counts.failed)status.textContent+=' ／ 一部失敗';else if(b.status==='completed')status.textContent+=' ／ 完了'}
+ renderReviews(b);return counts;
+}
+async function resolve(i,decision,matchId){
+ if(busy)return;
+ const question=decision==='duplicate'?'既存の履歴として扱いますか？ 既存の得点・表示設定は維持し、不足項目のみ補完します。':decision==='new'?'この履歴を別の履歴として登録しますか？':'この取り込み項目を登録せず終了しますか？ 既存の履歴は削除されません。';
+ if(!confirm(question))return;
+ reviewError.textContent='';setBusy(true);
+ try{
+  await rpc('resolve_import_item',{iid:i.id,decision,match_id:matchId});
+  if(decision!=='discard')changed=true;
+  const b=await rpc('get_import_status',{bid});
+  if(!b)throw Error('本人の受信データが見つかりません');
+  show(b);
+ }catch(e){reviewError.textContent='処理できませんでした：'+e.message+'。ページを再読み込みして確認してください。'}
+ finally{setBusy(false);publishChange()}
+}
+async function process(){
+ if(busy)return;run.disabled=true;setBusy(true);
+ try{
+  let b=await rpc('get_import_status',{bid});if(!b)throw Error('本人の受信データが見つかりません');
+  let counts=show(b);
+  for(let n=0;counts.pending&&n<25;n++){
+   if(!['pending','partial'].includes(b.status))break;
+   const before=counts;
+   b=await rpc('process_import_chunk',{bid,chunk_size:20});
+   counts=show(b);
+   if(mutations(counts)>mutations(before))changed=true;
+   if((counts.pending||0)>=before.pending)throw Error('処理が進みませんでした')
+  }
+  run.disabled=!counts.pending;
+ }catch(e){status.textContent='エラー：'+e.message;run.disabled=false}
+ finally{setBusy(false);publishChange()}
+}
 run.onclick=process;
-try{if(!/^[0-9a-f-]{36}$/i.test(bid||''))throw Error('受信IDがありません');const {data}=await s.auth.getSession();if(!data.session)throw Error('トップページでログイン後、このURLを再度開いてください');importUserId=data.session.user.id;const b=await rpc('get_import_status',{bid});if(!b)throw Error('本人の受信データが見つかりません');show(b);if(['pending','partial'].includes(b.status)&&b.items.some(i=>i.status==='pending'))await process()}catch(e){status.textContent=e.message}
+try{
+ if(!/^[0-9a-f-]{36}$/i.test(bid||''))throw Error('受信IDがありません');
+ const {data}=await s.auth.getSession();if(!data.session)throw Error('トップページでログイン後、このURLを再度開いてください');
+ importUserId=data.session.user.id;
+ const b=await rpc('get_import_status',{bid});if(!b)throw Error('本人の受信データが見つかりません');
+ show(b);if(['pending','partial'].includes(b.status)&&b.items.some(i=>i.status==='pending'))await process()
+}catch(e){status.textContent=e.message}
 </script></body></html>
