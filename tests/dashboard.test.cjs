@@ -37,3 +37,6 @@ assert.equal(aggregateCalls,3);
 assert.equal(run('dashboardCache.getAllAnalysis().unique'),2);
 assert.equal(aggregateCalls,4);
 console.log('lazy aggregate cache assertions passed');
+
+assert.deepEqual(run('(()=>{let calls=0,prevented=0;const handler=onActivationKey(()=>calls++);for(const key of ["Enter"," ","Escape","Tab"])handler({key,preventDefault:()=>prevented++});return [calls,prevented]})()'),[2,2]);
+console.log('keyboard activation assertions passed');
