@@ -8,6 +8,12 @@ const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
+function invalidateSession(uid){
+  sessionRevision++;
+  generation++;
+  currentUser=uid;
+  loadingUser=null;
+}
 const markerKey=uid=>'karaokeDataChangeV1:'+uid;
 function dataMarker(uid){try{return localStorage.getItem(markerKey(uid))}catch{return null}}
 function checkDirty(){
@@ -122,7 +128,7 @@ async function logout(){
   try{
     const {error}=await client.auth.signOut();
     if(error)throw error;
-    sessionRevision++;currentUser=null;generation++;loadingUser=null;
+    invalidateSession(null);
     showGate('Googleアカウントでログインしてください',{login:true});
   }catch(e){(ready?el('account-status'):el('auth-status')).textContent='ログアウトできませんでした。再試行してください。'}
   finally{button.disabled=false}
@@ -173,7 +179,7 @@ el('retry').onclick=resume;
 client.auth.onAuthStateChange((event,session)=>{
   // Do not await another Supabase operation inside this synchronous callback.
   const uid=session?.user?.id??null;
-  if(uid!==currentUser||!uid){sessionRevision++;generation++;currentUser=uid;loadingUser=null;showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
+  if(uid!==currentUser||!uid){invalidateSession(uid);showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
   const revision=sessionRevision;
   if(uid&&(ready||loadingUser===uid)){setTimeout(checkDirty,0);return;}
   setTimeout(()=>{if(revision===sessionRevision)refresh(session)},0);
