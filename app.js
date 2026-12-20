@@ -290,7 +290,33 @@ function bindHistory(){
   });
 }
 
-function render(){app.innerHTML="<div class='content'>"+(state.page==="home"?home():state.page==="ranking"?rankings():state.page==="history"?historyPage():detail())+"</div>"+nav();app.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{const previousPage=state.page;if(state.page==="home")homeState.scroll=window.scrollY;if(b.dataset.page==="songs"){rankingState.mode="song";state.page="ranking"}else state.page=b.dataset.page;if(state.page==="history"||previousPage==="history")resetHistoryView();render();if(state.page==="home")window.scrollTo(0,homeState.scroll);else if(state.page==="history"&&previousPage!=="history")window.scrollTo(0,0)});bindRanking();bindChart();bindHome();bindHistory();bindAnalysis();const settings=app.querySelector("[data-account]");if(settings)settings.onclick=()=>window.KaraokeOpenSettings?.()}
+function navigateToPage(page){
+  const previousPage=state.page;
+  if(previousPage==="home")homeState.scroll=window.scrollY;
+  if(page==="songs"){rankingState.mode="song";state.page="ranking"}else state.page=page;
+  if(state.page==="history"||previousPage==="history")resetHistoryView();
+  render();
+  if(state.page==="home")window.scrollTo(0,homeState.scroll);
+  else if(state.page==="history"&&previousPage!=="history")window.scrollTo(0,0);
+}
+function renderPageContent(){
+  switch(state.page){
+    case "home":return home();
+    case "ranking":return rankings();
+    case "history":return historyPage();
+    default:return detail();
+  }
+}
+function bindNavigation(){
+  app.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>navigateToPage(b.dataset.page));
+  const settings=app.querySelector("[data-account]");
+  if(settings)settings.onclick=()=>window.KaraokeOpenSettings?.();
+}
+function render(){
+  app.innerHTML="<div class='content'>"+renderPageContent()+"</div>"+nav();
+  bindNavigation();
+  bindRanking();bindChart();bindHome();bindHistory();bindAnalysis();
+}
 // The RPC returns registration order (newest-first for the initial import).
 // Adapt authorized rows to the existing dashboard's chronological record shape.
 function adaptRecords(input){
