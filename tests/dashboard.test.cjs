@@ -40,3 +40,6 @@ console.log('lazy aggregate cache assertions passed');
 
 assert.deepEqual(run('(()=>{let calls=0,prevented=0;const handler=onActivationKey(()=>calls++);for(const key of ["Enter"," ","Escape","Tab"])handler({key,preventDefault:()=>prevented++});return [calls,prevented]})()'),[2,2]);
 console.log('keyboard activation assertions passed');
+
+assert.equal(run('allRecords=adaptRecords(Array.from({length:10},(_,i)=>({...fixture[0],id:i+1,registration_no:i+1,sung_date:"2026-12-"+String(i+1).padStart(2,"0"),score:80+i}))); rebuildDashboard(); dashboardCache.home.growth.length'),1);
+assert.equal(run('home().includes("上達した曲")'),true);
