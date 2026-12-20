@@ -312,7 +312,8 @@ function rebuildDashboard(){
   songs=group(analysisKey).map(rs=>rankStats({artist:rs[0].artist,song:rs[0].song,records:rs,max:Math.max(...rs.map(r=>r.score))}));
   artists=group(r=>r.artist).map(rs=>rankStats({artist:rs[0].artist,records:rs,max:Math.max(...rs.map(r=>r.score))}));
   const sorted=items=>Object.fromEntries(["max","avg","count"].map(key=>[key,rankItems(items,key)]));
-  const artistSongs=new Map(artists.map(a=>[a.artist,sorted(songs.filter(s=>s.artist===a.artist))]));
+  const songsByArtist=groupBy(songs,s=>s.artist);
+  const artistSongs=new Map(artists.map(a=>[a.artist,sorted(songsByArtist.get(a.artist)||[])]));
   const home=homeData(records),donut={plays:hgroups(home.all,true),songs:hgroups(home.all,false)};
   const detailOptions=songs.slice().sort((x,y)=>x.artist.localeCompare(y.artist,"ja")||x.song.localeCompare(y.song,"ja"));
   for(const s of detailOptions){
@@ -321,7 +322,7 @@ function rebuildDashboard(){
   }
   const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs),avg=rs.length?averageScore(rs):0;return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg,unique:ss.length,chart:days.length?chart(days,true,avg):""}};
   const analysisArtists=artists.map(a=>a.artist).sort((a,b)=>a.localeCompare(b,"ja"));
-  const analysisByArtist=new Map(artists.map(a=>[a.artist,analysisGroup(songs.filter(s=>s.artist===a.artist),a.records)]));
+  const analysisByArtist=new Map(artists.map(a=>[a.artist,analysisGroup(songsByArtist.get(a.artist)||[],a.records)]));
   const analysisAll=analysisGroup(songs,records);
   if(!analysisByArtist.has(analysisState.artist))analysisState.artist=analysisArtists[0]??null;
   dashboardCache={analysisArtists,analysisByArtist,analysisAll,home,bins:hbins(home.all),donut,donutTotal:{plays:donut.plays.reduce((a,g)=>a+g.v,0),songs:donut.songs.reduce((a,g)=>a+g.v,0)},stableLo:home.stable.length?Math.max(0,Math.floor(Math.min(...home.stable.map(s=>s.min)))-1):0,stableHi:home.stable.length?Math.min(100,Math.ceil(Math.max(...home.stable.map(s=>s.max5)))+1):100,ranks:{song:sorted(songs),artist:sorted(artists)},artistSongs,detailOptions,history:historyData(records),hiddenHistory:historyData(hiddenRecords)};
