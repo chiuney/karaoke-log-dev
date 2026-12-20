@@ -47,12 +47,14 @@ const techHTML=A.panel(sparse,"song","technique");
 assert.match(techHTML,/こぶし/);assert.match(techHTML,/しゃくり/);assert.match(techHTML,/ビブラート/);
 assert.doesNotMatch(techHTML,/高得点.*回平均|テクニック詳細/);
 const excluded=A.songModel([row(1,"2026-12-01"),row(2,"2026-12-02",undefined,"AI+")]);
-assert.match(A.panel(excluded,"song",null),/分析対象外 1件/);
+assert.match(A.panel(excluded,"song",null),/分析対象外 1件<\/summary><p>採点方式の違い、データの不整合・不足により除外<\/p>/);
 const individual=A.recordDetail({...row(1,"2026-12-01"),scoringDetails:{...row(1,"2026-12-01").scoringDetails,kobushi_count:0,shakuri_count:8,vibrato_count:10,vibrato_speed:"標準",vibrato_depth:"浅い",vibrato_type:"タイプ2"}});
-assert.match(individual,/採点内訳.*音程.*テクニック.*テクニック内訳.*こぶし.*ビブラートの特徴.*速さ.*タイプ/);
+assert.match(individual,/採点内訳.*音程.*テクニック.*テクニック内訳.*こぶし.*ビブラート：標準・浅い・タイプ2/);
+assert.doesNotMatch(individual,/ビブラートの特徴|class="analysis-vibrato"/);
 assert.match(individual,/0<small>回/);
 console.log("sparse practice and presentation assertions passed");
 
-// Technique explanations share the same left-diagram / right-copy layout.
-assert.equal((techHTML.match(/class="analysis-contrast"><svg class="analysis-diagram"/g)||[]).length,3);
+// Technique definitions are compact text; the closed-row schematic remains.
+assert.match(techHTML,/class="analysis-tech-defs"><div><b>こぶし<\/b><span>/);
+assert.doesNotMatch(techHTML,/class="analysis-contrast"|一つの音の中で|一定の間隔にそろえる/);
 assert.match(A.panel(sparse,"song","pitch"),/class="analysis-contrast"><svg class="analysis-diagram"/);

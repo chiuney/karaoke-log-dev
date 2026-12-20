@@ -91,9 +91,9 @@ function daily(rows){
 /* Fixed explanatory schematics, never the user's recorded voice.
    Thin lines and restrained guide marks use the existing design tokens. */
 const techniqueExamples=[
- {name:"こぶし",desc:"音の高さを瞬間的に上下させる。",tip:"一つの音の中で、軽く上げて元に戻す。",path:"M5 25H28Q35 25 41 12Q46 3 52 13Q58 25 65 25H85"},
- {name:"しゃくり",desc:"低い音から目的の音へ滑らかに上げる。",tip:"歌い出しで少し低い高さから目標の音に合わせる。",path:"M5 34H20Q35 34 49 13Q53 9 65 9H85"},
- {name:"ビブラート",desc:"伸ばした音の高さを周期的に揺らす。",tip:"小さな揺れを、できるだけ同じ幅・間隔にそろえる。",path:"M5 22H17C22 22 22 10 28 10S34 34 40 34S46 10 52 10S58 34 64 34S70 22 76 22H85"}
+ {name:"こぶし",desc:"音の高さを瞬間的に上下させる"},
+ {name:"しゃくり",desc:"低い音から目標の音へ上げる"},
+ {name:"ビブラート",desc:"伸ばした音を周期的に揺らす",path:"M5 22H17C22 22 22 10 28 10S34 34 40 34S46 10 52 10S58 34 64 34S70 22 76 22H85"}
 ];
 function miniPath(d,cls="diagram-ideal"){return '<path class="'+cls+'" d="'+d+'"/>'}
 function diagram(key,contrast=false){
@@ -119,7 +119,7 @@ function diagram(key,contrast=false){
  return '<svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+body+'</svg>';
 }
 function techniqueGuide(){
- return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div class="analysis-contrast"><svg class="analysis-diagram" viewBox="0 0 90 44" aria-hidden="true">'+miniPath(t.name==="しゃくり"?"M5 9H85":t.name==="こぶし"?"M5 25H85":"M5 22H85","diagram-reference")+miniPath(t.path)+'</svg><div><b>'+t.name+'</b><small>'+t.desc+'</small><small>'+t.tip+'</small></div></div>').join("")+'</div>';
+ return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div><b>'+t.name+'</b><span>'+t.desc+'</span></div>').join("")+'</div>';
 }
 const status={up:["↗","上昇"],down:["↘","低下"],flat:["−","横ばい"]};
 function panel(model,scope,open){
@@ -128,11 +128,11 @@ function panel(model,scope,open){
  const label=one?"":model.label+(single?"":"・比較"+model.compared+"曲");
  // Routine reference data is not called out on every screen, but exclusions
  // that affect the analysis remain discoverable.
- const notice=model.excluded?'<details class="analysis-quality"><summary>分析対象外 '+model.excluded+'件</summary><p>配点・総合得点の不整合や採点方式の違いがある記録は、この分析から除外しています。採点方式未記録のうち整合する記録'+(model.reference?'（'+model.reference+'件）':'')+'は参考として含めます。</p></details>':"";
+ const notice=model.excluded?'<details class="analysis-quality"><summary>分析対象外 '+model.excluded+'件</summary><p>採点方式の違い、データの不整合・不足により除外</p></details>':"";
  return '<section class="section analysis-section"><div class="analysis-heading"><h2>各項目の分析</h2>'+(label?'<small>'+esc(label)+'</small>':"")+'</div><div class="analysis-card">'+model.items.map(m=>{
   const expanded=open===m.key,st=status[m.trend]??["",m.referenceComparison?"参考":"比較なし"];
   return '<button type="button" class="analysis-metric" data-analysis-metric="'+m.key+'" aria-expanded="'+expanded+'"><span class="analysis-metric-label"><b>'+m.name+'</b><small>'+points(m.now)+' / '+m.max+'点</small></span>'+diagram(m.key)+'<span class="analysis-metric-result"><strong>'+percent(m.now,m.max)+'</strong>'+(!one?'<small class="analysis-status '+(m.trend??"")+'"><span aria-hidden="true">'+st[0]+'</span> '+st[1]+'</small>':"")+'</span><span class="analysis-chevron" aria-hidden="true">⌄</span></button>'+
-   (expanded?'<div class="analysis-expanded"><p>'+m.meaning+'</p>'+(m.key!=="technique"?'<div class="analysis-contrast">'+diagram(m.key,true)+'<div><small class="analysis-good">実線：'+m.good+'</small><small>破線：'+m.bad+'</small></div></div>':techniqueGuide())+
+   (expanded?'<div class="analysis-expanded">'+(m.key!=="technique"?'<p>'+m.meaning+'</p><div class="analysis-contrast">'+diagram(m.key,true)+'<div><small class="analysis-good">実線：'+m.good+'</small><small>破線：'+m.bad+'</small></div></div>':techniqueGuide())+
    (m.delta!==null?'<div class="analysis-comparison"><small>'+(single?(m.sameDay?"同日の参考比較":m.referenceComparison?"初回・最終回（参考）":"比較各"+model.k+"回"):"比較対象 "+m.compareCount+"曲")+'</small><div><span>以前 <b>'+points(m.before)+'</b></span><span>→</span><span>最近 <b>'+points(m.after)+'</b></span><strong>'+signed(m.delta)+'点</strong></div></div>':(!one?'<p class="analysis-note">比較できる記録がまだありません。</p>':""))+
    (m.key!=="technique"?'<div class="analysis-tip"><b>練習のコツ</b><p>'+m.tip+'</p></div>':"")+'</div>':"");
  }).join("")+notice+'</div></section>';
@@ -149,7 +149,7 @@ function recordDetail(r){
  const compatible=eligibility(r)!=="excluded";
  return '<div class="analysis-record-group"><h3>採点内訳</h3><div class="analysis-record-values">'+metrics.map(m=>'<div><span>'+m.name+'</span><span class="analysis-record-score"><b>'+(num(d[m.key])===null?"—":num(d[m.key]).toFixed(3)+(compatible?"":"点"))+'</b>'+(compatible?' <small>/ '+m.max+'点</small>':"")+'</span></div>').join("")+'</div></div>'+
  '<div class="analysis-record-group"><h3>テクニック内訳</h3><div class="analysis-record-grid">'+counts.map(([key,name])=>'<div><small>'+name+'</small><b>'+(num(d[key])===null?"—":num(d[key])+'<small>回</small>')+'</b></div>').join("")+'</div>'+
- '<div class="analysis-vibrato"><h4>ビブラートの特徴</h4><div class="analysis-record-grid">'+kinds.map(([key,name])=>'<div><small>'+name+'</small><b>'+esc(d[key]??"—")+'</b></div>').join("")+'</div></div></div>';
+ '<p class="analysis-vibrato-summary">ビブラート：'+kinds.map(([key])=>esc(d[key]??"—")).join("・")+'</p></div>';
 }
 const api={metrics,eligibility,songModel,aggregate,daily,trendOf,panel,practicePanel,recordDetail};
 root.KaraokeAnalysis=api;
