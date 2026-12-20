@@ -118,7 +118,7 @@ function detail(){
  if(!op.length)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
  if(scope==="song")html+=analysisPicker(scope,s,op);
  else if(scope==="artist")html+=analysisPicker(scope,chosenArtist,artistOptions);
- const selection=scope==="song"?{model:s.analysisModel,rows:s.records,avg:s.avg,unique:1,chart:s.chartHtml}:scope==="artist"?dashboardCache.analysisByArtist.get(chosenArtist):dashboardCache.analysisAll;
+ const selection=scope==="song"?{model:s.analysisModel,rows:s.records,avg:s.avg,unique:1,chart:s.chartHtml}:scope==="artist"?dashboardCache.getArtistAnalysis(chosenArtist):dashboardCache.getAllAnalysis();
  if(!selection)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
  const model=selection.model,rows=selection.rows,one=rows.length===1;
  const primary=one?"<div><small>得点</small><strong>"+fmt(rows[0].score)+"</strong></div>":scope==="song"?"<div><small>最高得点</small><strong>"+fmt(s.max)+"</strong></div><div><small>平均点</small><strong>"+fmt(s.avg)+"</strong></div>":"<div><small>平均点</small><strong>"+fmt(selection.avg)+"</strong></div><div><small>曲数</small><strong>"+selection.unique+"<small style='display:inline'> 曲</small></strong></div>";
@@ -322,10 +322,12 @@ function rebuildDashboard(){
   }
   const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs),avg=rs.length?averageScore(rs):0;return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg,unique:ss.length,chart:days.length?chart(days,true,avg):""}};
   const analysisArtists=artists.map(a=>a.artist).sort((a,b)=>a.localeCompare(b,"ja"));
-  const analysisByArtist=new Map(artists.map(a=>[a.artist,analysisGroup(songsByArtist.get(a.artist)||[],a.records)]));
-  const analysisAll=analysisGroup(songs,records);
-  if(!analysisByArtist.has(analysisState.artist))analysisState.artist=analysisArtists[0]??null;
-  dashboardCache={analysisArtists,analysisByArtist,analysisAll,home,bins:hbins(home.all),donut,donutTotal:{plays:donut.plays.reduce((a,g)=>a+g.v,0),songs:donut.songs.reduce((a,g)=>a+g.v,0)},stableLo:home.stable.length?Math.max(0,Math.floor(Math.min(...home.stable.map(s=>s.min)))-1):0,stableHi:home.stable.length?Math.min(100,Math.ceil(Math.max(...home.stable.map(s=>s.max5)))+1):100,ranks:{song:sorted(songs),artist:sorted(artists)},artistSongs,detailOptions,history:historyData(records),hiddenHistory:historyData(hiddenRecords)};
+  const analysisByArtist=new Map();
+  let analysisAll;
+  const getArtistAnalysis=artist=>{if(!analysisByArtist.has(artist)){const a=artists.find(x=>x.artist===artist);if(a)analysisByArtist.set(artist,analysisGroup(songsByArtist.get(artist)||[],a.records))}return analysisByArtist.get(artist)};
+  const getAllAnalysis=()=>analysisAll??(analysisAll=analysisGroup(songs,records));
+  if(!analysisArtists.includes(analysisState.artist))analysisState.artist=analysisArtists[0]??null;
+  dashboardCache={analysisArtists,getArtistAnalysis,getAllAnalysis,home,bins:hbins(home.all),donut,donutTotal:{plays:donut.plays.reduce((a,g)=>a+g.v,0),songs:donut.songs.reduce((a,g)=>a+g.v,0)},stableLo:home.stable.length?Math.max(0,Math.floor(Math.min(...home.stable.map(s=>s.min)))-1):0,stableHi:home.stable.length?Math.min(100,Math.ceil(Math.max(...home.stable.map(s=>s.max5)))+1):100,ranks:{song:sorted(songs),artist:sorted(artists)},artistSongs,detailOptions,history:historyData(records),hiddenHistory:historyData(hiddenRecords)};
   state.selected=(previous&&songs.find(x=>x.artist===previous.artist&&x.song===previous.song))||songs.filter(x=>x.records.length>1).slice().sort((a,b)=>b.max-a.max)[0]||songs.slice().sort((a,b)=>b.max-a.max)[0];
 }
 function setRecords(input){
