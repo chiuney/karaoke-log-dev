@@ -1,0 +1,24 @@
+name: Import HTTP smoke test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/import-http-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify CORS and invalid token rejection
+        env:
+          API: https://hwvjkzxjxkxuyhhetbfl.supabase.co/rest/v1/rpc/receive_bookmarklet
+          KEY: sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu
+        run: |
+          set -eu
+          curl -fsS --max-time 20 -D headers -o /dev/null -X OPTIONS "$API" -H 'Origin: https://www.joysound.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: apikey,content-type'
+          grep -Ei '^access-control-allow-origin: (\*|https://www.joysound.com)' headers
+          status=$(curl -sS --max-time 20 -o body -w '%{http_code}' -X POST "$API" -H "apikey: $KEY" -H 'Content-Type: application/json' -H 'Origin: https://www.joysound.com' --data '{"t":"0000000000000000000000000000000000000000000000000000000000000000","request":"a0000000-0000-4000-8000-000000000001","payload":{"records":[{"title":"TEST","artist":"TEST","score":88.123}]}}')
+          test "$status" = 400
+          jq -e '.message == "INVALID_TOKEN"' body
