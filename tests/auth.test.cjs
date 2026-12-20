@@ -39,3 +39,10 @@ test('pagination rejects a non-advancing cursor',async()=>{
   h.setRpc(async()=>({data:Array.from({length:200},()=>({registration_no:0})),error:null}));
   await assert.rejects(h.run('loadRecords()'),/履歴の取得が進みません/);
 });
+
+test('session change stops subsequent page requests',async()=>{
+  const h=setup();let calls=0;
+  h.setRpc(async()=>{calls++;h.run('invalidateSession(null)');return {data:Array.from({length:200},(_,i)=>({registration_no:i+1})),error:null}});
+  await assert.rejects(h.run('loadRecords()'),/SESSION_CHANGED/);
+  assert.equal(calls,1);
+});
