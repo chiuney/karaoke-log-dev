@@ -46,3 +46,24 @@ test('session change stops subsequent page requests',async()=>{
   await assert.rejects(h.run('loadRecords()'),/SESSION_CHANGED/);
   assert.equal(calls,1);
 });
+
+test('visibility write rejects concurrent updates and stale session response',async()=>{
+  const h=setup();
+  h.run('currentUser="old";ready=true');
+  let resolveWrite,calls=0;
+  h.setRpc(()=>{calls++;return new Promise(resolve=>{resolveWrite=resolve})});
+  const pending=h.run('window.KaraokeSetRecordVisibility("record",false,1)');
+  await assert.rejects(h.run('window.KaraokeSetRecordVisibility("record",true,1)'),/AUTH_REQUIRED/);
+  assert.equal(calls,1);
+  h.run('invalidateSession("new");ready=false');
+  resolveWrite({data:2,error:null});
+  await assert.rejects(pending,/SESSION_CHANGED/);
+  assert.equal(h.run('visibilityWriting'),false);
+});
+test('visibility write returns version for unchanged session',async()=>{
+  const h=setup();
+  h.run('currentUser="owner";ready=true');
+  h.setRpc(async()=>({data:2,error:null}));
+  assert.equal(await h.run('window.KaraokeSetRecordVisibility("record",false,1)'),2);
+  assert.equal(h.run('visibilityWriting'),false);
+});
