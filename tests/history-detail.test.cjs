@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("nod
 const root=path.join(__dirname,"..");
 const fake={innerHTML:"",querySelectorAll:()=>[],querySelector:()=>null,replaceChildren(){this.innerHTML=""}};
 const ctx=vm.createContext({console,Intl,document:{querySelector:()=>fake},scrollY:0,scrollTo(){},alert(){}});ctx.window=ctx;
-for(const p of ["analysis.js","app.js"])vm.runInContext(fs.readFileSync(path.join(root,p),"utf8"),ctx);
+for(const p of ["analysis.js","dashboard-core.js","app.js"])vm.runInContext(fs.readFileSync(path.join(root,p),"utf8"),ctx);
 const run=code=>vm.runInContext(code,ctx);
 ctx.fixture=[{id:"test-id",registration_no:1,title:"歌",artist:"歌手",sung_date:"2026-12-01",date_precision:"date",score:90,is_visible:true,version:1,scoring_details:{pitch:36,stability:27,long_tone:9,dynamics:13,technique:5,kobushi_count:0,shakuri_count:2,vibrato_count:7,vibrato_speed:"標準",vibrato_depth:"浅い",vibrato_type:"タイプ2"}}];
 run('KaraokeDashboard.setRecords(fixture);state.page="history";historyState.detail="test-id";render()');
