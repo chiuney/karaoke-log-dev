@@ -59,4 +59,40 @@ create function public.begin_account_deletion(token text) returns void language 
 create function public.verify_account_deletion(token text) returns boolean language sql security invoker set search_path='' as $ select karaoke_v13.verify_account_deletion(token) $;
 revoke all on function karaoke_v13.begin_account_deletion(text),karaoke_v13.verify_account_deletion(text),public.begin_account_deletion(text),public.verify_account_deletion(text) from public,anon,authenticated;
 grant execute on function karaoke_v13.begin_account_deletion(text),karaoke_v13.verify_account_deletion(text),public.begin_account_deletion(text),public.verify_account_deletion(text) to authenticated;
+create table karaoke_v13.account_deletion_receipts (
+ token_hash bytea primary key,
+ user_id uuid unique references auth.users(id) on delete set null,
+ created_at timestamptz not null default clock_timestamp()
+);
+alter table karaoke_v13.account_deletion_receipts enable row level security;
+revoke all on karaoke_v13.account_deletion_receipts from public,anon,authenticated;
+create function karaoke_v13.confirm_account_deletion(token text)
+returns void language plpgsql security definer set search_path='' as $
+declare u uuid:=auth.uid();
+begin
+ perform pg_advisory_xact_lock(812345);
+ perform karaoke_v13.lock_active_member();
+ if not karaoke_v13.account_deletion_eligibility() then raise exception 'LAST_ADMIN'; end if;
+ if not karaoke_v13.verify_account_deletion(token) then raise exception 'REAUTH_REQUIRED'; end if;
+ delete from karaoke_v13.account_deletion_challenges where user_id=u and token_hash=sha256(convert_to(token,'UTF8'));
+ if not found then raise exception 'REAUTH_REQUIRED'; end if;
+ insert into karaoke_v13.account_deletion_receipts(token_hash,user_id) values(sha256(convert_to(token,'UTF8')),u);
+ update karaoke_v13.memberships set is_active=false,revoked_at=clock_timestamp(),deletion_requested_at=clock_timestamp() where user_id=u;
+end $;
+create function public.confirm_account_deletion(token text) returns void language sql security invoker set search_path='' as $ select karaoke_v13.confirm_account_deletion(token) $;
+revoke all on function karaoke_v13.confirm_account_deletion(text),public.confirm_account_deletion(text) from public,anon,authenticated;
+grant execute on function karaoke_v13.confirm_account_deletion(text),public.confirm_account_deletion(text) to authenticated;
+-- Service-only lookup for the deletion worker. Never expose user IDs to clients.
+create function public.account_deletion_worker_target(token text)
+returns uuid language sql security definer set search_path='' as $
+ select user_id from karaoke_v13.account_deletion_receipts where token_hash=sha256(convert_to(token,'UTF8'))
+$;
+revoke all on function public.account_deletion_worker_target(text) from public,anon,authenticated;
+grant execute on function public.account_deletion_worker_target(text) to service_role;
+create function public.account_deletion_status(token text)
+returns text language sql security definer set search_path='' as $
+ select coalesce((select case when user_id is null then 'completed' else 'pending' end from karaoke_v13.account_deletion_receipts where token_hash=sha256(convert_to(token,'UTF8'))),'unknown')
+$;
+revoke all on function public.account_deletion_status(text) from public,anon,authenticated;
+grant execute on function public.account_deletion_status(text) to anon,authenticated,service_role;
 commit;
