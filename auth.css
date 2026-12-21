@@ -57,3 +57,21 @@
 #deletion-confirm .deletion-actions button{flex:1 1 7em;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #deletion-confirm .deletion-danger{border-color:#a12626}
 #deletion-confirm button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* Settings UI refinement */
+.settings-shell .settings-detail{padding:16px;gap:12px}
+.settings-shell .settings-heading h1{font-size:20px}
+.settings-shell .settings-detail h3{font-size:18px}
+.settings-shell .settings-detail button{font-size:16px;min-height:44px}
+.settings-shell .share-help{font-size:14px;line-height:1.5}
+.name-label,.switch-state{display:flex;align-items:center;gap:8px}
+.name-label{justify-content:space-between;margin-bottom:4px}
+.name-label small,.switch-state strong{font-size:14px;color:var(--muted);font-weight:500}
+.switch-state input{flex-shrink:0}
+#share-name[aria-invalid="true"]:focus-visible{outline-color:#b13c3c}
+#issue.invite-secondary,#share-rotate{background:transparent;color:var(--accent);border-color:transparent;font-weight:400}
+#invite-issued{color:var(--accent);font-weight:600}
+#settings-confirm{box-sizing:border-box;max-width:calc(100vw - 24px);padding:16px;overflow-wrap:anywhere}
+#settings-confirm h2,#settings-confirm p{margin:0}
+#settings-confirm .deletion-actions{flex-wrap:wrap;gap:8px}
+#settings-confirm button{flex:1 1 7em;min-width:0;min-height:44px}

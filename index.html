@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケログ</title>
   <link rel="stylesheet" href="styles.css?v=20261221-empty1" />
-  <link rel="stylesheet" href="auth.css?v=account-deletion-ui1" />
+  <link rel="stylesheet" href="auth.css?v=settings-ui1" />
 </head>
 <body>
   <main id="gate" class="app-shell">
@@ -46,20 +46,21 @@
  <div class="settings-card settings-bottom"><button id="logout" type="button" class="settings-row">ログアウト <span>›</span></button><button class="settings-row" data-settings-page="deletion">アカウント削除 <span>›</span></button></div>
  </section>
  <section id="settings-name" class="settings-card settings-detail" hidden>
- <div class="share-name-field"><label>表示名<input id="share-name" type="text" aria-describedby="share-count share-name-error"></label><div class="share-name-feedback"><span id="share-name-error" hidden></span><span id="share-count" class="share-count" aria-live="polite">0/10</span></div></div>
- <p class="share-help">カラオケログで使用する名前です。</p><button id="share-save" aria-live="polite" type="button" class="auth-primary">保存</button>
+ <div class="share-name-field"><label><span class="name-label">表示名 <small>10文字以内</small></span><input id="share-name" type="text" aria-describedby="share-count share-name-error"></label><div class="share-name-feedback"><span id="share-name-error" hidden></span><span id="share-count" class="share-count" aria-live="polite">0/10</span></div></div>
+ <p class="share-help">カラオケログを共有した相手にも表示される名前です。</p><button id="share-save" aria-live="polite" type="button" class="auth-primary">保存</button>
  </section>
  <section id="share-settings" hidden>
- <div class="settings-card settings-detail"><label class="settings-switch">公開設定<input id="share-public" type="checkbox" role="switch" aria-label="カラオケログを公開"></label><strong id="share-state"></strong><p id="share-help" class="share-help"></p></div>
- <div class="settings-card settings-detail"><h3>共有リンク</h3><p id="share-private-note">公開すると共有できます。</p><button id="share-native" type="button" class="auth-primary" hidden>共有する</button><button id="share-copy" type="button" class="auth-action" hidden>リンクをコピー</button><button id="share-rotate" type="button" class="auth-action" hidden>リンクを再発行</button><label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label></div>
+ <div class="settings-card settings-detail"><label class="settings-switch">公開設定<span class="switch-state"><strong id="share-state"></strong><input id="share-public" type="checkbox" role="switch" aria-label="カラオケログを公開"></span></label><p id="share-help" class="share-help"></p></div>
+ <div id="share-link-card" class="settings-card settings-detail" hidden><h3>共有リンク</h3><p id="share-private-note">公開すると共有できます。</p><button id="share-native" type="button" class="auth-primary" hidden>共有する</button><button id="share-copy" type="button" class="auth-action" hidden>リンクをコピー</button><button id="share-rotate" type="button" class="auth-action" hidden>リンクを再発行</button><label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label></div>
  </section>
- <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
+ <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><p id="invite-issued" hidden>✓ 招待リンクを発行しました</p><p id="invite-terms" class="share-help" hidden>有効期限：発行から7日間／1人のみ登録可能</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
  <section id="settings-deletion" hidden>
  <div id="deletion-info" hidden><div class="settings-card settings-detail"><h3>削除されるデータ</h3><ul><li>採点履歴・採点詳細</li><li>表示名・各種設定</li><li>共有リンク</li></ul><p class="deletion-warning">削除したデータは復元できません。</p></div><p>JOYSOUNDの採点履歴には影響しません。</p><p>再登録には新しい招待リンクが必要です。</p><button id="deletion-reauth" class="auth-primary" type="button">Googleで本人確認</button><p class="share-help">この時点では削除されません。</p></div>
  <div id="deletion-blocked" class="settings-card settings-detail" hidden><h3>現在、削除できません</h3><p>あなたは唯一の管理者です。他に有効な管理者がいないため、アカウントを削除できません。</p></div>
  <div id="deletion-progress" class="settings-card settings-detail" hidden aria-live="polite"><span id="deletion-icon" class="deletion-icon" aria-hidden="true" hidden></span><h3 id="deletion-heading"></h3><p id="deletion-message"></p><button id="deletion-check" class="auth-action" hidden>削除状況を再確認</button><button id="deletion-recover" class="auth-action" hidden>削除要求を取り消して復旧</button><button id="deletion-done" class="auth-primary" hidden>ログイン画面へ</button></div>
  </section>
- <dialog id="deletion-confirm" class="account-dialog" aria-labelledby="deletion-confirm-title" aria-describedby="deletion-confirm-description"><h2 id="deletion-confirm-title">アカウントを削除しますか？</h2><div class="deletion-target"><span>削除対象</span><strong id="deletion-target-name"></strong></div><p id="deletion-confirm-description">採点履歴や設定が削除されます。<strong>この操作は取り消せません。</strong></p><div class="deletion-actions"><button id="deletion-cancel" class="auth-action" type="button" autofocus>キャンセル</button><button id="deletion-submit" class="auth-primary deletion-danger" type="button">削除する</button></div></dialog>
+ <dialog id="settings-confirm" class="account-dialog" aria-labelledby="settings-confirm-title"><h2 id="settings-confirm-title"></h2><p id="settings-confirm-message"></p><div class="deletion-actions"><button id="settings-confirm-cancel" class="auth-action" type="button" autofocus>キャンセル</button><button id="settings-confirm-ok" class="auth-primary" type="button">確認</button></div></dialog>
+<dialog id="deletion-confirm" class="account-dialog" aria-labelledby="deletion-confirm-title" aria-describedby="deletion-confirm-description"><h2 id="deletion-confirm-title">アカウントを削除しますか？</h2><div class="deletion-target"><span>削除対象</span><strong id="deletion-target-name"></strong></div><p id="deletion-confirm-description">採点履歴や設定が削除されます。<strong>この操作は取り消せません。</strong></p><div class="deletion-actions"><button id="deletion-cancel" class="auth-action" type="button" autofocus>キャンセル</button><button id="deletion-submit" class="auth-primary deletion-danger" type="button">削除する</button></div></dialog>
  <p id="account-status" role="status"></p><button id="settings-retry" type="button" class="auth-action" hidden>再試行</button>
  </div></main>
   <script src="analysis.js?v=target-polish1"></script>
@@ -68,7 +69,7 @@
   <script src="analysis-search.js?v=eiyomi1"></script>
   <script src="app.js?v=settings-nav1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=deletion-recovery1"></script>
+  <script type="module" src="entry.js?v=settings-ui1"></script>
 </body>
 </html>
 
