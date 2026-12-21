@@ -314,13 +314,15 @@ window.addEventListener('storage',e=>{if(currentUser&&e.key===markerKey(currentU
 function readDeletion(){try{return JSON.parse(localStorage.getItem(deletionKey)||'null')}catch{return null}}
 function writeDeletion(v){localStorage.setItem(deletionKey,JSON.stringify(v))}
 function clearDeletion(){localStorage.removeItem(deletionKey)}
-function deletionView(kind,heading='',message=''){
+function deletionView(kind,heading='',message='',iconKind=''){
  for(const [id,k] of [['deletion-info','info'],['deletion-blocked','blocked'],['deletion-progress','progress']])el(id).hidden=kind!==k;
  el('deletion-heading').textContent=heading;el('deletion-message').textContent=message;
  el('deletion-check').hidden=true;el('deletion-done').hidden=true;
+ const icon=el('deletion-icon');icon.dataset.kind=iconKind;icon.hidden=!iconKind;icon.textContent=iconKind==='success'?'✓':iconKind==='error'?'ⓘ':'';
+ el('deletion-check').textContent=readDeletion()?.phase==='submitted'?'削除状況を再確認':'再試行';
 }
 async function loadDeletion(){
- const rev=++deletionRevision;deletionView('progress','確認しています','削除できるか確認しています。');
+ const rev=++deletionRevision;deletionView('progress','確認しています','削除できるか確認しています。','loading');
  try{const allowed=await rpc('account_deletion_eligibility');if(rev!==deletionRevision||settingsPage!=='deletion'||!settingsOpen)return;deletionView(allowed?'info':'blocked')}
  catch{if(rev===deletionRevision&&settingsPage==='deletion'){deletionView('progress','確認できませんでした','通信状況を確認して再試行してください。');el('deletion-check').hidden=false}}
 }
@@ -332,10 +334,13 @@ function openDeletionOnly(){
 }
 el('deletion-reauth').onclick=async()=>{
  if(deletionBusy||!currentUser)return;
+ const displayName=savedShare?.display_name;
+ if(typeof displayName!=='string'||!displayName.trim()){status('表示名を確認できませんでした。設定画面に戻って再試行してください。');return;}
+ const uid=currentUser;
  deletionBusy=true;el('deletion-reauth').disabled=true;
  try{
  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
- await rpc('begin_account_deletion',{token});writeDeletion({token,uid:currentUser,phase:'reauth'});
+ await rpc('begin_account_deletion',{token});if(currentUser!==uid)throw Error('SESSION_CHANGED');writeDeletion({token,uid,displayName,phase:'reauth'});
  const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:appUrl,queryParams:{prompt:'select_account'}}});if(error)throw error;
  }catch{clearDeletion();status('本人確認を開始できませんでした。再試行してください。')}
  finally{deletionBusy=false;el('deletion-reauth').disabled=false}
@@ -348,28 +353,29 @@ async function resumeDeletion(session){
  if(session?.user?.id!==d.uid||!(await rpc('verify_account_deletion',{token:d.token}))){
  clearDeletion();await client.auth.signOut({scope:'local'}).catch(()=>{});deletionView('progress','本人確認できませんでした','同じGoogleアカウントで本人確認を行ってください。');el('deletion-done').hidden=false;return;
  }
- currentUser=d.uid;deletionView('info');if(!el('deletion-confirm').open)el('deletion-confirm').showModal();
+ if(typeof d.displayName!=='string'||!d.displayName.trim())throw Error('DISPLAY_NAME_REQUIRED');
+ currentUser=d.uid;el('deletion-target-name').textContent=d.displayName;deletionView('info');if(!el('deletion-confirm').open)el('deletion-confirm').showModal();
  }catch{clearDeletion();deletionView('progress','本人確認できませんでした','再度ログインしてお試しください。');el('deletion-done').hidden=false}
  finally{deletionResumeBusy=false}
 }
 async function checkDeletion(){
  const d=readDeletion();if(!d)return;
- deletionBusy=true;el('close-account').hidden=true;deletionView('progress','削除状況を確認しています','削除が完了したか確認しています。');
+ deletionBusy=true;el('close-account').hidden=true;deletionView('progress','削除状況を確認しています','削除が完了したか確認しています。','loading');
  try{
  const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/rest/v1/rpc/account_deletion_status',{method:'POST',headers:{apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu','Content-Type':'application/json'},body:JSON.stringify({token:d.token}),cache:'no-store'});if(!response.ok)throw Error('STATUS_FAILED');const result=await response.json();
  if(result==='completed'){
  localStorage.removeItem(markerKey(d.uid));sessionStorage.removeItem(inviteKey);sessionStorage.removeItem('karaokeActiveShareV1');
  await client.auth.signOut({scope:'local'}).catch(()=>{});
  invalidateSession(null);window.KaraokeDashboard.clearRecords();
- deletionView('progress','アカウントを削除しました','カラオケログのアカウントと登録データの削除が完了しました。');el('deletion-done').hidden=false;
- }else if(result==='unknown'){deletionView('progress','削除完了を確認できませんでした','削除は確認できていません。再確認してください。');el('deletion-check').hidden=false}else{deletionView('progress','削除状況を確認しています','削除完了を確認できませんでした。');el('deletion-check').hidden=false}
- }catch{deletionView('progress','削除状況を確認できませんでした','通信状況を確認して再試行してください。');el('deletion-check').hidden=false}
+ deletionView('progress','アカウントを削除しました','登録データの削除も完了しました。','success');el('deletion-done').hidden=false;
+ }else{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
+ }catch{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
  finally{deletionBusy=false}
 }
 el('deletion-submit').onclick=async()=>{
  const d=readDeletion();if(!d||d.phase!=='reauth'||deletionBusy)return;
  deletionBusy=true;writeDeletion({...d,phase:'submitted'});el('deletion-confirm').close();el('close-account').hidden=true;
- deletionView('progress','削除しています','アカウントと登録データを削除しています。');
+ deletionView('progress','削除しています','アカウントと登録データを削除しています。','loading');
  try{await rpc('confirm_account_deletion',{token:d.token})}catch{}
  await checkDeletion();
 };

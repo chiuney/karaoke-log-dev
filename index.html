@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケログ</title>
   <link rel="stylesheet" href="styles.css?v=20261221-empty1" />
-  <link rel="stylesheet" href="auth.css?v=account-deletion1" />
+  <link rel="stylesheet" href="auth.css?v=account-deletion-ui1" />
 </head>
 <body>
   <main id="gate" class="app-shell">
@@ -55,11 +55,11 @@
  </section>
  <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
  <section id="settings-deletion" hidden>
- <div id="deletion-info" hidden><div class="settings-card settings-detail"><h3>削除されるデータ</h3><ul><li>採点履歴・採点詳細</li><li>表示名・各種設定</li><li>共有リンク</li></ul><p class="deletion-warning">削除したデータは復元できません。</p></div><p>JOYSOUNDの採点履歴には影響しません。再登録には新しい招待リンクが必要です。</p><button id="deletion-reauth" class="auth-primary" type="button">本人確認へ進む</button><p class="share-help">Googleで本人確認を行います。</p></div>
+ <div id="deletion-info" hidden><div class="settings-card settings-detail"><h3>削除されるデータ</h3><ul><li>採点履歴・採点詳細</li><li>表示名・各種設定</li><li>共有リンク</li></ul><p class="deletion-warning">削除したデータは復元できません。</p></div><p>JOYSOUNDの採点履歴には影響しません。</p><p>再登録には新しい招待リンクが必要です。</p><button id="deletion-reauth" class="auth-primary" type="button">Googleで本人確認</button><p class="share-help">この時点では削除されません。</p></div>
  <div id="deletion-blocked" class="settings-card settings-detail" hidden><h3>現在、削除できません</h3><p>あなたは唯一の管理者です。他に有効な管理者がいないため、アカウントを削除できません。</p></div>
- <div id="deletion-progress" class="settings-card settings-detail" hidden aria-live="polite"><h3 id="deletion-heading"></h3><p id="deletion-message"></p><button id="deletion-check" class="auth-action" hidden>削除状況を確認する</button><button id="deletion-done" class="auth-primary" hidden>ログイン画面へ</button></div>
+ <div id="deletion-progress" class="settings-card settings-detail" hidden aria-live="polite"><span id="deletion-icon" class="deletion-icon" aria-hidden="true" hidden></span><h3 id="deletion-heading"></h3><p id="deletion-message"></p><button id="deletion-check" class="auth-action" hidden>削除状況を再確認</button><button id="deletion-done" class="auth-primary" hidden>ログイン画面へ</button></div>
  </section>
- <dialog id="deletion-confirm" class="account-dialog"><h2>アカウントを削除しますか？</h2><p>採点履歴や設定が削除されます。この操作は取り消せません。</p><div class="deletion-actions"><button id="deletion-cancel" class="auth-action" type="button">キャンセル</button><button id="deletion-submit" class="auth-primary deletion-danger" type="button">削除する</button></div></dialog>
+ <dialog id="deletion-confirm" class="account-dialog" aria-labelledby="deletion-confirm-title" aria-describedby="deletion-confirm-description"><h2 id="deletion-confirm-title">アカウントを削除しますか？</h2><div class="deletion-target"><span>削除対象</span><strong id="deletion-target-name"></strong></div><p id="deletion-confirm-description">採点履歴や設定が削除されます。<strong>この操作は取り消せません。</strong></p><div class="deletion-actions"><button id="deletion-cancel" class="auth-action" type="button" autofocus>キャンセル</button><button id="deletion-submit" class="auth-primary deletion-danger" type="button">削除する</button></div></dialog>
  <p id="account-status" role="status"></p><button id="settings-retry" type="button" class="auth-action" hidden>再試行</button>
  </div></main>
   <script src="analysis.js?v=target-polish1"></script>
@@ -68,7 +68,7 @@
   <script src="analysis-search.js?v=eiyomi1"></script>
   <script src="app.js?v=settings-nav1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=account-deletion1"></script>
+  <script type="module" src="entry.js?v=account-deletion-ui1"></script>
 </body>
 </html>
 

@@ -17,5 +17,5 @@ if(!deleting&&(params.has('share')||(!params.has('invite')&&saved))){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=account-deletion1');
+ await import('./auth.js?v=account-deletion-ui1');
 }
