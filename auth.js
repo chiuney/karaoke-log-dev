@@ -120,8 +120,10 @@ window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
   if(!ready||!currentUser||loadingUser||visibilityWriting)throw Error('AUTH_REQUIRED');
   const g=generation,uid=currentUser;
   visibilityWriting=true;
+  let committed=false;
   try{
     const versionResult=await rpc('set_record_visibility',{rid:id,visible,expected_version:version});
+    committed=true;
     if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
     const payload=await loadOwnerDashboard(g);
     if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
@@ -129,6 +131,9 @@ window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
   }catch(e){
     if(g===generation&&['MEMBERSHIP_REQUIRED','AUTH_REQUIRED'].includes(e.message)){
       generation++;showGate(e.message==='MEMBERSHIP_REQUIRED'?'利用には招待リンクが必要です':'ログイン状態を確認できません',{login:e.message==='AUTH_REQUIRED',logout:true,retry:true});
+    }
+    if(committed&&g===generation&&uid===currentUser&&ready){
+      generation++;showGate('履歴の変更は保存されました。最新の集計を取得できなかったため、再試行してください。',{logout:true,retry:true});
     }
     throw e;
   }finally{
