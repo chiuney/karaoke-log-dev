@@ -8,7 +8,7 @@ function setup(invite=null){
   const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',dataset:{},querySelectorAll(){return []},classList:{toggle(){}},setAttribute(){},addEventListener(){},close(){this.open=false}});return elements.get(id)};
   let rpcHandler=async()=>({data:{display_name:'既存'},error:null});
   let fetchHandler=async()=>({ok:true,json:async()=>({records:[],model:{}})});
-  const client={rpc:(...args)=>rpcHandler(...args),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token',user:{id:'owner'}}}})}};
+  const client={rpc:(...args)=>{const p=rpcHandler(...args);p.abortSignal=()=>p;return p},auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token',user:{id:'owner'}}}})}};
   const ctx=vm.createContext({createClient:()=>client,fetch:(...args)=>fetchHandler(...args),URL,URLSearchParams,AbortSignal,location:{href:'https://example.test/',hash:'',replace(v){redirected=v}},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},navigator:{},history:{pushState(){},back(){}},window:{scrollTo(){},KaraokeDashboard:{clearRecords(){},setOwnerDashboard(payload){published.push(payload)}},addEventListener(){}},localStorage:{getItem(k){return storage.get(k)??null},setItem(k,v){storage.set(k,v)},removeItem(k){storage.delete(k)}},sessionStorage:{getItem(){return invite},removeItem(){invite=null}},setTimeout:fn=>timers.push(fn),clearTimeout:id=>{timers[id-1]=null},console});
   vm.runInContext(source,ctx);
   return {run:s=>vm.runInContext(s,ctx),setRpc:fn=>{rpcHandler=fn},setFetch:fn=>{fetchHandler=fn},published,redirected:()=>redirected};
@@ -146,5 +146,14 @@ test('failed recovery retains submitted marker',async()=>{
  h.setFetch(async()=>{throw Error('timeout')});
  await h.run('recoverDeletion()');
  assert.equal(h.run('readDeletion().phase'),'submitted');
+ assert.equal(h.redirected(),null);
+});
+
+test('pending recovery never clears the submitted marker',async()=>{
+ const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
+ h.setRpc(async()=>({data:'pending',error:null}));
+ await h.run('recoverDeletion()');
+ assert.equal(h.run('readDeletion().phase'),'submitted');
+ assert.equal(h.run('el("deletion-check").hidden'),false);
  assert.equal(h.redirected(),null);
 });
