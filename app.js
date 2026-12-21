@@ -1,3 +1,4 @@
+const {adaptRecords,computeRecords,homeData,rankStats,rankItems,groupBy,bestDate,hasExactDate,compareRecordDate,averageScore,compareHomeSongNames,analysisKey}=globalThis.KaraokeDashboardCore;
 let allRecords=[],records=[],hiddenRecords=[],songs=[],artists=[],dashboardCache=null;const fmt=n=>Number(n).toFixed(3),state={page:"home",selected:null},app=document.querySelector("#app");
 const icons={brand:"<path d='M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4'/>",home:"<path d='m3 10 9-7 9 7v10H3z'/><path d='M9 20v-7h6v7'/>",ranking:"<path d='M4 20V12h4v8M10 20V7h4v13M16 20V3h4v17'/>",detail:"<path d='M3 19h18M4 15l5-6 4 4 7-9'/><path d='M16 4h4v4'/>",history:"<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>"};
 function icon(name){return "<svg class='ui-icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+icons[name]+"</svg>"}
@@ -5,26 +6,16 @@ function displayDate(v){return String(v??"").replace(/^(\d{4})-(\d{2})(?:-(\d{2}
 function header(t,action=null){return "<header class='top'><div class='brand-mark'>"+icon("brand")+"</div><div class='header-text'><div class='eyebrow'>KARAOKE LOG</div><h1>"+t+"</h1></div>"+(action??"<button type='button' class='account-trigger' aria-label='設定' data-account>設定</button>")+"</header>"}
 function nav(){return "<nav class='tabs tabs-four'>"+[["home","ホーム"],["ranking","ランキング"],["detail","分析"],["history","履歴"]].map(x=>"<button class='tab "+(state.page===x[0]?"active":"")+"' data-page='"+x[0]+"'>"+icon(x[0])+"<span>"+x[1]+"</span></button>").join("")+"</nav>"}
 function card(l,v){return "<div class='score-card'><span>"+l+"</span><strong>"+fmt(v)+"</strong></div>"}
-function bestDate(r){return r.records.filter(x=>x.score===r.max&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||""))).map(x=>x.date).sort().at(-1)||""}
+
 function rankScore(r,showBestDate){let date=showBestDate?bestDate(r):"";return date?"<span class='score home-best-score'>"+fmt(r.max)+"<small>"+displayDate(date)+"</small></span>":"<span class='score'>"+fmt(r.max)+"</span>"}
 function table(rs,k,showBestDate=false){return "<div class='table'>"+rs.map((r,i)=>"<div class='row'><span class='rank'>"+(i+1)+"</span><div class='primary'><b>"+rankEscape(k==="song"?r.song:r.artist)+"</b><small>"+(k==="song"?rankEscape(r.artist)+" · "+r.records.length+"回":r.records.length+"曲")+"</small></div>"+rankScore(r,showBestDate)+"</div>").join("")+"</div>"}
 
 const rankEscape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const homeState={open:{},mode:"plays",artist:null,scroll:0};
-const escapeHomeText=rankEscape, hasExactDate=r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||"")), compareRecordDate=(a,b)=>String(a.date||"").localeCompare(String(b.date||""))||a.id-b.id, averageScore=rs=>rs.reduce((a,r)=>a+r.score,0)/rs.length;
-const compareHomeSongNames=(a,b)=>{const cmp=(x,y)=>Number(!/^[a-z]/i.test(x))-Number(!/^[a-z]/i.test(y))||x.localeCompare(y,"ja");return cmp(a.artist,b.artist)||cmp(a.song||"",b.song||"")};
-function groupBy(items,key){const map=new Map();for(const item of items){const k=key(item);if(!map.has(k))map.set(k,[]);map.get(k).push(item)}return map}
-function homeData(input){
- const valid=input.filter(r=>Number.isFinite(r.score)&&r.score>=0&&r.score<=100&&!["0","false"].includes(String(r.displayFlag??r.display_flag??r.visible??r.show??r["表示フラグ"]??1)));
- const date=valid.filter(hasExactDate).map(r=>r.date).sort().at(-1)||"",map=groupBy(valid,analysisKey),fresh=[],best=[],growth=[],stable=[];
- const all=[...map.values()].map(rs=>{rs.sort(compareRecordDate);return {song:rs[0].song,artist:rs[0].artist,rs,count:rs.length,max:Math.max(...rs.map(r=>r.score)),avg:averageScore(rs)}});
- all.forEach(s=>{const today=s.rs.filter(r=>hasExactDate(r)&&r.date===date),prior=s.rs.filter(r=>hasExactDate(r)&&r.date<date);
- if(today.length){if(!prior.length){if(s.rs.every(hasExactDate))fresh.push({...s,first:today[0]})}else{const old=Math.max(...prior.map(r=>r.score)),now=Math.max(...today.map(r=>r.score));if(now>old)best.push({...s,old,now,delta:now-old})}}
- const last=s.rs.slice(-5);if(s.count>=10){const recent=averageScore(last),before=averageScore(s.rs.slice(-10,-5));if(recent>before)growth.push({...s,recent,before,delta:recent-before,ten:s.rs.slice(-10)})}
- if(s.count>=5){const min=Math.min(...last.map(r=>r.score)),max5=Math.max(...last.map(r=>r.score));stable.push({...s,min,max5,recent:averageScore(last),range:max5-min})}});
- fresh.sort((a,b)=>compareRecordDate(a.first,b.first)||compareHomeSongNames(a,b));best.sort((a,b)=>b.delta-a.delta||compareHomeSongNames(a,b));growth.sort((a,b)=>b.delta-a.delta||compareHomeSongNames(a,b));stable.sort((a,b)=>b.min-a.min||b.recent-a.recent||compareHomeSongNames(a,b));
- return {all,date,fresh,best,growth,stable,plays:valid.filter(r=>hasExactDate(r)&&r.date===date).length};
-}
+const escapeHomeText=rankEscape;
+
+
+
 function homeSectionHeading(t,d=""){return "<div class='hr'><h3>"+t+"</h3><span class='date'>"+escapeHomeText(displayDate(d))+"</span></div>"}
 function homeSongLabel(s,c=false){return "<div><b>"+escapeHomeText(s.song)+"</b><span class='hm'>"+escapeHomeText(s.artist)+(c?" · "+s.count+"回":"")+"</span>"+"</div>"}
 function homeMetricGrid(items){return "<div class='hg'>"+items.map(([l,v,u])=>"<div><small>"+l+"</small><br><strong class='hn'>"+v+(u?"<span class='unit'>"+u+"</span>":"")+"</strong></div>").join("")+"</div>"}
@@ -62,8 +53,8 @@ app.querySelectorAll("[data-htip]").forEach(b=>{b.onclick=()=>{const o=app.query
 }
 
 const rankingState={mode:"song",sort:{song:"max",artist:"max"},expanded:null};
-function rankStats(r){return {...r,avg:averageScore(r.records),count:r.records.length,unique:new Set(r.records.map(x=>x.song)).size,date:bestDate(r)}}
-function rankItems(items,sort){return items.slice().sort((a,b)=>b[sort]-a[sort]||String(a.song||a.artist).localeCompare(String(b.song||b.artist),"ja")||a.artist.localeCompare(b.artist,"ja"))}
+
+
 function rankingRow(r,i,mode,sort,child=false){
   const parent=mode==="artist"&&!child,open=parent&&rankingState.expanded===r.artist,active=k=>sort===k?" is-metric":"";
   const meta=parent?r.unique+"曲":child?"":rankEscape(r.artist);
@@ -99,7 +90,7 @@ function bindChart(){
 function pickerOptions(op,selected,query=""){let q=query.trim().toLocaleLowerCase("ja"),rows=op.filter(x=>!q||(x.song+" "+x.artist).toLocaleLowerCase("ja").includes(q)),groups=rows.reduce((a,x)=>{(a[x.artist]??=[]).push(x);return a},Object.create(null));return Object.keys(groups).sort((a,b)=>a.localeCompare(b,"ja")).map(a=>"<section class='artist-group'><h3>"+rankEscape(a)+"</h3>"+groups[a].slice().sort((x,y)=>x.song.localeCompare(y.song,"ja")).map(x=>{let yes=selected&&selected.artist===x.artist&&selected.song===x.song;return "<button class='select-option "+(yes?"selected":"")+"' data-song='"+rankEscape(JSON.stringify([x.artist,x.song]))+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(x.song)+"</span></button>"}).join("")+"</section>").join("")||"<p class='picker-empty'>該当する曲がありません</p>"}
 const analysisScopeFlags={all:false,artist:false,song:true};
 const analysisState={scope:"song",artist:null,expanded:null};
-const analysisKey=s=>JSON.stringify([s.artist,s.song]);
+
 function analysisRedraw(){renderAtScroll(window.scrollY)}
 function artistPickerOptions(options,selected,query=""){
  const q=query.trim().toLocaleLowerCase("ja");
@@ -336,30 +327,20 @@ function render(){
 }
 // The RPC returns registration order (newest-first for the initial import).
 // Adapt authorized rows to the existing dashboard's chronological record shape.
-function adaptRecords(input){
-  const dateOf=r=>["datetime","date"].includes(r.date_precision)?String(r.sung_date||""):r.date_precision==="month"?String(r.sung_month||"").slice(0,7):"";
-  const timeOf=r=>r.sung_at?Date.parse(r.sung_at):NaN;
-  const rows=input.filter(r=>r.score!==null&&r.score!==""&&Number.isFinite(Number(r.score))&&Number(r.score)>=0&&Number(r.score)<=100)
-    .slice().sort((a,b)=>dateOf(a).localeCompare(dateOf(b))||
-      (Number.isFinite(timeOf(a))&&Number.isFinite(timeOf(b))?timeOf(a)-timeOf(b):0)||
-      (a.source_order!=null&&b.source_order!=null?Number(b.source_order)-Number(a.source_order):0)||
-      Number(a.registration_no)-Number(b.registration_no));
-  return rows.map((r,i)=>({id:i+1,recordId:String(r.id),isVisible:r.is_visible===true,version:Number(r.version),date:dateOf(r),artist:String(r.artist??""),song:String(r.title??""),score:Number(r.score),importDate:r.legacy_import_date||"",sungAt:r.date_precision==="datetime"&&Number.isFinite(timeOf(r))?r.sung_at:null,scoringMethod:r.scoring_method??null,scoringDetails:r.scoring_details??null}));
-}
+
 function rebuildDashboard(){
   const previous=state.selected;
   records=allRecords.filter(r=>r.isVisible);
   hiddenRecords=allRecords.filter(r=>!r.isVisible);
-  const group=key=>[...groupBy(records,key).values()];
-  songs=group(analysisKey).map(rs=>rankStats({artist:rs[0].artist,song:rs[0].song,records:rs,max:Math.max(...rs.map(r=>r.score))}));
-  artists=group(r=>r.artist).map(rs=>rankStats({artist:rs[0].artist,records:rs,max:Math.max(...rs.map(r=>r.score))}));
+  const computed=computeRecords(records,KaraokeAnalysis);
+  songs=computed.songs;artists=computed.artists;
   const sorted=items=>Object.fromEntries(["max","avg","count"].map(key=>[key,rankItems(items,key)]));
   const songsByArtist=groupBy(songs,s=>s.artist);
   const artistSongs=new Map(artists.map(a=>[a.artist,sorted(songsByArtist.get(a.artist)||[])]));
-  const home=homeData(records),donut={plays:groupHomeArtists(home.all,true),songs:groupHomeArtists(home.all,false)};
+  const home=computed.home,donut={plays:groupHomeArtists(home.all,true),songs:groupHomeArtists(home.all,false)};
   const detailOptions=songs.slice().sort((x,y)=>x.artist.localeCompare(y.artist,"ja")||x.song.localeCompare(y.song,"ja"));
   for(const s of detailOptions){
-    s.chartHtml=s.records.length>1?chart(s.records,false,s.avg):"";s.analysisModel=KaraokeAnalysis.songModel(s.records);
+    s.chartHtml=s.records.length>1?chart(s.records,false,s.avg):"";
     s.detailRows=s.records.map((r,i)=>({r,i})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||""))||b.i-a.i);
   }
   const analysisGroup=(ss,rs)=>{const days=KaraokeAnalysis.daily(rs),avg=rs.length?averageScore(rs):0;return {model:KaraokeAnalysis.aggregate(ss.map(s=>s.analysisModel)),rows:rs,avg,unique:ss.length,chart:days.length?chart(days,true,avg):""}};
