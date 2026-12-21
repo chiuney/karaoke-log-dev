@@ -30,6 +30,7 @@ async function rpc(name,args){
 let settingsPage='menu', settingsScroll=0, settingsOpen=false;
 function closeAccount(){
   if(el('settings-confirm').open)el('settings-confirm').close();
+  for(const [id,timer] of feedbackTimers){clearTimeout(timer);el(id).textContent=feedbackLabels[id]}feedbackTimers.clear();
   el('invite-issued').hidden=true;el('invite-terms').hidden=true;el('issue').textContent='招待リンクを発行';el('issue').classList.remove('invite-secondary');
   shareRevision++;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
   el('invite-link').value='';el('share-link').value='';el('share-name').value='';
@@ -196,7 +197,7 @@ function confirmSetting(title,message,action){
  modal.showModal();
  });
 }
-const feedbackTimers=new Map();
+const feedbackTimers=new Map(),feedbackLabels={'share-save':'保存','share-rotate':'リンクを再発行','share-copy':'リンクをコピー',copy:'リンクをコピー'};
 function feedback(id,message,normal){
  const b=el(id);clearTimeout(feedbackTimers.get(id));b.textContent='✓ '+message;
  feedbackTimers.set(id,setTimeout(()=>{b.textContent=normal;feedbackTimers.delete(id)},2000));
@@ -239,7 +240,7 @@ async function saveSetting(kind){
  finally{shareBusy=false;controls()}
 }
 el('share-save').onclick=()=>saveSetting('name');el('share-public').onchange=()=>saveSetting('public');el('share-rotate').onclick=()=>saveSetting('rotate');
-async function copyLink(input,label){try{await navigator.clipboard.writeText(el(input).value);if(settingsOpen){status('');feedback(input==='share-link'?'share-copy':'copy','コピーしました','リンクをコピー')}}catch{if(settingsOpen){el(label).hidden=false;el(input).select();status('リンクを手動でコピーしてください')}}}
+async function copyLink(input,label){const g=generation,rev=shareRevision,page=settingsPage;try{await navigator.clipboard.writeText(el(input).value);if(settingsOpen&&g===generation&&rev===shareRevision&&page===settingsPage){status('');feedback(input==='share-link'?'share-copy':'copy','コピーしました','リンクをコピー')}}catch{if(settingsOpen&&g===generation&&rev===shareRevision&&page===settingsPage){el(label).hidden=false;el(input).select();status('リンクを手動でコピーしてください')}}}
 async function nativeShare(input){try{await navigator.share({url:el(input).value})}catch(e){if(e.name!=='AbortError'&&settingsOpen)status('共有できませんでした。コピーをお試しください。')}}
 el('share-copy').onclick=()=>copyLink('share-link','share-link-label');el('share-native').onclick=()=>nativeShare('share-link');
 el('invite-native').onclick=()=>nativeShare('invite-link');
