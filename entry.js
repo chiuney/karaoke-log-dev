@@ -1,17 +1,17 @@
-import {configureTargets} from './target-menu.js?v=3';
+import {configureTargets} from './target-menu.js?v=4';
 const params=new URLSearchParams(location.hash.slice(1));
 let saved=null;try{saved=sessionStorage.getItem('karaokeActiveShareV1')}catch{}
 if(params.has('share')||(!params.has('invite')&&saved)){
  const token=params.has('share')?params.get('share'):saved;
  history.replaceState(null,'',location.pathname+location.search);
- const {openGuest}=await import('./guest-entry.js?v=4');
- configureTargets({guestMode:true,canOwn:false,openGuest});
+ const {openGuest,clearGuest}=await import('./guest-entry.js?v=5');
+ configureTargets({guestMode:true,canOwn:false,openGuest,clearGuest});
  // Check membership only; do not start the owner's dashboard or fetch owner records.
  try{
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
   const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce',autoRefreshToken:false,detectSessionInUrl:false}});
   const {data}=await client.auth.getSession();
-  if(data.session){const {error}=await client.rpc('get_my_profile');if(!error)configureTargets({guestMode:true,canOwn:true,openGuest});}
+  if(data.session){const {error}=await client.rpc('get_my_profile');if(!error)configureTargets({guestMode:true,canOwn:true,openGuest,clearGuest});}
  }catch{}
  await openGuest(token);
 }else{
