@@ -12,7 +12,8 @@ function rankScore(r,showBestDate){let date=showBestDate?bestDate(r):"";return d
 function table(rs,k,showBestDate=false){return "<div class='table'>"+rs.map((r,i)=>"<div class='row'><span class='rank'>"+(i+1)+"</span><div class='primary'><b>"+rankEscape(k==="song"?r.song:r.artist)+"</b><small>"+(k==="song"?rankEscape(r.artist)+" · "+r.records.length+"回":r.records.length+"曲")+"</small></div>"+rankScore(r,showBestDate)+"</div>").join("")+"</div>"}
 
 const rankEscape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const homeState={open:{},mode:"plays",artist:null,scroll:0};
+const homeState={open:{},mode:"plays",artist:null};
+const pageScroll={home:0,ranking:0,detail:0,history:0};
 const escapeHomeText=rankEscape;
 
 
@@ -45,7 +46,7 @@ function onActivationKey(action){
     }
   };
 }
-function bindHome(){if(state.page!=="home")return;const redraw=()=>{homeState.scroll=window.scrollY;renderAtScroll(homeState.scroll)};
+function bindHome(){if(state.page!=="home")return;const redraw=()=>renderAtScroll(window.scrollY);
 app.querySelectorAll("[data-hf]").forEach(b=>b.onclick=()=>{const k=b.dataset.hf;homeState.open[k]=!homeState.open[k];if(k==="artists"&&!homeState.open[k])homeState.artist=null;redraw()});
 app.querySelectorAll("[data-hmode]").forEach(b=>b.onclick=()=>{homeState.mode=b.dataset.hmode;if(homeState.artist==="__home_other__")homeState.artist=null;redraw()});
 app.querySelectorAll("[data-ha]").forEach(b=>{b.onclick=()=>{const a=b.dataset.ha;homeState.artist=homeState.artist===a?null:a;redraw()};if(b.tagName.toLowerCase()!=="button")b.onkeydown=onActivationKey(()=>b.onclick())});
@@ -70,9 +71,9 @@ function rankings(){
   return header("ランキング")+"<section class='ranking-controls'><div class='ranking-modes' aria-label='ランキングの種類'>"+options([["song","曲別"],["artist","アーティスト別"]],mode,"data-rank-mode")+"</div><div class='ranking-sorts' aria-label='並び替え'>"+options([["max","最高得点"],["avg","平均点"],["count","回数"]],sort,"data-rank-sort")+"</div></section><section class='ranking-table'><div class='ranking-head'><span>順位</span><span>"+(mode==="song"?"曲":"アーティスト")+"</span><span class='"+(sort==="max"?"is-metric":"")+"'>最高得点</span><span class='"+(sort==="avg"?"is-metric":"")+"'>平均点</span></div>"+items.map((r,i)=>rankingRow(r,i,mode,sort)+(mode==="artist"&&rankingState.expanded===r.artist?dashboardCache.artistSongs.get(r.artist)[sort].map((s,j)=>rankingRow(s,j,mode,sort,true)).join(""):"")).join("")+"</section>";
 }
 function bindRanking(){
-  app.querySelectorAll("[data-rank-mode]").forEach(b=>b.onclick=()=>{rankingState.mode=b.dataset.rankMode;render()});
-  app.querySelectorAll("[data-rank-sort]").forEach(b=>b.onclick=()=>{rankingState.sort[rankingState.mode]=b.dataset.rankSort;render()});
-  app.querySelectorAll("[data-rank-artist]").forEach(b=>b.onclick=()=>{rankingState.expanded=rankingState.expanded===b.dataset.rankArtist?null:b.dataset.rankArtist;render()});
+  app.querySelectorAll("[data-rank-mode]").forEach(b=>b.onclick=()=>{rankingState.mode=b.dataset.rankMode;renderAtScroll(currentScroll())});
+  app.querySelectorAll("[data-rank-sort]").forEach(b=>b.onclick=()=>{rankingState.sort[rankingState.mode]=b.dataset.rankSort;renderAtScroll(currentScroll())});
+  app.querySelectorAll("[data-rank-artist]").forEach(b=>b.onclick=()=>{rankingState.expanded=rankingState.expanded===b.dataset.rankArtist?null:b.dataset.rankArtist;renderAtScroll(currentScroll())});
 }
 function chart(rs,byDate=false,average=averageScore(rs)){
   if(!rs.length)return "";
@@ -89,24 +90,24 @@ function bindChart(){
   points.forEach(p=>p.addEventListener("keydown",onActivationKey(()=>select(p))));
 }
 function analysisSearchMatch(query,labels,readings){return globalThis.KaraokeAnalysisSearch?.matches(query,labels,readings)??labels.join(" ").toLocaleLowerCase("ja").includes(query.trim().toLocaleLowerCase("ja"))}
-function pickerOptions(op,selected,query="",readings){let q=query.trim(),rows=op.filter(x=>!q||analysisSearchMatch(q,[x.song,x.artist],readings)),groups=rows.reduce((a,x)=>{(a[x.artist]??=[]).push(x);return a},Object.create(null));return Object.keys(groups).sort((a,b)=>a.localeCompare(b,"ja")).map(a=>"<section class='artist-group'><h3>"+rankEscape(a)+"</h3>"+groups[a].slice().sort((x,y)=>x.song.localeCompare(y.song,"ja")).map(x=>{let yes=selected&&selected.artist===x.artist&&selected.song===x.song;return "<button class='select-option "+(yes?"selected":"")+"' data-song='"+rankEscape(JSON.stringify([x.artist,x.song]))+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(x.song)+"</span></button>"}).join("")+"</section>").join("")||"<p class='picker-empty'>該当する曲がありません</p>"}
+function pickerOptions(op,selected,query="",readings,emptyMessage="該当する曲がありません"){let q=query.trim(),rows=op.filter(x=>!q||analysisSearchMatch(q,[x.song,x.artist],readings)),groups=rows.reduce((a,x)=>{(a[x.artist]??=[]).push(x);return a},Object.create(null));return Object.keys(groups).sort((a,b)=>a.localeCompare(b,"ja")).map(a=>"<section class='artist-group'><h3>"+rankEscape(a)+"</h3>"+groups[a].slice().sort((x,y)=>x.song.localeCompare(y.song,"ja")).map(x=>{let yes=selected&&selected.artist===x.artist&&selected.song===x.song;return "<button class='select-option "+(yes?"selected":"")+"' data-song='"+rankEscape(JSON.stringify([x.artist,x.song]))+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(x.song)+"</span></button>"}).join("")+"</section>").join("")||"<p class='picker-empty' role='status'>"+rankEscape(emptyMessage)+"</p>"}
 const analysisScopeFlags={all:false,artist:false,song:true};
 const analysisState={scope:"song",artist:null,expanded:null};
 
 function analysisRedraw(){renderAtScroll(window.scrollY)}
-function artistPickerOptions(options,selected,query="",readings){
+function artistPickerOptions(options,selected,query="",readings,emptyMessage="該当するアーティストがありません"){
  const q=query.trim();
  return options.filter(a=>!q||analysisSearchMatch(q,[a],readings)).map(a=>{
   const yes=a===selected;
   return "<button type='button' class='select-option "+(yes?"selected":"")+"' data-analysis-artist='"+rankEscape(a)+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(a)+"</span></button>";
- }).join("")||"<p class='picker-empty'>該当するアーティストがありません</p>";
+ }).join("")||"<p class='picker-empty' role='status'>"+rankEscape(emptyMessage)+"</p>";
 }
 function analysisPicker(scope,selected,options){
  const song=scope==="song";
  const title=song?selected.song:selected;
  const subtitle=song?"<small>"+rankEscape(selected.artist)+"</small>":"";
  const picker=song?pickerOptions(options,selected):artistPickerOptions(options,selected);
- return "<section class='detail-select analysis-select'><label>"+(song?"曲":"アーティスト")+"を選択</label><div class='custom-select'><button type='button' class='select-trigger' id='songTrigger' aria-expanded='false' aria-controls='analysisPickerMenu'><span class='selected-song'><b>"+rankEscape(title)+"</b>"+subtitle+"</span><span class='trigger-chevron'>⌄</span></button><div class='select-menu' id='analysisPickerMenu'><div class='song-search-wrap'><input id='songSearch' type='search' placeholder='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"' aria-label='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"'></div><div id='songOptions'>"+picker+"</div></div></div></section>";
+ return "<section class='detail-select analysis-select'><label>"+(song?"曲":"アーティスト")+"を選択</label><div class='custom-select'><button type='button' class='select-trigger' id='songTrigger' aria-expanded='false' aria-controls='analysisPickerMenu'><span class='selected-song'><b>"+rankEscape(title)+"</b>"+subtitle+"</span><span class='trigger-chevron'>⌄</span></button><div class='select-menu' id='analysisPickerMenu'><div class='song-search-wrap'><input id='songSearch' type='search' placeholder='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"' aria-label='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"'><button type='button' id='songSearchClear' class='song-search-clear' aria-label='検索文字を消去' hidden>×</button></div><div id='songOptions'>"+picker+"</div></div></div></section>";
 }
 function detail(){
  if(!analysisScopeFlags[analysisState.scope])analysisState.scope="song";
@@ -132,34 +133,75 @@ function detail(){
  return html;
 }
 function bindSongs(){
- app.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>{state.selected=songs.find(s=>analysisKey(s)===b.dataset.song);analysisState.expanded=null;analysisRedraw()});
- app.querySelectorAll("[data-analysis-artist]").forEach(b=>b.onclick=()=>{analysisState.artist=b.dataset.analysisArtist;analysisState.expanded=null;analysisRedraw()});
+ app.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>{const selected=songs.find(s=>analysisKey(s)===b.dataset.song);if(!selected)return;state.selected=selected;analysisState.expanded=null;analysisRedraw();app.querySelector("#songTrigger")?.focus({preventScroll:true})});
+ app.querySelectorAll("[data-analysis-artist]").forEach(b=>b.onclick=()=>{analysisState.artist=b.dataset.analysisArtist;analysisState.expanded=null;analysisRedraw();app.querySelector("#songTrigger")?.focus({preventScroll:true})});
 }
+// One current picker controller; redraws and account switches discard the old one.
+let activeAnalysisPicker=null;
+function closeAnalysisPicker(restoreFocus=false){activeAnalysisPicker?.close(restoreFocus)}
+document.addEventListener?.("click",event=>{
+ const picker=activeAnalysisPicker;
+ if(picker?.isOpen()&&!picker.root.contains(event.target))picker.close();
+});
+document.addEventListener?.("keydown",event=>{
+ if(event.key==="Escape"&&activeAnalysisPicker?.isOpen()){event.preventDefault();closeAnalysisPicker(true)}
+});
 function bindAnalysis(){
  if(state.page!=="detail")return;
  app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(!analysisScopeFlags[b.dataset.analysisScope]||analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;analysisState.expanded=null;analysisRedraw()});
- const trigger=app.querySelector("#songTrigger"),search=app.querySelector("#songSearch"),opts=app.querySelector("#songOptions");
- let readings,readingJob;
- const updateOptions=()=>{
-  opts.innerHTML=analysisState.scope==="artist"?artistPickerOptions(dashboardCache.analysisArtists,analysisState.artist,search.value,readings):pickerOptions(dashboardCache.detailOptions,state.selected||dashboardCache.detailOptions[0],search.value,readings);
-  bindSongs();
- };
- const prepareReadings=()=>{
-  if(readingJob||!search||!opts||!globalThis.KaraokeAnalysisSearch)return;
+ const trigger=app.querySelector("#songTrigger"),search=app.querySelector("#songSearch"),opts=app.querySelector("#songOptions"),clear=app.querySelector("#songSearchClear");
+ if(trigger&&search&&opts&&clear){
+  const root=trigger.parentElement,menu=app.querySelector("#analysisPickerMenu");
   const artist=analysisState.scope==="artist",options=artist?dashboardCache.analysisArtists:dashboardCache.detailOptions;
   const labels=artist?options:options.flatMap(s=>[s.song,s.artist]);
-  readingJob=KaraokeAnalysisSearch.prepare(options,labels).then(result=>{
-   readings=result;
-   // The user may have typed again, changed selection, or left this screen.
-   if(app.querySelector("#songSearch")===search&&search.value.trim())updateOptions();
-  });
- };
- if(trigger)trigger.onclick=()=>{
-  const open=trigger.parentElement.classList.toggle("open");
-  trigger.setAttribute("aria-expanded",String(open));
-  if(open)prepareReadings();
- };
- if(search&&opts)search.oninput=()=>{updateOptions();prepareReadings()};
+  const hasEnglish=labels.some(label=>/[A-Za-z]/.test(String(label).normalize("NFKC")));
+  let readings,readingState=hasEnglish?"idle":"ready";
+  const isCurrent=()=>app.querySelector("#songSearch")===search;
+  const isOpen=()=>root.classList.contains("open");
+  const updateOptions=()=>{
+   if(!isCurrent())return;
+   const query=search.value;
+   clear.hidden=!query;
+   const emptyMessage=readingState==="pending"||readingState==="idle"?"読み仮名を検索中…":readingState==="unavailable"?"読み仮名検索を利用できません。曲名・アーティスト名でお試しください。":artist?"該当するアーティストがありません":"該当する曲がありません";
+   opts.innerHTML=artist?artistPickerOptions(options,analysisState.artist,query,readings,emptyMessage):pickerOptions(options,state.selected||options[0],query,readings,emptyMessage);
+   bindSongs();
+  };
+  const prepareReadings=()=>{
+   if(readingState!=="idle")return;
+   readingState="pending";
+   const finish=result=>{
+    readings=result;
+    readingState=result?.size?"ready":"unavailable";
+    // Ignore stale results after navigation or a dataset replacement.
+    if(isCurrent()&&isOpen()&&search.value.trim())updateOptions();
+   };
+   try{
+    const job=globalThis.KaraokeAnalysisSearch?.prepare(options,labels);
+    if(!job){finish(null);return}
+    Promise.resolve(job).then(finish,()=>finish(null));
+   }catch{finish(null)}
+  };
+  const resetQuery=()=>{
+   const hadQuery=!!search.value;
+   search.value="";clear.hidden=true;
+   if(hadQuery)updateOptions();
+   if(menu)menu.scrollTop=0;
+  };
+  const close=(restoreFocus=false)=>{
+   if(!isOpen())return;
+   root.classList.remove("open");trigger.setAttribute("aria-expanded","false");
+   search.blur();resetQuery();
+   if(restoreFocus)trigger.focus({preventScroll:true});
+  };
+  activeAnalysisPicker={root,isOpen,close};
+  trigger.onclick=()=>{
+   if(isOpen()){close(true);return}
+   resetQuery();root.classList.add("open");trigger.setAttribute("aria-expanded","true");
+   prepareReadings();
+  };
+  search.oninput=()=>{prepareReadings();updateOptions();if(menu)menu.scrollTop=0};
+  clear.onclick=()=>{resetQuery();search.focus({preventScroll:true})};
+ }
  bindSongs();
  app.querySelectorAll("[data-analysis-metric]").forEach(b=>b.onclick=()=>{const k=b.dataset.analysisMetric;analysisState.expanded=analysisState.expanded===k?null:k;analysisRedraw();app.querySelector("[data-analysis-metric='"+k+"']")?.focus({preventScroll:true})});
 }
@@ -288,12 +330,16 @@ function bindSwipeRow(row){
 function bindHistory(){
   const link=app.querySelector("[data-history-date]");
   if(link){
-    const go=()=>{homeState.scroll=window.scrollY;state.page="history";resetHistoryView();const date=historyDate(link.dataset.historyDate);(historyState.open??=new Set()).add(date);renderAtScroll(0)};
+    const go=()=>{rememberPageScroll();state.page="history";resetHistoryView();const date=historyDate(link.dataset.historyDate);(historyState.open??=new Set()).add(date);renderAtScroll(0)};
     link.onclick=go;
     link.onkeydown=onActivationKey(()=>go());
   }
   const view=app.querySelector("[data-history-view]");
-  if(view)view.onclick=()=>{historyState.hidden=!historyState.hidden;historyState.swiped=null;historyState.detail=null;historyState.notice="";historyState.error=false;renderAtScroll(0)};
+  if(view)view.onclick=()=>{
+    if(!historyState.hidden)rememberPageScroll();
+    historyState.hidden=!historyState.hidden;historyState.swiped=null;historyState.detail=null;historyState.notice="";historyState.error=false;
+    renderAtScroll(historyState.hidden?0:pageScroll.history);
+  };
   app.querySelectorAll("[data-history-toggle]").forEach(b=>b.onclick=()=>{
     const date=b.dataset.historyToggle,scroll=window.scrollY,key=historyOpenKey();
     if(historyState[key].has(date))historyState[key].delete(date);else historyState[key].add(date);
@@ -309,16 +355,29 @@ function bindHistory(){
   });
 }
 
-function navigateToPage(page){
-  if(guestName!==null&&page==="history")return;
-  const previousPage=state.page;
-  if(previousPage==="home")homeState.scroll=window.scrollY;
-  if(page==="songs"){rankingState.mode="song";state.page="ranking"}else state.page=page;
-  if(state.page==="history"||previousPage==="history")resetHistoryView();
-  render();
-  if(state.page==="home")window.scrollTo(0,homeState.scroll);
-  else if(state.page==="history"&&previousPage!=="history")window.scrollTo(0,0);
+function currentScroll(){return Math.max(0,window.scrollY||0)}
+function rememberPageScroll(){
+  // Hidden history is a temporary subview; never overwrite the main list position.
+  if(!(state.page==="history"&&historyState.hidden))pageScroll[state.page]=currentScroll();
 }
+function navigateToPage(page){
+  const target=page==="songs"?"ranking":page;
+  if(!Object.hasOwn(pageScroll,target)||(guestName!==null&&target==="history"))return;
+  closeAnalysisPicker();
+  if(page==="songs")rankingState.mode="song";
+  if(target===state.page){
+    if(target==="history"){historyState.swiped=null;historyState.detail=null;renderAtScroll(0)}
+    else if(page==="songs")renderAtScroll(0);
+    else window.scrollTo?.(0,0);
+    if(!(state.page==="history"&&historyState.hidden))pageScroll[target]=0;
+    return;
+  }
+  rememberPageScroll();
+  if(state.page==="history"||target==="history")resetHistoryView();
+  state.page=target;
+  renderAtScroll(pageScroll[target]);
+}
+
 function emptyDashboard(){
   const heading={home:"カラオケログ",ranking:"ランキング",detail:"分析",history:"履歴"}[state.page]||"分析";
   return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>♪</div><h2>カラオケの記録を始めよう</h2><p>JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。</p><a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a></section>";
@@ -340,9 +399,10 @@ function bindNavigation(){
 }
 function renderAtScroll(scroll){
   render();
-  window.scrollTo(0,scroll);
+  window.scrollTo?.(0,Math.max(0,scroll||0));
 }
 function render(){
+  activeAnalysisPicker=null;
   app.innerHTML="<div class='content'>"+renderPageContent()+"</div>"+nav();
   bindNavigation();
   bindRanking();bindChart();bindHome();bindHistory();bindAnalysis();
@@ -376,17 +436,21 @@ function rebuildDashboard(serverModel=null){
   state.selected=(previous&&songs.find(x=>x.artist===previous.artist&&x.song===previous.song))||songs.filter(x=>x.records.length>1).slice().sort((a,b)=>b.max-a.max)[0]||songs.slice().sort((a,b)=>b.max-a.max)[0];
 }
 function setRecords(input){
+  if(guestName!==null)clearRecords();
+  const scroll=app.hidden?0:currentScroll();
   guestName=null;
   allRecords=adaptRecords(input);
   historyState.pending=null;historyState.swiped=null;historyState.detail=null;
-  rebuildDashboard();render();
+  rebuildDashboard();renderAtScroll(scroll);
 }
 function clearRecords(){
   guestName=null;
   allRecords=[];records=[];hiddenRecords=[];songs=[];artists=[];dashboardCache=null;state.page="home";state.selected=null;
-  homeState.open={};homeState.mode="plays";homeState.artist=null;homeState.scroll=0;
+  homeState.open={};homeState.mode="plays";homeState.artist=null;
+  for(const page of Object.keys(pageScroll))pageScroll[page]=0;
+  activeAnalysisPicker=null;
   rankingState.mode="song";rankingState.sort={song:"max",artist:"max"};rankingState.expanded=null;
-  historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;analysisState.expanded=null;resetHistoryView();app.replaceChildren();
+  historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;analysisState.expanded=null;resetHistoryView();app.replaceChildren();window.scrollTo?.(0,0);
 }
 function setGuestDashboard(payload){
   clearRecords();
@@ -400,13 +464,15 @@ function setGuestDashboard(payload){
   for(const s of songs)s.chartHtml=s.records.length>1?chart(s.records,false,s.avg):"";
   dashboardCache={home,bins:buildScoreBins(home.all),donut,donutTotal:{plays:donut.plays.reduce((a,g)=>a+g.v,0),songs:donut.songs.reduce((a,g)=>a+g.v,0)},stableLo:home.stable.length?Math.max(0,Math.floor(Math.min(...home.stable.map(s=>s.min)))-1):0,stableHi:home.stable.length?Math.min(100,Math.ceil(Math.max(...home.stable.map(s=>s.max5)))+1):100,ranks:{song:sorted(songs),artist:sorted(artists)},artistSongs:new Map(artists.map(a=>[a.artist,sorted(songs.filter(s=>s.artist===a.artist))])),detailOptions:songs,analysisArtists:[]};
   state.selected=songs.filter(s=>s.count>1).sort((a,b)=>b.max-a.max)[0]||songs.slice().sort((a,b)=>b.max-a.max)[0];
-  render();
+  renderAtScroll(0);
 }
 function setOwnerDashboard(payload){
+  if(guestName!==null)clearRecords();
+  const scroll=app.hidden?0:currentScroll();
   const restored=globalThis.KaraokeOwnerProjection.hydrateOwner(payload);
   guestName=null;allRecords=restored.records;
   historyState.pending=null;historyState.swiped=null;historyState.detail=null;
-  rebuildDashboard(restored.model);render();
+  rebuildDashboard(restored.model);renderAtScroll(scroll);
 }
 window.KaraokeDashboard={setRecords,clearRecords,setGuestDashboard,setOwnerDashboard};
 
