@@ -1,25 +1,208 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>採点履歴の取り込み</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f5f6f2;color:#244b43;font:16px system-ui}main{max-width:480px;margin:auto;padding:24px 20px}h1{font-size:22px}h2{font-size:21px}p,li{line-height:1.7}p{color:#687971}section,.notice{background:white;border-radius:14px;padding:16px;margin:16px 0}button,.primary{display:block;width:100%;padding:14px;border:0;border-radius:10px;background:#244b43;color:white;font:inherit;text-align:center;text-decoration:none;margin:10px 0}button:disabled{opacity:.45}.secondary{background:white;color:#244b43;border:1px solid #ccd8cf}textarea{width:100%;height:80px}a{color:#244b43} [hidden]{display:none!important}.progress{display:flex;gap:5px}.progress span{flex:1;height:5px;background:#dce4df;border-radius:4px}.progress .active{background:#507c6b}ol{padding-left:24px}li{margin:8px 0}.nav{display:flex;gap:10px}.nav button{flex:1}
-</style><body><main><a href="./">‹ カラオケログへ戻る</a><h1>採点履歴の取り込み</h1>
-<div id="repeat"><section><h2>採点履歴を更新する</h2><ol><li>Safariでうたスキにログイン</li><li>下部の「うたスキ」→「分析採点」→「結果りれき」を開く</li><li>ブックマーク「カラオケログ」を実行し、取得・送信を確認する</li></ol><div class="notice"><strong>必ずSafariで開いてください</strong><p>JOYSOUNDアプリ内ではブックマークレットを実行できません。</p></div><a class="primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a></section><button id="setup" class="secondary">ブックマークレットの設定方法</button></div>
-<div id="guide" hidden><div class="progress" id="progress"><span></span><span></span><span></span><span></span></div><p id="step-label"></p>
-<section data-step="1"><h2>ブックマークレットを発行</h2><p>あなた専用のコードを発行します。初回およびコード更新時に設定が必要です。</p><p>再発行すると以前のトークンは無効になります。コードは他人に共有しないでください。</p><button id="issue" disabled>発行してコピー</button><button id="copy" class="secondary" disabled>コードをコピー</button><p id="status" role="status"></p><textarea id="code" readonly aria-label="ブックマークレットのコード" hidden></textarea></section>
-<section data-step="2" hidden><h2>Safariに登録</h2><ol><li>Safariの共有ボタンをタップ</li><li>「ブックマークを追加」を選び、名前を「カラオケログ」にして保存</li><li>ブックマーク一覧から保存した項目を編集</li><li>URL欄をコピーしたコードに貼り替えて保存</li></ol><button id="copy-again" class="secondary">コードをもう一度コピー</button><p id="copy-status" role="status"></p></section>
-<section data-step="3" hidden><h2>採点履歴を開く</h2><p>Safariでうたスキを開き、ログインしてください。</p><strong>必ずSafariで開いてください</strong><p>JOYSOUNDアプリ内ではブックマークレットを実行できません。</p><a class="primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a><ol><li>下部の「うたスキ」をタップ</li><li>「分析採点」をタップ</li><li>「結果りれき」を開く</li></ol></section>
-<section data-step="4" hidden><h2>採点履歴を取り込む</h2><ol><li>結果りれきの一覧画面でSafariのブックマークを開く</li><li>「カラオケログ」をタップ</li><li>採点詳細の取得を開始する</li><li>取得完了後、送信を承認する</li></ol><p>取得中は画面を閉じないでください。中断した場合は同じブックマークから再開できます。</p><p>送信後は取り込み結果画面へ自動で移動します。</p></section><div class="nav"><button id="back" class="secondary">戻る</button><button id="next">次へ</button></div></div></main><script type="module">
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F4EF">
+<title>採点履歴の取り込み</title>
+<link rel="stylesheet" href="styles/theme.css?v=20261218-modern-elegance">
+<link rel="stylesheet" href="styles/base.css?v=20261218-modern-elegance">
+<link rel="stylesheet" href="auth.css?v=settings-ui1">
+<style>
+.import-shell{max-width:var(--page-max);margin:auto;padding:env(safe-area-inset-top) var(--page-padding) calc(var(--space-section) + env(safe-area-inset-bottom));font-size:var(--font-body)}
+.import-shell .header-icon{text-decoration:none}
+.import-shell h1{line-height:1.35}
+.import-shell h2{margin:0;font-size:18px;line-height:1.4;color:var(--ink)}
+.import-shell p{margin:0;line-height:1.6;overflow-wrap:anywhere}
+.import-shell .settings-detail{overflow:visible}
+.import-shell .settings-detail>button,.import-shell .settings-detail>a,.import-shell .guide-actions>button{width:100%;display:grid;place-items:center;margin:0;min-height:44px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.import-shell .auth-primary,.import-shell .auth-action{font-size:16px}
+.import-shell .guide-list{margin:0;padding-inline-start:1.4em;display:grid;gap:8px;line-height:1.6}
+.import-shell .guide-help{color:var(--muted);font-size:14px}
+.import-shell .safari-note{background:var(--surface-accent);border-radius:var(--radius-control);padding:10px 12px;color:var(--ink);font-size:14px;line-height:1.5}
+.import-shell .guide-actions{display:grid;gap:8px;margin-top:12px}
+.import-shell .guide-text{border-color:transparent;background:transparent;color:var(--accent);font-weight:var(--font-regular)}
+.import-shell .guide-progress{display:flex;gap:5px;margin-top:16px}
+.import-shell .guide-progress span{flex:1;height:4px;background:var(--line);border-radius:4px}
+.import-shell .guide-progress .active{background:var(--accent)}
+.import-shell #step-label{font-size:14px;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+.import-shell .guide-status{font-size:14px;color:var(--muted)}
+.import-shell .guide-status:empty{display:none}
+.import-shell .guide-status[data-error="true"]{color:#a12626}
+.import-shell textarea{width:100%;min-height:80px;resize:vertical;border:1px solid var(--line);border-radius:var(--radius-control);padding:8px;background:var(--surface-subtle);color:var(--ink);font:inherit}
+.import-shell button:focus-visible,.import-shell a:focus-visible,.import-shell textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#import-confirm h2,#import-confirm p{margin:0}
+#import-confirm p{line-height:1.6}
+#import-confirm .deletion-actions{flex-wrap:wrap;gap:8px}
+#import-confirm .deletion-actions button{flex:1 1 7em;min-width:0}
+@media(min-width:600px){.import-shell{padding-inline:32px}}
+</style>
+</head>
+<body>
+<main class="import-shell settings-shell">
+<header class="settings-heading"><a class="header-icon" href="./" aria-label="カラオケログへ戻る">‹</a><h1>採点履歴の取り込み</h1></header>
+<div id="repeat">
+<section class="settings-card settings-detail" aria-labelledby="repeat-title">
+<h2 id="repeat-title">採点履歴を更新する</h2>
+<ol class="guide-list">
+<li>Safariでうたスキにログイン</li>
+<li>下部の「うたスキ」→「分析採点」→「結果りれき」を開く</li>
+<li>ブックマーク「カラオケログ」を実行し、取得・送信を確認する</li>
+</ol>
+<p class="safari-note">必ずSafariで開いてください。JOYSOUNDアプリ内では実行できません。</p>
+<a class="auth-primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a>
+</section>
+<section class="settings-card settings-detail">
+<h2>はじめて取り込む方</h2>
+<p class="guide-help">初回の登録や、ブックマークの再設定はこちら。</p>
+<button id="setup" class="auth-action" type="button">ブックマークレットの設定方法</button>
+</section>
+</div>
+<div id="guide" hidden>
+<div class="guide-progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+<p id="step-label" role="status"></p>
+<section class="settings-card settings-detail" data-step="1" aria-labelledby="step1-title">
+<h2 id="step1-title" tabindex="-1">専用コードを発行する</h2>
+<p>Safariのブックマークに登録する、あなた専用のコードです。</p>
+<p class="guide-help">コードは他人に共有しないでください。</p>
+<button id="issue" class="auth-primary" type="button" disabled>発行してコピー</button>
+<button id="copy" class="auth-action" type="button" hidden aria-live="polite">コードをコピー</button>
+<p id="status" class="guide-status" role="status">ログイン状態を確認中…</p>
+<textarea id="code" readonly aria-label="ブックマークレットのコード" hidden></textarea>
+</section>
+<section class="settings-card settings-detail" data-step="2" hidden aria-labelledby="step2-title">
+<h2 id="step2-title" tabindex="-1">Safariに登録する</h2>
+<ol class="guide-list">
+<li>SafariでWebページを開き、共有ボタンをタップ</li>
+<li>「ブックマークを追加」を選び、名前を「カラオケログ」にして保存</li>
+<li>ブックマーク一覧から保存した項目を編集</li>
+<li>URL欄をコピーしたコードに貼り替えて保存</li>
+</ol>
+<button id="copy-again" class="auth-action" type="button" hidden aria-live="polite">コードをもう一度コピー</button>
+<p id="copy-status" class="guide-status" role="status"></p>
+</section>
+<section class="settings-card settings-detail" data-step="3" hidden aria-labelledby="step3-title">
+<h2 id="step3-title" tabindex="-1">採点履歴を開く</h2>
+<p>Safariでうたスキにログインし、次の順に開いてください。</p>
+<ol class="guide-list"><li>下部の「うたスキ」をタップ</li><li>「分析採点」をタップ</li><li>「結果りれき」を開く</li></ol>
+<p class="safari-note">必ずSafariで開いてください。JOYSOUNDアプリ内では実行できません。</p>
+<p class="guide-help">次のステップで、実行方法を先に確認できます。</p>
+<a class="auth-primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a>
+</section>
+<section class="settings-card settings-detail" data-step="4" hidden aria-labelledby="step4-title">
+<h2 id="step4-title" tabindex="-1">採点履歴を取り込む</h2>
+<ol class="guide-list">
+<li>結果りれきの一覧画面でSafariのブックマークを開く</li>
+<li>「カラオケログ」をタップ</li>
+<li>新規詳細の取得確認が表示されたら、取得を開始する</li>
+<li>取り込み対象がある場合は、送信を承認する</li>
+</ol>
+<p class="guide-help">取得中は画面を閉じないでください。中断した場合は同じブックマークから再開できます。送信後は取り込み結果画面へ自動で移動します。</p>
+<a class="auth-primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a>
+</section>
+<div class="guide-actions">
+<button id="next" class="auth-primary" type="button" disabled>次へ</button>
+<button id="back" class="auth-action guide-text" type="button">通常の取り込み方法を見る</button>
+</div>
+</div>
+</main>
+<dialog id="import-confirm" class="account-dialog" aria-labelledby="import-confirm-title" aria-describedby="import-confirm-message">
+<h2 id="import-confirm-title">コードを発行しますか？</h2>
+<p id="import-confirm-message">すでに発行済みのコードがある場合、以前のコードは使えなくなります。発行後はSafariのブックマークを登録し直してください。</p>
+<div class="deletion-actions"><button id="issue-cancel" class="auth-action" type="button" autofocus>キャンセル</button><button id="issue-confirm" class="auth-primary" type="button">発行する</button></div>
+</dialog>
+<script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const url='https://hwvjkzxjxkxuyhhetbfl.supabase.co',key='sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',s=createClient(url,key,{auth:{flowType:'pkce'}}),issue=document.querySelector('#issue'),copy=document.querySelector('#copy'),code=document.querySelector('#code'),status=document.querySelector('#status');
-const {data}=await s.auth.getSession();issue.disabled=!data.session;status.textContent=data.session?'':'カラオケログでログインしてください。';
-const el=id=>document.getElementById(id),first=new URLSearchParams(location.search).get('first')==='1',progressKey='karaokeImportGuide:'+ (data.session?.user.id||'guest');
-let step=1;
-function saveStep(){try{sessionStorage.setItem(progressKey,String(step))}catch{}}
-function showStep(n){step=Math.max(1,Math.min(4,n));el('repeat').hidden=true;el('guide').hidden=false;document.querySelectorAll('[data-step]').forEach(x=>x.hidden=Number(x.dataset.step)!==step);document.querySelectorAll('#progress span').forEach((x,i)=>x.classList.toggle('active',i<step));el('step-label').textContent='STEP '+step+' / 4';el('next').textContent=['次へ','登録できました','結果りれきを開きました',''][step-1];el('next').hidden=step===4;el('next').disabled=step===1&&!code.value;saveStep()}
-el('setup').onclick=()=>showStep(1);
-el('back').onclick=()=>{if(step>1)showStep(step-1);else{el('guide').hidden=true;el('repeat').hidden=false}};
-el('next').onclick=()=>showStep(step+1);
-el('copy-again').onclick=()=>{if(!code.value){el('copy-status').textContent='コードが手元にない場合は前のステップで再発行してください。';return}copyCode(el('copy-status'))};
-async function copyCode(out){try{await navigator.clipboard.writeText(code.value);out.textContent='コピーしました'}catch{code.hidden=false;showStep(1);code.select();status.textContent='表示されたコードを手動でコピーしてください'}}
-if(first){let saved=1;try{saved=Number(sessionStorage.getItem(progressKey))||1}catch{}showStep(saved)}
+const el=id=>document.getElementById(id);
+const first=new URLSearchParams(location.search).get('first')==='1';
+let step=1,progressKey=null,authenticated=false,issuing=false,copying=false;
+const confirmDialog=el('import-confirm'),copyAgain=el('copy-again'),next=el('next');
+const flashTimers=new Map();
+function message(out,value,error=false){out.textContent=value;out.dataset.error=String(error)}
+function saveStep(){if(progressKey)try{sessionStorage.setItem(progressKey,String(step))}catch{}}
+function updateControls(){
+  const issued=Boolean(code.value);
+  issue.disabled=!authenticated||issuing||copying;
+  issue.textContent=issuing?'発行中…':issued?'コードを再発行':'発行してコピー';
+  issue.className=issued?'auth-action guide-text':'auth-primary';
+  copy.hidden=!issued;copy.disabled=issuing||copying;
+  copyAgain.hidden=!issued;copyAgain.disabled=issuing||copying;
+  next.disabled=issuing||copying||(step===1&&!issued);
+  next.hidden=step===4||(step===1&&!issued);
+  el('back').disabled=issuing||copying;
+}
+function showStep(n,focus=false){
+  step=Math.max(1,Math.min(4,n));
+  el('repeat').hidden=true;el('guide').hidden=false;
+  document.querySelectorAll('[data-step]').forEach(x=>x.hidden=Number(x.dataset.step)!==step);
+  document.querySelectorAll('#progress span').forEach((x,i)=>x.classList.toggle('active',i<step));
+  el('step-label').textContent='STEP '+step+' / 4';
+  next.textContent=['次へ','登録できました','実行方法を見る',''][step-1];
+  next.className=step===3?'auth-action':'auth-primary';
+  el('back').textContent=step===1?'通常の取り込み方法を見る':'前のステップ';
+  if(step===2)message(el('copy-status'),code.value?'':'コードをコピー済みであれば登録を続けてください。手元にない場合は前のステップで再発行できます。');
+  updateControls();saveStep();
+  if(focus){document.querySelector('[data-step="'+step+'"] h2').focus({preventScroll:true});window.scrollTo(0,0)}
+}
+function flashCopy(button){
+  clearTimeout(flashTimers.get(button));
+  const label=button===copy?'コードをコピー':'コードをもう一度コピー';
+  button.textContent='✓ コピーしました';
+  flashTimers.set(button,setTimeout(()=>{button.textContent=label;flashTimers.delete(button)},2000));
+}
+function resetCopy(){
+  for(const [button,timer] of flashTimers){clearTimeout(timer);button.textContent=button===copy?'コードをコピー':'コードをもう一度コピー'}
+  flashTimers.clear();
+}
+async function copyCode(button){
+  if(!code.value||copying)return;
+  copying=true;updateControls();
+  try{
+    await navigator.clipboard.writeText(code.value);
+    code.hidden=true;message(status,'発行済み。コピーしたコードをSafariに登録してください。');
+    if(step===2)message(el('copy-status'),'');
+    flashCopy(button);
+  }catch{
+    code.hidden=false;showStep(1);
+    message(status,'自動コピーできませんでした。下のコードを選択して手動でコピーしてください。',true);
+    code.focus();code.select();code.setSelectionRange(0,code.value.length);
+  }finally{copying=false;updateControls()}
+}
+el('setup').onclick=()=>showStep(1,true);
+el('back').onclick=()=>{if(step>1)showStep(step-1,true);else{el('guide').hidden=true;el('repeat').hidden=false;el('setup').focus({preventScroll:true});window.scrollTo(0,0)}};
+next.onclick=()=>showStep(step+1,true);
+copyAgain.onclick=()=>copyCode(copyAgain);
+copy.onclick=()=>copyCode(copy);
+issue.onclick=()=>{
+  if(!authenticated||issuing||copying)return;
+  el('import-confirm-title').textContent=code.value?'コードを再発行しますか？':'コードを発行しますか？';
+  el('issue-confirm').textContent=code.value?'再発行する':'発行する';
+  confirmDialog.showModal();
+};
+el('issue-cancel').onclick=()=>confirmDialog.close();
+el('issue-confirm').onclick=async()=>{
+  if(!authenticated||issuing||copying)return;
+  confirmDialog.close();
+  issuing=true;resetCopy();code.value='';code.hidden=true;message(status,'');updateControls();
+  try{
+    const {data,error}=await s.rpc('issue_import_token');if(error)throw Error(error.message);
+    code.value='javascript:void((async()=>{'+transfer.toString()+';'+acquire.toString()+';await acquire('+[data,url,key].map(JSON.stringify).join(',')+');})())';
+    message(status,'発行済み。コードは他人に共有しないでください。');
+    await copyCode(copy);
+  }catch(e){message(status,'コードを発行できませんでした。通信状態を確認して再試行してください。',true)}
+  finally{issuing=false;updateControls()}
+};
+if(first)showStep(1);
+try{
+  const {data,error}=await s.auth.getSession();
+  if(error)throw error;
+  authenticated=Boolean(data.session);
+  message(status,authenticated?'':'カラオケログでログインしてください。',!authenticated);
+  progressKey='karaokeImportGuide:'+ (data.session?.user.id||'guest');
+  if(first){let saved=1;try{saved=Number(sessionStorage.getItem(progressKey))||1}catch{}showStep(saved)}
+}catch{message(status,'ログイン状態を確認できませんでした。画面を再読み込みしてください。',true)}
+updateControls();
 
 async function transfer(token,url,key){return (async()=>{
 if(location.protocol!=='https:'||!(location.hostname==='joysound.com'||location.hostname.endsWith('.joysound.com')))throw Error('対象外のページ');
@@ -78,6 +261,6 @@ show('新規取得 '+count+'件。送信確認へ進みます');
 await transfer(token,url,key);
 }catch(e){show('エラー: '+e.message+'\n結果りれき画面に戻って再実行してください')}finally{window[LOCK]=false}
 }
-issue.onclick=async()=>{issue.disabled=true;copy.disabled=true;code.value='';try{const {data,error}=await s.rpc('issue_import_token');if(error)throw Error(error.message);code.value='javascript:void((async()=>{'+transfer.toString()+';'+acquire.toString()+';await acquire('+[data,url,key].map(JSON.stringify).join(',')+');})())';copy.disabled=false;el('next').disabled=false;status.textContent='発行済み。コードは他人に共有しないでください。';await copyCode(status)}catch(e){status.textContent=e.message}finally{issue.disabled=false}};
-copy.onclick=()=>copyCode(status);
-</script></body></html>
+</script>
+</body>
+</html>
