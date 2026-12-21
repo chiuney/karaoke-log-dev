@@ -43,7 +43,7 @@
  <h2>共有</h2><div class="settings-card"><button class="settings-row" data-settings-page="share">カラオケログの共有 <span id="settings-public-state">確認中…</span><span>›</span></button></div>
  <h2>アカウント</h2><div class="settings-card"><button class="settings-row" data-settings-page="name">表示名 <span id="settings-name-state">確認中…</span><span>›</span></button></div>
  <section id="admin-menu" hidden><h2>管理者メニュー</h2><div class="settings-card"><button class="settings-row" data-settings-page="invite">招待リンクを発行 <span>›</span></button></div></section>
- <div class="settings-card settings-bottom"><button id="logout" type="button" class="settings-row">ログアウト <span>›</span></button><div class="settings-row settings-disabled" aria-disabled="true">アカウント削除 <span>準備中</span></div></div>
+ <div class="settings-card settings-bottom"><button id="logout" type="button" class="settings-row">ログアウト <span>›</span></button><button class="settings-row" data-settings-page="deletion">アカウント削除 <span>›</span></button></div>
  </section>
  <section id="settings-name" class="settings-card settings-detail" hidden>
  <div class="share-name-field"><label>表示名<input id="share-name" type="text" aria-describedby="share-count share-name-error"></label><div class="share-name-feedback"><span id="share-name-error" hidden></span><span id="share-count" class="share-count" aria-live="polite">0/10</span></div></div>
@@ -54,6 +54,12 @@
  <div class="settings-card settings-detail"><h3>共有リンク</h3><p id="share-private-note">公開すると共有できます。</p><button id="share-native" type="button" class="auth-primary" hidden>共有する</button><button id="share-copy" type="button" class="auth-action" hidden>リンクをコピー</button><button id="share-rotate" type="button" class="auth-action" hidden>リンクを再発行</button><label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label></div>
  </section>
  <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
+ <section id="settings-deletion" hidden>
+ <div id="deletion-info" hidden><div class="settings-card settings-detail"><h3>削除されるデータ</h3><ul><li>採点履歴・採点詳細</li><li>表示名・各種設定</li><li>共有リンク</li></ul><p class="deletion-warning">削除したデータは復元できません。</p></div><p>JOYSOUNDの採点履歴には影響しません。再登録には新しい招待リンクが必要です。</p><button id="deletion-reauth" class="auth-primary" type="button">本人確認へ進む</button><p class="share-help">Googleで本人確認を行います。</p></div>
+ <div id="deletion-blocked" class="settings-card settings-detail" hidden><h3>現在、削除できません</h3><p>あなたは唯一の管理者です。他に有効な管理者がいないため、アカウントを削除できません。</p></div>
+ <div id="deletion-progress" class="settings-card settings-detail" hidden aria-live="polite"><h3 id="deletion-heading"></h3><p id="deletion-message"></p><button id="deletion-check" class="auth-action" hidden>削除状況を確認する</button><button id="deletion-done" class="auth-primary" hidden>ログイン画面へ</button></div>
+ </section>
+ <dialog id="deletion-confirm" class="account-dialog"><h2>アカウントを削除しますか？</h2><p>採点履歴や設定が削除されます。この操作は取り消せません。</p><div class="deletion-actions"><button id="deletion-cancel" class="auth-action" type="button">キャンセル</button><button id="deletion-submit" class="auth-primary deletion-danger" type="button">削除する</button></div></dialog>
  <p id="account-status" role="status"></p><button id="settings-retry" type="button" class="auth-action" hidden>再試行</button>
  </div></main>
   <script src="analysis.js?v=target-polish1"></script>
