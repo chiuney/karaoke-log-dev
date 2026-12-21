@@ -43,22 +43,17 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
 }
-async function loadRecords(expectedGeneration=generation){
-  // list_my_records is restricted server-side to the active authenticated owner.
-  // It includes sung_at/source_order and visibility, unlike get_dashboard_records.
-  const rows=[];let after=0;
-  for(;;){
-    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
-    const page=await rpc('list_my_records',{after_no:after,page_size:200});
-    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
-    if(!Array.isArray(page))throw Error('履歴の形式が不正です');
-    rows.push(...page);
-    if(page.length<200)break;
-    const next=Number(page.at(-1).registration_no);
-    if(!Number.isSafeInteger(next)||next<=after)throw Error('履歴の取得が進みません');
-    after=next;
-  }
-  return rows;
+async function loadOwnerDashboard(expectedGeneration=generation){
+ const {data,error}=await client.auth.getSession();
+ if(error||!data.session)throw Error('AUTH_REQUIRED');
+ if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
+ const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/functions/v1/owner-dashboard',{
+  method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu'},cache:'no-store'
+ });
+ const payload=await response.json();
+ if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
+ if(!response.ok)throw Error(payload.error||'SERVER_ERROR');
+ return payload;
 }
 async function refresh(session){
   const uid=session?.user?.id??null;
@@ -96,7 +91,7 @@ async function refresh(session){
       if(sessionStorage.getItem(inviteKey))sessionStorage.removeItem(inviteKey);
     }
     if(g!==generation)return;
-    const rows=await loadRecords(g);
+    const payload=await loadOwnerDashboard(g);
     if(g!==generation)return;
     if(!wasReady){
       // A successful admin-only read is a permission check; do not retain the result.
@@ -104,7 +99,7 @@ async function refresh(session){
       try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
     }
     if(g!==generation)return;
-    window.KaraokeDashboard.setRecords(rows);
+    window.KaraokeDashboard.setOwnerDashboard(payload);
     gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
   }catch(e){
     if(g!==generation)return;
@@ -128,7 +123,9 @@ window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
   try{
     const versionResult=await rpc('set_record_visibility',{rid:id,visible,expected_version:version});
     if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
-    return versionResult;
+    const payload=await loadOwnerDashboard(g);
+    if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
+    return {version:versionResult,payload};
   }catch(e){
     if(g===generation&&['MEMBERSHIP_REQUIRED','AUTH_REQUIRED'].includes(e.message)){
       generation++;showGate(e.message==='MEMBERSHIP_REQUIRED'?'利用には招待リンクが必要です':'ログイン状態を確認できません',{login:e.message==='AUTH_REQUIRED',logout:true,retry:true});
