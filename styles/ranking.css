@@ -171,3 +171,23 @@ button.ranking-parent {
     padding-inline:var(--space-4)
   }
 }
+
+/* Song rows open analysis; artist parents still expand/collapse their songs. */
+button.ranking-song {
+  cursor:pointer;
+  appearance:none;
+  border-radius:0
+}
+.ranking-date-label {
+  display:block;
+  color:var(--muted);
+  font-size:var(--font-caption);
+  font-weight:var(--font-regular)
+}
+.ranking-empty {
+  margin:0;
+  padding:var(--space-4);
+  color:var(--muted);
+  font-size:var(--font-caption);
+  text-align:center
+}

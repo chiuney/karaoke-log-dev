@@ -49,3 +49,23 @@
 
 
 .first-import{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:56px 16px 40px;color:#244b43}.first-import-icon{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:#e2ebe4;color:#507c6b;font-size:36px}.first-import h2{font-size:20px;margin:0}.first-import p{font-size:14px;line-height:1.7;color:#687971;margin:0;max-width:320px}.first-import-action{display:block;box-sizing:border-box;width:100%;max-width:320px;padding:14px 16px;border-radius:12px;background:#244b43;color:white;text-decoration:none;font-weight:600}
+
+/* Song shortcuts keep the existing compact title/artist layout. */
+.home-new button.home-song-link{
+  display:block;
+  min-width:0;
+  max-width:100%;
+  min-height:var(--control-height);
+  padding:0;
+  color:var(--ink);
+  text-align:left;
+  overflow-wrap:anywhere
+}
+.home-new .hr>.home-song-link{flex:1}
+.home-new .song-link-chevron{color:var(--accent);font-weight:var(--font-medium)}
+.home-new .home-condition{
+  margin:0 0 var(--space-1);
+  color:var(--muted);
+  font-size:var(--font-caption);
+  line-height:1.4
+}
