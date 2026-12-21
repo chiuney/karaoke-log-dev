@@ -16,5 +16,5 @@ if(params.has('share')||(!params.has('invite')&&saved)){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=share-button1');
+ await import('./auth.js?v=settings-nav2');
 }
