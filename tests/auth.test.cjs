@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require.resolve('../auth.js'),'utf8').replace(/^import[^\n]+\n/,'');
 function setup(invite=null){
   const elements=new Map(),timers=[],published=[],storage=new Map();let redirected=null;
-  const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',querySelectorAll(){return []},classList:{toggle(){}},setAttribute(){},addEventListener(){},close(){this.open=false}});return elements.get(id)};
+  const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',dataset:{},querySelectorAll(){return []},classList:{toggle(){}},setAttribute(){},addEventListener(){},close(){this.open=false}});return elements.get(id)};
   let rpcHandler=async()=>({data:{display_name:'既存'},error:null});
   let fetchHandler=async()=>({ok:true,json:async()=>({records:[],model:{}})});
   const client={rpc:(...args)=>rpcHandler(...args),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token',user:{id:'owner'}}}})}};
