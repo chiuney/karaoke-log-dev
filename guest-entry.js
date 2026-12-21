@@ -2,15 +2,17 @@ const endpoint='https://hwvjkzxjxkxuyhhetbfl.supabase.co/functions/v1/guest-dash
 const key='sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu';
 const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let requestVersion=0;
-export function clearGuest(){++requestVersion;try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{};window.KaraokeDashboard.clearRecords();document.getElementById('app').hidden=true;document.getElementById('gate').hidden=false;document.getElementById('auth-status').textContent='カラオケログを選択してください。';document.getElementById('retry').hidden=true;}
+export function clearGuest(){++requestVersion;try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{};window.KaraokeDashboard.clearRecords();document.getElementById('app').hidden=true;document.getElementById('gate').hidden=false;document.getElementById('auth-heading').textContent='カラオケログの共有';document.getElementById('auth-status').textContent='カラオケログを選択してください。';document.getElementById('retry').hidden=true;}
 
 export async function openGuest(token){
  const version=++requestVersion;
+ let name;try{name=window.KaraokeTargetName?.(token)}catch{}
+ const heading=document.getElementById('auth-heading');
  try{sessionStorage.setItem('karaokeActiveShareV1',token??'')}catch{}
  document.getElementById('gate-targets').hidden=false;
  document.getElementById('gate-targets').onclick=()=>window.KaraokeOpenTargets();
  const gate=document.getElementById('gate'),app=document.getElementById('app'),status=document.getElementById('auth-status'),retry=document.getElementById('retry');
- document.getElementById('auth-heading').textContent='カラオケログの共有';
+ heading.textContent=name?name+'のカラオケログ':'カラオケログの共有';
  document.getElementById('login').hidden=true;
  retry.hidden=true;status.textContent='共有データを取得中…';
  gate.hidden=false;app.hidden=true;window.KaraokeDashboard.clearRecords();
@@ -32,7 +34,7 @@ export async function openGuest(token){
   window.KaraokeDashboard.clearRecords();
   if(e.message==='EXPIRED'){try{window.KaraokeRemoveTarget?.(token);sessionStorage.removeItem('karaokeActiveShareV1')}catch{}}
   if(e.message==='PRIVATE'){try{window.KaraokeMarkPrivate?.(token)}catch{}}
-  status.textContent=({PRIVATE:'このカラオケログは現在非公開です。',EXPIRED:'この共有リンクは無効になりました。',UNAVAILABLE:'この共有リンクは利用できません。'})[e.message]??'カラオケログを読み込めませんでした。';
+  status.textContent=({PRIVATE:name?'現在非公開です。':'このカラオケログは現在非公開です。',EXPIRED:'この共有リンクは無効になりました。',UNAVAILABLE:'この共有リンクは利用できません。'})[e.message]??(name?'読み込めませんでした。':'カラオケログを読み込めませんでした。');
   retry.hidden=['UNAVAILABLE','EXPIRED'].includes(e.message);retry.onclick=()=>openGuest(token);
  }
 }

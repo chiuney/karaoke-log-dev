@@ -9,6 +9,7 @@ function active(){try{return sessionStorage.getItem('karaokeActiveShareV1')}catc
 function goOwn(){try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{}location.assign(base);location.reload()}
 export function configureTargets(options){guestMode=options.guestMode;canOwn=options.canOwn;openGuest=options.openGuest;clearGuest=options.clearGuest;}
 function go(token){dialog.close();if(guestMode&&openGuest){openGuest(token);return}location.href=base+'#share='+encodeURIComponent(token);location.reload()}
+window.KaraokeTargetName=token=>targets.list().find(t=>t.token===token)?.name;
 window.KaraokeSaveTarget=(token,name)=>targets.save(token,name);
 window.KaraokeRemoveTarget=token=>targets.remove(token);
 window.KaraokeMarkPrivate=token=>targets.markPrivate(token);
