@@ -8,7 +8,7 @@ function guestProjection(model){
  const {home,songs,artists}=model;
  return {
   home:{best:home.best.map(s=>pick(s,[...songKeys,'old','now','delta'])),all:home.all.map(s=>pick(s,songKeys)),growth:home.growth.map(s=>({...pick(s,[...songKeys,'recent','before','delta']),scores:s.ten.map(r=>r.score)})),stable:home.stable.map(s=>pick(s,[...songKeys,'min','max5','recent','range']))},
-  songs:songs.map(s=>({...pick(s,songKeys),scores:s.records.map(r=>r.score),analysis:{...pick(s.analysisModel,['excluded','k','recordCount','label']),items:s.analysisModel.items.map(m=>pick(m,['key','name','max','now','before','after','delta','trend','compareCount','referenceComparison','sameDay']))}})),
+  songs:songs.map(s=>({...pick(s,songKeys),scores:s.records.map(r=>r.score),analysis:{...pick(s.analysisModel,['excluded','k','recordCount','label']),items:s.analysisModel.items.map(m=>({...pick(m,['key','name','max','now','trend']),before:s.analysisModel.k>=2?m.before:null,after:s.analysisModel.k>=2?m.after:null,delta:s.analysisModel.k>=2?m.delta:null,referenceComparison:s.analysisModel.k>=2&&m.referenceComparison,sameDay:false}))}})),
   artists:artists.map(a=>pick(a,rankKeys))
  };
 }
