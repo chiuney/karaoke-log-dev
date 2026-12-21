@@ -26,6 +26,7 @@ async function rpc(name,args){
   return data;
 }
 function closeAccount(){
+  clearShareToast();
   if(el('share-settings')){shareRevision++;el('share-settings').hidden=true;el('share-link').value='';el('share-name').value='';el('share-status').textContent='';}
   if(dialog.open)dialog.close();
   el('invite-link').value='';
@@ -142,7 +143,17 @@ window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
 };
 let shareRevision=0;
 let shareBusy=false;
-function updateShareCount(){const count=el('share-count');if(count)count.textContent=Array.from(el('share-name').value.trim()).length+'/10';}
+let shareToastTimer;
+function clearShareToast(){clearTimeout(shareToastTimer);const toast=el('share-status');if(toast){toast.textContent='';toast.hidden=true;}}
+function shareToast(message,error=false){const toast=el('share-status');if(!dialog.open||!toast)return;clearShareToast();toast.classList.toggle('share-toast-error',error);toast.hidden=false;toast.textContent=message;shareToastTimer=setTimeout(clearShareToast,error?4000:2000);}
+function updateShareCount(){
+ const input=el('share-name'),count=el('share-count'),error=el('share-name-error');
+ if(!count||!error)return;
+ const length=Array.from(input.value.trim()).length,invalid=length>10;
+ count.textContent=length+'/10';count.classList.toggle('share-invalid',invalid);
+ input.setAttribute('aria-invalid',String(invalid));error.hidden=!invalid;
+ el('share-save').disabled=shareBusy||invalid;el('share-rotate').disabled=shareBusy||invalid;
+}
 function showShare(p){
   el('share-name').value=p?.display_name??'';updateShareCount();
   el('share-public').checked=p?.is_public===true;
@@ -161,20 +172,20 @@ async function loadShare(){
 async function saveShare(rotate=false){
   if(shareBusy||!ready||!dialog.open)return;
   const n=el('share-name').value.trim(),p=el('share-public').checked;
-  if(Array.from(n).length>10){el('share-status').textContent='表示名は10文字以内にしてください。';return}
-  if(!n){el('share-status').textContent='表示名を入力してください。';return}
+  if(Array.from(n).length>10){updateShareCount();return}
+  if(!n){shareToast('表示名を入力してください。',true);return}
   if(rotate&&!confirm('現在の共有リンクは無効になります。再発行しますか？'))return;
   const rev=shareRevision,g=generation;shareBusy=true;
   for(const id of ['share-save','share-rotate','share-name','share-public'])el(id).disabled=true;
-  try{const result=await rpc('manage_my_share',{n,p,rotate});if(rev!==shareRevision||g!==generation||!dialog.open)return;showShare(result);el('share-status').textContent='保存しました。'}
-  catch{if(rev===shareRevision&&g===generation&&dialog.open)el('share-status').textContent='保存できませんでした。'}
-  finally{shareBusy=false;for(const id of ['share-save','share-rotate','share-name','share-public'])el(id).disabled=false;}
+  try{const result=await rpc('manage_my_share',{n,p,rotate});if(rev!==shareRevision||g!==generation||!dialog.open)return;showShare(result);shareToast(rotate?'共有リンクを再発行しました':'保存しました')}
+  catch{if(rev===shareRevision&&g===generation&&dialog.open)shareToast('保存できませんでした',true)}
+  finally{shareBusy=false;for(const id of ['share-save','share-rotate','share-name','share-public'])el(id).disabled=false;updateShareCount();}
 }
 if(el('share-save')){
  el('share-name').oninput=updateShareCount;
  el('share-save').onclick=()=>saveShare();
  el('share-rotate').onclick=()=>saveShare(true);
- el('share-copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('share-link').value);el('share-status').textContent='コピーしました。'}catch{el('share-link').select();el('share-status').textContent='リンクをコピーしてください。'}};
+ el('share-copy').onclick=async()=>{const rev=shareRevision;try{await navigator.clipboard.writeText(el('share-link').value);if(rev===shareRevision)shareToast('コピーしました')}catch{if(rev===shareRevision&&dialog.open){el('share-link').select();shareToast('コピーできませんでした。リンクを手動でコピーしてください。',true)}}};
 }
 window.KaraokeOpenSettings=()=>{if(ready&&!dialog.open){dialog.showModal();if(el('share-settings'))loadShare()}};
 el('close-account').onclick=closeAccount;

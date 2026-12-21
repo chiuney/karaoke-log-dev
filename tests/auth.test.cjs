@@ -5,11 +5,11 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require.resolve('../auth.js'),'utf8').replace(/^import[^\n]+\n/,'');
 function setup(invite=null){
   const elements=new Map(),timers=[],published=[];
-  const el=id=>{if(!elements.has(id))elements.set(id,{open:false,addEventListener(){},close(){this.open=false}});return elements.get(id)};
+  const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',classList:{toggle(){}},setAttribute(){},addEventListener(){},close(){this.open=false}});return elements.get(id)};
   let rpcHandler=async()=>({data:[],error:null});
   let fetchHandler=async()=>({ok:true,json:async()=>({records:[],model:{}})});
   const client={rpc:(...args)=>rpcHandler(...args),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token'}}})}};
-  const ctx=vm.createContext({createClient:()=>client,fetch:(...args)=>fetchHandler(...args),URL,URLSearchParams,location:{href:'https://example.test/',hash:''},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},window:{KaraokeDashboard:{clearRecords(){},setOwnerDashboard(payload){published.push(payload)}},addEventListener(){}},localStorage:{getItem(){return null}},sessionStorage:{getItem(){return invite},removeItem(){invite=null}},setTimeout:fn=>timers.push(fn),console});
+  const ctx=vm.createContext({createClient:()=>client,fetch:(...args)=>fetchHandler(...args),URL,URLSearchParams,location:{href:'https://example.test/',hash:''},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},window:{KaraokeDashboard:{clearRecords(){},setOwnerDashboard(payload){published.push(payload)}},addEventListener(){}},localStorage:{getItem(){return null}},sessionStorage:{getItem(){return invite},removeItem(){invite=null}},setTimeout:fn=>timers.push(fn),clearTimeout:id=>{timers[id-1]=null},console});
   vm.runInContext(source,ctx);
   return {run:s=>vm.runInContext(s,ctx),setRpc:fn=>{rpcHandler=fn},setFetch:fn=>{fetchHandler=fn},published};
 }
@@ -120,3 +120,6 @@ test('failed visibility write does not claim successful save',async()=>{
  await assert.rejects(h.run('window.KaraokeSetRecordVisibility("record",false,1)'),/VERSION_CONFLICT/);
  assert.equal(h.run('ready'),true);
 });
+
+test('share name overflow disables save and rotation until corrected',()=>{const h=setup();h.run('el("share-name").value="あいうえおかきくけこさ";updateShareCount()');assert.equal(h.run('el("share-count").textContent'),'11/10');assert.equal(h.run('el("share-save").disabled'),true);assert.equal(h.run('el("share-name-error").hidden'),false);h.run('el("share-name").value="あいうえおかきくけこ";updateShareCount()');assert.equal(h.run('el("share-save").disabled'),false);assert.equal(h.run('el("share-name-error").hidden'),true);});
+test('share toast displays and clears on close',()=>{const h=setup();h.run('dialog.open=true;shareToast("保存しました")');assert.equal(h.run('el("share-status").hidden'),false);assert.equal(h.run('el("share-status").textContent'),'保存しました');h.run('closeAccount()');assert.equal(h.run('el("share-status").hidden'),true);});

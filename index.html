@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケ記録</title>
   <link rel="stylesheet" href="styles.css?v=20261221-empty1" />
-  <link rel="stylesheet" href="auth.css?v=target-polish1" />
+  <link rel="stylesheet" href="auth.css?v=share-feedback1" />
 </head>
 <body>
   <main id="gate" class="app-shell">
@@ -42,23 +42,23 @@
     <button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button>
     <section id="share-settings" hidden>
       <h3>カラオケログの共有</h3>
-      <label>表示名<input id="share-name" type="text" aria-describedby="share-count"></label><div id="share-count" class="share-count" aria-live="polite">0/10</div>
+      <div class="share-name-field"><label>表示名<input id="share-name" type="text" aria-describedby="share-count share-name-error"></label><div class="share-name-feedback"><span id="share-name-error" hidden>10文字以内で入力してください</span><span id="share-count" class="share-count" aria-live="polite">0/10</span></div></div>
       <div class="share-caption">公開設定</div><p class="share-help">共有リンクを知っている人が閲覧できます。</p><label class="share-choice"><input id="share-public" type="checkbox" aria-label="公開設定"><span>非公開</span><span>公開</span></label>
       <button id="share-save" type="button" class="auth-action">保存</button>
       <label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label>
       <button id="share-copy" type="button" class="auth-action" hidden>共有リンクをコピー</button>
       <button id="share-rotate" type="button" class="auth-action" hidden>共有リンクを再発行</button>
-      <p id="share-status" role="status"></p>
     </section>
     <p id="account-status" role="status"></p>
     <button id="logout" type="button" class="auth-action">ログアウト</button>
+    <div id="share-status" class="share-toast" role="status" aria-live="polite" hidden></div>
   </dialog>
   <script src="analysis.js?v=target-polish1"></script>
   <script src="dashboard-core.js?v=20261221-core1"></script>
   <script src="owner-projection.js?v=1"></script>
   <script src="app.js?v=target-polish1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=target-polish1"></script>
+  <script type="module" src="entry.js?v=share-feedback1"></script>
 </body>
 </html>
 
