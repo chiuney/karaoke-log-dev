@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("nod
 const root=path.join(__dirname,"..");
 const fake={innerHTML:"",querySelectorAll:()=>[],querySelector:()=>null,replaceChildren(){this.innerHTML=""}};
 const ctx=vm.createContext({console,Intl,document:{querySelector:()=>fake},scrollY:0,scrollTo(){},alert(){}});ctx.window=ctx;
-for(const p of ["analysis.js","app.js"])vm.runInContext(fs.readFileSync(path.join(root,p),"utf8"),ctx);
+for(const p of ["analysis.js","dashboard-core.js","app.js"])vm.runInContext(fs.readFileSync(path.join(root,p),"utf8"),ctx);
 const run=code=>vm.runInContext(code,ctx);
 function checkAverage(html,expected,y){
  assert.match(html,/class='chart-average-line'/);
