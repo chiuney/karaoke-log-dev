@@ -3,7 +3,7 @@ create role authenticated;
 create role service_role;
 create schema karaoke_v13;
 create table karaoke_v13.memberships(user_id uuid primary key,is_active boolean not null,deletion_requested_at timestamptz);
-create table karaoke_v13.profiles(user_id uuid primary key,display_name text not null,is_public boolean not null default false,updated_at timestamptz default now());
+create table karaoke_v13.profiles(user_id uuid primary key,display_name text not null,is_public boolean not null default false,updated_at timestamptz default now(),constraint profiles_private_only check(not is_public));
 create table karaoke_v13.songs(id uuid primary key,artist text,title text);
 create table karaoke_v13.singing_records(id uuid primary key,user_id uuid,song_id uuid,registration_no bigint,source_order bigint,is_visible boolean,score numeric,date_precision text,sung_date date,sung_month date,sung_at timestamptz,scoring_method text);
 create table karaoke_v13.scoring_details(record_id uuid,user_id uuid,pitch numeric,stability numeric,long_tone numeric,dynamics numeric,technique numeric);
