@@ -33,7 +33,11 @@ function closeAccount(){
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
   ready=false;observedMarker=null;closeAccount();window.KaraokeDashboard.clearRecords();
   app.hidden=true;gate.hidden=false;
-  el('auth-status').textContent=message;
+  const registering=login&&!!sessionStorage.getItem(inviteKey);
+  const heading=el('auth-heading');
+  if(heading)heading.textContent=registering?'新規登録':'ログイン';
+  el('login').textContent=registering?'Googleで登録':'Googleでログイン';
+  el('auth-status').textContent=registering&&message==='Googleアカウントでログインしてください'?'Googleアカウントで利用を開始できます。':message;
   el('login').hidden=!login;el('login').disabled=!login;
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
@@ -70,7 +74,26 @@ async function refresh(session){
   const marker=dataMarker(uid);
   try{
     // Successful execution confirms formal membership; null is valid for no profile yet.
-    if(!wasReady)await rpc('get_my_profile');
+    if(!wasReady){
+      try{await rpc('get_my_profile')}
+      catch(e){
+        const token=sessionStorage.getItem(inviteKey);
+        if(e.message!=='MEMBERSHIP_REQUIRED'||!token)throw e;
+        if(g!==generation)return;
+        showGate('招待を確認中…',{logout:true});
+        try{await rpc('redeem_invite',{token})}
+        catch(inviteError){
+          if(g!==generation)return;
+          showGate(inviteError.message==='INVITE_INVALID'?'招待リンクが無効か、有効期限が切れています。':'登録できませんでした。再試行してください。',{retry:inviteError.message!=='INVITE_INVALID',logout:true});
+          return;
+        }
+        if(g!==generation)return;
+        sessionStorage.removeItem(inviteKey);
+        await rpc('get_my_profile');
+      }
+      if(g!==generation)return;
+      if(sessionStorage.getItem(inviteKey))sessionStorage.removeItem(inviteKey);
+    }
     if(g!==generation)return;
     const rows=await loadRecords(g);
     if(g!==generation)return;
@@ -86,7 +109,7 @@ async function refresh(session){
     if(g!==generation)return;
     if(e.message==='MEMBERSHIP_REQUIRED'){
       const haveInvite=!!sessionStorage.getItem(inviteKey);
-      showGate(haveInvite?'招待を使用して登録してください':'利用には招待リンクが必要です',{redeem:haveInvite,logout:true});
+      showGate(haveInvite?'登録できませんでした。再試行してください。':'利用には招待リンクが必要です',{retry:haveInvite,logout:true});
     }else if(e.message==='AUTH_REQUIRED'){
       showGate('ログイン状態を確認できません',{login:true,logout:true,retry:true});
     }else{
