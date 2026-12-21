@@ -297,7 +297,7 @@ async function resume(){
 el('retry').onclick=resume;
 client.auth.onAuthStateChange((event,session)=>{
   // Do not await another Supabase operation inside this synchronous callback.
-  if(readDeletion()){setTimeout(()=>resumeDeletion(session),0);return;}
+  if(readDeletion()){if(!deletionBusy&&!deletionResumeBusy)setTimeout(()=>resumeDeletion(session),0);return;}
   const uid=session?.user?.id??null;
   if(uid!==currentUser||!uid){invalidateSession(uid);showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
   const revision=sessionRevision;
@@ -361,7 +361,7 @@ async function checkDeletion(){
  await client.auth.signOut({scope:'local'}).catch(()=>{});
  invalidateSession(null);window.KaraokeDashboard.clearRecords();
  deletionView('progress','アカウントを削除しました','カラオケログのアカウントと登録データの削除が完了しました。');el('deletion-done').hidden=false;
- }else{deletionView('progress','削除状況を確認しています','削除完了を確認できませんでした。');el('deletion-check').hidden=false}
+ }else if(result==='unknown'){deletionView('progress','削除完了を確認できませんでした','削除は確認できていません。再確認するか、ログイン画面に戻ってください。');el('deletion-check').hidden=false;el('deletion-done').hidden=false}else{deletionView('progress','削除状況を確認しています','削除完了を確認できませんでした。');el('deletion-check').hidden=false}
  }catch{deletionView('progress','削除状況を確認できませんでした','通信状況を確認して再試行してください。');el('deletion-check').hidden=false}
  finally{deletionBusy=false}
 }
@@ -372,7 +372,7 @@ el('deletion-submit').onclick=async()=>{
  try{await rpc('confirm_account_deletion',{token:d.token})}catch{}
  await checkDeletion();
 };
-el('deletion-cancel').onclick=()=>{el('deletion-confirm').close();clearDeletion();location.replace(appUrl)};
+el('deletion-cancel').onclick=()=>{el('deletion-confirm').close();clearDeletion();deletionView('info');el('close-account').onclick=()=>location.replace(appUrl)};
 el('deletion-confirm').oncancel=e=>{e.preventDefault();el('deletion-cancel').click()};
 el('deletion-check').onclick=()=>readDeletion()?.phase==='submitted'?checkDeletion():loadDeletion();
 el('deletion-done').onclick=()=>{clearDeletion();location.replace(appUrl)};
