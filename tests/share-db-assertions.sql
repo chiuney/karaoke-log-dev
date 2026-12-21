@@ -15,7 +15,7 @@ begin
  data:=public.read_shared_analysis_input(t);
  if jsonb_array_length(data->'records') is distinct from 1 or (data->'records'->0->>'score')::numeric is distinct from 90 then raise exception 'record isolation failed';end if;
  perform public.manage_my_share('Owner',false,false);
- if public.read_shared_analysis_input(t) is not null then raise exception 'private share accessible';end if;
+ if public.read_shared_analysis_input(t) is distinct from '{"state":"private"}'::jsonb then raise exception 'private share accessible or state missing';end if;
  t2:=(public.manage_my_share('Owner',true,false)->>'share_token')::uuid;
  if t2 is distinct from t then raise exception 'token changed';end if;
  t2:=(public.manage_my_share('Owner',true,true)->>'share_token')::uuid;

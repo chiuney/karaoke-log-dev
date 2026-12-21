@@ -122,16 +122,16 @@ function techniqueGuide(){
  return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div><b>'+t.name+'</b><span>'+t.desc+'</span></div>').join("")+'</div>';
 }
 const status={up:["↗","上昇"],down:["↘","低下"],flat:["−","横ばい"]};
-function panel(model,scope,open){
- if(!model.items.some(m=>m.now!==null))return '<section class="section"><h2>各項目の分析</h2><div class="analysis-card analysis-empty">分析できる採点詳細がありません。'+(model.excluded?"（対象外 "+model.excluded+"件）":"")+'</div></section>';
+function panel(model,scope,open,readOnly=false){
+ if(!model.items.some(m=>m.now!==null))return '<section class="section"><h2>各項目の分析</h2><div class="analysis-card analysis-empty">分析できる採点詳細がありません。'+(!readOnly&&model.excluded?"（対象外 "+model.excluded+"件）":"")+'</div></section>';
  const single=scope==="song",one=model.recordCount===1;
  const label=one?"":model.label+(single?"":"・比較"+model.compared+"曲");
  // Routine reference data is not called out on every screen, but exclusions
  // that affect the analysis remain discoverable.
- const notice=model.excluded?'<details class="analysis-quality"><summary>分析対象外 '+model.excluded+'件</summary><p>採点方式の違い、データの不整合・不足により除外</p></details>':"";
+ const notice=!readOnly&&model.excluded?'<details class="analysis-quality"><summary>分析対象外 '+model.excluded+'件</summary><p>採点方式の違い、データの不整合・不足により除外</p></details>':"";
  return '<section class="section analysis-section"><div class="analysis-heading"><h2>各項目の分析</h2>'+(label?'<small>'+esc(label)+'</small>':"")+'</div><div class="analysis-card">'+model.items.map(m=>{
-  const expanded=open===m.key,st=status[m.trend]??["",m.referenceComparison?"参考":"比較なし"];
-  return '<button type="button" class="analysis-metric" data-analysis-metric="'+m.key+'" aria-expanded="'+expanded+'"><span class="analysis-metric-label"><b>'+m.name+'</b><small>'+points(m.now)+' / '+m.max+'点</small></span>'+diagram(m.key)+'<span class="analysis-metric-result"><strong>'+percent(m.now,m.max)+'</strong>'+(!one?'<small class="analysis-status '+(m.trend??"")+'"><span aria-hidden="true">'+st[0]+'</span> '+st[1]+'</small>':"")+'</span><span class="analysis-chevron" aria-hidden="true">⌄</span></button>'+
+  const expanded=!readOnly&&open===m.key,st=status[m.trend]??["",m.referenceComparison?"参考":"比較なし"];
+  return (readOnly?'<div class="analysis-metric analysis-readonly">':'<button type="button" class="analysis-metric" data-analysis-metric="'+m.key+'" aria-expanded="'+expanded+'">')+'<span class="analysis-metric-label"><b>'+m.name+'</b><small>'+points(m.now)+' / '+m.max+'点</small></span>'+diagram(m.key)+'<span class="analysis-metric-result"><strong>'+percent(m.now,m.max)+'</strong>'+(!one?'<small class="analysis-status '+(m.trend??"")+'"><span aria-hidden="true">'+st[0]+'</span> '+st[1]+'</small>':"")+'</span>'+(readOnly?'</div>':'<span class="analysis-chevron" aria-hidden="true">⌄</span></button>')+
    (expanded?'<div class="analysis-expanded">'+(m.key!=="technique"?'<p>'+m.meaning+'</p><div class="analysis-contrast">'+diagram(m.key,true)+'<div><small class="analysis-good">実線：'+m.good+'</small><small>破線：'+m.bad+'</small></div></div>':techniqueGuide())+
    (m.delta!==null?'<div class="analysis-comparison"><small>'+(single?(m.sameDay?"同日の参考比較":m.referenceComparison?"初回・最終回（参考）":"比較各"+model.k+"回"):"比較対象 "+m.compareCount+"曲")+'</small><div><span>以前 <b>'+points(m.before)+'</b></span><span>→</span><span>最近 <b>'+points(m.after)+'</b></span><strong>'+signed(m.delta)+'点</strong></div></div>':(!one?'<p class="analysis-note">比較できる記録がまだありません。</p>':""))+
    (m.key!=="technique"?'<div class="analysis-tip"><b>練習のコツ</b><p>'+m.tip+'</p></div>':"")+'</div>':"");
