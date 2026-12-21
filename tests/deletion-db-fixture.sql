@@ -5,8 +5,9 @@ create table auth.sessions(id uuid primary key,user_id uuid references auth.user
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
 create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('session_id',current_setting('test.sid',true))$$;
 create function karaoke_v13.lock_active_member() returns uuid language sql as $$select auth.uid()$$;
-create table karaoke_v13.account_deletion_challenges(token_hash bytea primary key,user_id uuid references auth.users on delete cascade);
+create table karaoke_v13.account_deletion_challenges(token_hash bytea primary key,user_id uuid references auth.users on delete cascade,original_session uuid,expires_at timestamptz);
+create function karaoke_v13.account_deletion_eligibility() returns boolean language sql as $select true$;
 create table karaoke_v13.account_deletion_receipts(token_hash bytea primary key,user_id uuid references auth.users on delete set null);
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
 insert into auth.sessions values ('00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000022','00000000-0000-0000-0000-000000000002');
-insert into karaoke_v13.account_deletion_challenges values(sha256(convert_to(repeat('a',64),'UTF8')),'00000000-0000-0000-0000-000000000001');
+insert into karaoke_v13.account_deletion_challenges(token_hash,user_id) values(sha256(convert_to(repeat('a',64),'UTF8')),'00000000-0000-0000-0000-000000000001');
