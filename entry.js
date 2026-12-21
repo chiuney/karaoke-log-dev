@@ -1,4 +1,4 @@
-import {configureTargets} from './target-menu.js?v=4';
+import {configureTargets} from './target-menu.js?v=5';
 const params=new URLSearchParams(location.hash.slice(1));
 let saved=null;try{saved=sessionStorage.getItem('karaokeActiveShareV1')}catch{}
 if(params.has('share')||(!params.has('invite')&&saved)){
@@ -16,5 +16,5 @@ if(params.has('share')||(!params.has('invite')&&saved)){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=20261221-owner1');
+ await import('./auth.js?v=target-polish1');
 }
