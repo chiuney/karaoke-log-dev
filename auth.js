@@ -33,7 +33,7 @@ function closeAccount(){
   el('account-status').textContent='';
 }
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
-  ready=false;observedMarker=null;closeAccount();window.KaraokeDashboard.clearRecords();
+  ready=false;observedMarker=null;el('onboarding').hidden=true;el('onboarding-name').value='';closeAccount();window.KaraokeDashboard.clearRecords();
   app.hidden=true;gate.hidden=false;
   const registering=login&&!!sessionStorage.getItem(inviteKey);
   const heading=el('auth-heading');
@@ -72,7 +72,8 @@ async function refresh(session){
   try{
     // Successful execution confirms formal membership; null is valid for no profile yet.
     if(!wasReady){
-      try{await rpc('get_my_profile')}
+      let profile,newMember=false;
+      try{profile=await rpc('get_my_profile')}
       catch(e){
         const token=sessionStorage.getItem(inviteKey);
         if(e.message!=='MEMBERSHIP_REQUIRED'||!token)throw e;
@@ -86,10 +87,11 @@ async function refresh(session){
         }
         if(g!==generation)return;
         sessionStorage.removeItem(inviteKey);
-        await rpc('get_my_profile');
+        profile=await rpc('get_my_profile');newMember=true;
       }
       if(g!==generation)return;
       if(sessionStorage.getItem(inviteKey))sessionStorage.removeItem(inviteKey);
+      if(!profile?.display_name?.trim()){showOnboarding(newMember);return;}
     }
     if(g!==generation)return;
     const payload=await loadOwnerDashboard(g);
@@ -209,6 +211,29 @@ async function copyLink(input,label){try{await navigator.clipboard.writeText(el(
 async function nativeShare(input){try{await navigator.share({url:el(input).value})}catch(e){if(e.name!=='AbortError'&&settingsOpen)status('共有できませんでした。コピーをお試しください。')}}
 el('share-copy').onclick=()=>copyLink('share-link','share-link-label');el('share-native').onclick=()=>nativeShare('share-link');
 el('invite-native').onclick=()=>nativeShare('invite-link');
+let onboardingBusy=false,onboardingComposing=false;
+function showOnboarding(newMember){
+ showGate('カラオケログで使用する名前を設定してください。あとから変更できます。',{logout:true});
+ el('auth-heading').textContent='表示名を設定';el('onboarding').hidden=false;
+ el('onboarding-private').hidden=!newMember;el('onboarding-save').textContent=newMember?'はじめる':'保存';updateOnboarding();
+}
+function updateOnboarding(){
+ const n=el('onboarding-name').value.trim(),error=nameError(n);
+ el('onboarding-count').textContent=Array.from(n).length+'/10';
+ el('onboarding-error').textContent=onboardingComposing||!el('onboarding-name').value?'':error;
+ el('onboarding-save').disabled=onboardingBusy||onboardingComposing||!!error;
+}
+el('onboarding-name').oninput=updateOnboarding;
+el('onboarding-name').oncompositionstart=()=>{onboardingComposing=true;updateOnboarding()};
+el('onboarding-name').oncompositionend=()=>{onboardingComposing=false;updateOnboarding()};
+el('onboarding-save').onclick=async()=>{
+ const n=el('onboarding-name').value.trim(),g=generation;
+ if(onboardingBusy||nameError(n)||!currentUser||el('onboarding').hidden)return;
+ onboardingBusy=true;updateOnboarding();el('onboarding-name').disabled=true;
+ try{await rpc('set_my_display_name',{n});if(g===generation)await resume()}
+ catch{if(g===generation)el('onboarding-error').textContent='保存できませんでした。再試行してください。'}
+ finally{onboardingBusy=false;el('onboarding-name').disabled=false;el('onboarding-save').disabled=!!nameError(el('onboarding-name').value.trim())}
+};
 el('login').onclick=async()=>{
   el('login').disabled=true;
   try{
