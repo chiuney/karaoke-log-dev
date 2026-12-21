@@ -204,7 +204,7 @@ async function saveSetting(kind){
  try{
  const result=await rpc(kind==='name'?'set_my_display_name':'set_my_share_state',kind==='name'?{n}:{p:kind==='rotate'?old.is_public:p,rotate:kind==='rotate'});
  if(g!==generation||rev!==shareRevision||!settingsOpen)return;showShare(result);status(kind==='rotate'?'再発行しました':'保存しました');
- }catch{if(g===generation&&rev===shareRevision&&settingsOpen){await loadShare();if(kind==='name')el('share-name').value=n;status('保存できませんでした。設定を確認してください。')}}
+ }catch{if(g===generation&&rev===shareRevision&&settingsOpen){await loadShare();if(g!==generation||!settingsOpen)return;if(kind==='name')el('share-name').value=n;status('保存できませんでした。設定を確認してください。')}}
  finally{shareBusy=false;controls()}
 }
 el('share-save').onclick=()=>saveSetting('name');el('share-public').onchange=()=>saveSetting('public');el('share-rotate').onclick=()=>saveSetting('rotate');
@@ -268,15 +268,16 @@ el('redeem').onclick=async()=>{
   finally{el('redeem').disabled=false}
 };
 el('issue').onclick=async()=>{
-  const g=generation;
+  if(!ready||!settingsOpen||settingsPage!=='invite'||el('issue').hidden||el('issue').disabled)return;
+  const g=generation,rev=shareRevision;
   el('issue').disabled=true;
   try{
     const token=await rpc('issue_invite');
-    if(g!==generation||!ready||!settingsOpen)return;
+    if(g!==generation||rev!==shareRevision||!ready||!settingsOpen)return;
     el('invite-link').value=appUrl+'#invite='+encodeURIComponent(token);
     el('invite-label').hidden=true;el('copy').hidden=false;el('invite-native').hidden=!navigator.share;
     el('account-status').textContent='招待リンクを発行しました';
-  }catch(e){if(g===generation&&settingsOpen)el('account-status').textContent='招待リンクを発行できませんでした'}
+  }catch(e){if(g===generation&&rev===shareRevision&&settingsOpen)el('account-status').textContent='招待リンクを発行できませんでした'}
   finally{el('issue').disabled=false}
 };
 el('copy').onclick=()=>copyLink('invite-link','invite-label');
