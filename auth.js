@@ -17,7 +17,7 @@ function invalidateSession(uid){
 const markerKey=uid=>'karaokeDataChangeV1:'+uid;
 function dataMarker(uid){try{return localStorage.getItem(markerKey(uid))}catch{return null}}
 function checkDirty(){
-  if(ready&&currentUser&&document.visibilityState==='visible'&&!visibilityWriting&&!loadingUser&&dataMarker(currentUser)!==observedMarker)resume();
+  if(ready&&!settingsOpen&&currentUser&&document.visibilityState==='visible'&&!visibilityWriting&&!loadingUser&&dataMarker(currentUser)!==observedMarker)resume();
 }
 
 async function rpc(name,args){
@@ -27,7 +27,7 @@ async function rpc(name,args){
 }
 let settingsPage='menu', settingsScroll=0, settingsOpen=false;
 function closeAccount(){
-  shareRevision++;settingsOpen=false;dialog.hidden=true;
+  shareRevision++;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
   el('invite-link').value='';el('share-link').value='';el('share-name').value='';
   el('invite-label').hidden=true;el('copy').hidden=true;el('invite-native').hidden=true;
   el('account-status').textContent='';
@@ -180,7 +180,7 @@ function renderSettings(page){
  el('admin-menu').hidden=el('issue').hidden;status('');window.scrollTo(0,0);
 }
 function dirtyName(){return settingsPage==='name'&&savedShare&&el('share-name').value.trim()!==(savedShare.display_name??'')}
-function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll)}
+function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll);setTimeout(checkDirty,0)}
 window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;settingsScroll=window.scrollY;settingsOpen=true;app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
 for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&!savedShare)loadShare()};
 el('close-account').onclick=()=>{if(!shareBusy)history.back()};
@@ -188,6 +188,7 @@ window.addEventListener('popstate',event=>{
  if(!settingsOpen)return;
  if(shareBusy||(dirtyName()&&!confirm('保存していない変更を破棄しますか？'))){history.pushState({karaokeSettings:settingsPage},'');return}
  if(savedShare)el('share-name').value=savedShare.display_name??'';
+ updateShareCount();
  const page=event.state?.karaokeSettings;
  if(page)renderSettings(page);else leaveSettings();
 });
@@ -297,7 +298,7 @@ client.auth.onAuthStateChange((event,session)=>{
   const uid=session?.user?.id??null;
   if(uid!==currentUser||!uid){invalidateSession(uid);showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
   const revision=sessionRevision;
-  if(uid&&(ready||loadingUser===uid)){setTimeout(checkDirty,0);return;}
+  if(uid&&(ready||loadingUser===uid||!el('onboarding').hidden)){setTimeout(checkDirty,0);return;}
   setTimeout(()=>{if(revision===sessionRevision)refresh(session)},0);
 });
 document.addEventListener('visibilitychange',checkDirty);
