@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require.resolve('../auth.js'),'utf8').replace(/^import[^\n]+\n/,'');
 function setup(invite=null){
   const elements=new Map(),timers=[],published=[],storage=new Map();let redirected=null;
-  const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',dataset:{},querySelectorAll(){return []},classList:{toggle(){}},setAttribute(){},addEventListener(){},close(){this.open=false}});return elements.get(id)};
+  const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',dataset:{},querySelectorAll(){return []},classList:{toggle(){},add(){},remove(){}},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false;this.onclose?.()}});return elements.get(id)};
   let rpcHandler=async()=>({data:{display_name:'既存'},error:null});
   let fetchHandler=async()=>({ok:true,json:async()=>({records:[],model:{}})});
   const client={rpc:(...args)=>{const p=rpcHandler(...args);p.abortSignal=()=>p;return p},auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token',user:{id:'owner'}}}})}};
@@ -174,3 +174,8 @@ test('confirmed recovery survives reload without submitting deletion',async()=>{
  assert.equal(h.run('el("deletion-done").textContent'),'削除画面に戻る');
  assert.equal(h.redirected(),null);
 });
+
+test('private share hides entire link card',()=>{const h=setup();h.run('showShare({display_name:"名前",is_public:false})');assert.equal(h.run('el("share-link-card").hidden'),true);h.run('showShare({display_name:"名前",is_public:true,share_token:"token"})');assert.equal(h.run('el("share-link-card").hidden'),false)});
+test('cancel publication never writes settings',async()=>{const h=setup();let calls=0;h.setRpc(async()=>{calls++;return {data:{},error:null}});h.run('ready=true;settingsOpen=true;showShare({display_name:"名前",is_public:false});el("share-public").checked=true');const p=h.run('saveSetting("public")');h.run('el("settings-confirm-cancel").onclick()');await p;assert.equal(calls,0);assert.equal(h.run('el("share-public").checked'),false)});
+test('confirmed publication writes once',async()=>{const h=setup();let calls=0;h.setRpc(async(name,args)=>{calls++;assert.equal(name,'set_my_share_state');assert.equal(args.p,true);return {data:{display_name:"名前",is_public:true,share_token:"token"},error:null}});h.run('ready=true;settingsOpen=true;showShare({display_name:"名前",is_public:false});el("share-public").checked=true');const p=h.run('saveSetting("public")');h.run('el("settings-confirm-ok").onclick()');await p;assert.equal(calls,1);assert.equal(h.run('el("share-link-card").hidden'),false)});
+test('invite success shows terms and close resets state',async()=>{const h=setup();h.setRpc(async()=>({data:'token',error:null}));h.run('ready=true;settingsOpen=true;settingsPage="invite";el("issue").hidden=false');await h.run('el("issue").onclick()');assert.equal(h.run('el("invite-terms").hidden'),false);assert.equal(h.run('el("issue").textContent'),'新しい招待リンクを発行');h.run('closeAccount()');assert.equal(h.run('el("invite-terms").hidden'),true)});
