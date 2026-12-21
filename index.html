@@ -26,7 +26,14 @@
     </div>
   </main>
   <main id="app" class="app-shell" hidden></main>
-  <dialog id="account" class="account-dialog">
+  <dialog id="targets" class="account-dialog">
+ <div class="account-heading"><h2>閲覧対象</h2><button id="targets-close" class="auth-action" type="button">閉じる</button></div>
+ <div id="targets-list"></div>
+ <label>共有リンク<input id="targets-link" type="url" autocomplete="off"></label>
+ <button id="targets-add" class="auth-action" type="button">追加して開く</button>
+ <p id="targets-status" role="status"></p>
+ </dialog>
+ <dialog id="account" class="account-dialog">
     <div class="account-heading"><h2>設定</h2><button id="close-account" type="button" class="auth-action">閉じる</button></div>
     <a class="auth-action" href="import-unified.html?v=6">採点履歴の取り込み</a>
     <button id="issue" type="button" class="auth-action" hidden>招待リンクを発行</button>
@@ -47,8 +54,9 @@
   </dialog>
   <script src="analysis.js?v=20261221-analysis4"></script>
   <script src="dashboard-core.js?v=20261221-core1"></script>
-  <script src="app.js?v=20261221-guest1"></script>
-  <script type="module" src="entry.js?v=20261221-guest1"></script>
+  <script src="app.js?v=20261221-guest2"></script>
+  <script src="shared-targets.js?v=1"></script>
+  <script type="module" src="entry.js?v=20261221-guest2"></script>
 </body>
 </html>
 
