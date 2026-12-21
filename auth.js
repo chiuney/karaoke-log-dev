@@ -411,5 +411,5 @@ function showRecoveredDeletion(){
 el('deletion-done').onclick=async()=>{
  const d=readDeletion();if(d?.phase!=='recovered'){clearDeletion();location.replace(appUrl);return}
  if(deletionBusy)return;deletionBusy=true;
- try{const {data}=await client.auth.getSession();if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');currentUser=d.uid;savedShare={display_name:d.displayName};clearDeletion();await loadDeletion();el('close-account').hidden=false;el('close-account').onclick=()=>location.replace(appUrl)}catch{showRecoveredDeletion();status('ログイン状態を確認できませんでした。再試行してください。')}finally{deletionBusy=false}
+ try{const {data}=await client.auth.getSession();if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');const profile=await rpc('get_my_profile');if(typeof profile?.display_name!=='string'||!profile.display_name.trim())throw Error('DISPLAY_NAME_REQUIRED');currentUser=d.uid;savedShare=profile;clearDeletion();await loadDeletion();el('close-account').hidden=false;el('close-account').onclick=()=>location.replace(appUrl)}catch{showRecoveredDeletion();status('ログイン状態を確認できませんでした。再試行してください。')}finally{deletionBusy=false}
 };
