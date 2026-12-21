@@ -78,17 +78,16 @@ begin
  if not found then raise exception 'REAUTH_REQUIRED'; end if;
  insert into karaoke_v13.account_deletion_receipts(token_hash,user_id) values(sha256(convert_to(token,'UTF8')),u);
  update karaoke_v13.memberships set is_active=false,revoked_at=clock_timestamp(),deletion_requested_at=clock_timestamp() where user_id=u;
+ -- Remove legacy invite references, including consumed invites (never reopen them).
+ delete from karaoke_private.invites where created_by=u or used_by=u;
+ -- Auth and application cascades execute in the same transaction; errors roll everything back.
+ delete from auth.users where id=u;
+ if not found then raise exception 'AUTH_REQUIRED'; end if;
 end $;
 create function public.confirm_account_deletion(token text) returns void language sql security invoker set search_path='' as $ select karaoke_v13.confirm_account_deletion(token) $;
 revoke all on function karaoke_v13.confirm_account_deletion(text),public.confirm_account_deletion(text) from public,anon,authenticated;
 grant execute on function karaoke_v13.confirm_account_deletion(text),public.confirm_account_deletion(text) to authenticated;
--- Service-only lookup for the deletion worker. Never expose user IDs to clients.
-create function public.account_deletion_worker_target(token text)
-returns uuid language sql security definer set search_path='' as $
- select user_id from karaoke_v13.account_deletion_receipts where token_hash=sha256(convert_to(token,'UTF8'))
-$;
-revoke all on function public.account_deletion_worker_target(text) from public,anon,authenticated;
-grant execute on function public.account_deletion_worker_target(text) to service_role;
+-- A receipt survives the auth deletion with no user ID.
 create function public.account_deletion_status(token text)
 returns text language sql security definer set search_path='' as $
  select coalesce((select case when user_id is null then 'completed' else 'pending' end from karaoke_v13.account_deletion_receipts where token_hash=sha256(convert_to(token,'UTF8'))),'unknown')
