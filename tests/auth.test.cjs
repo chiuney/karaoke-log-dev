@@ -4,14 +4,14 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync(require.resolve('../auth.js'),'utf8').replace(/^import[^\n]+\n/,'');
 function setup(invite=null){
-  const elements=new Map(),timers=[],published=[];
+  const elements=new Map(),timers=[],published=[],storage=new Map();let redirected=null;
   const el=id=>{if(!elements.has(id))elements.set(id,{open:false,value:'',querySelectorAll(){return []},classList:{toggle(){}},setAttribute(){},addEventListener(){},close(){this.open=false}});return elements.get(id)};
   let rpcHandler=async()=>({data:{display_name:'既存'},error:null});
   let fetchHandler=async()=>({ok:true,json:async()=>({records:[],model:{}})});
-  const client={rpc:(...args)=>rpcHandler(...args),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token'}}})}};
-  const ctx=vm.createContext({createClient:()=>client,fetch:(...args)=>fetchHandler(...args),URL,URLSearchParams,location:{href:'https://example.test/',hash:''},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},navigator:{},history:{pushState(){},back(){}},window:{scrollTo(){},KaraokeDashboard:{clearRecords(){},setOwnerDashboard(payload){published.push(payload)}},addEventListener(){}},localStorage:{getItem(){return null}},sessionStorage:{getItem(){return invite},removeItem(){invite=null}},setTimeout:fn=>timers.push(fn),clearTimeout:id=>{timers[id-1]=null},console});
+  const client={rpc:(...args)=>rpcHandler(...args),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{access_token:'test-token',user:{id:'owner'}}}})}};
+  const ctx=vm.createContext({createClient:()=>client,fetch:(...args)=>fetchHandler(...args),URL,URLSearchParams,AbortSignal,location:{href:'https://example.test/',hash:'',replace(v){redirected=v}},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},navigator:{},history:{pushState(){},back(){}},window:{scrollTo(){},KaraokeDashboard:{clearRecords(){},setOwnerDashboard(payload){published.push(payload)}},addEventListener(){}},localStorage:{getItem(k){return storage.get(k)??null},setItem(k,v){storage.set(k,v)},removeItem(k){storage.delete(k)}},sessionStorage:{getItem(){return invite},removeItem(){invite=null}},setTimeout:fn=>timers.push(fn),clearTimeout:id=>{timers[id-1]=null},console});
   vm.runInContext(source,ctx);
-  return {run:s=>vm.runInContext(s,ctx),setRpc:fn=>{rpcHandler=fn},setFetch:fn=>{fetchHandler=fn},published};
+  return {run:s=>vm.runInContext(s,ctx),setRpc:fn=>{rpcHandler=fn},setFetch:fn=>{fetchHandler=fn},published,redirected:()=>redirected};
 }
 test('session invalidation resets loading and advances both revisions',()=>{
   const h=setup();
@@ -124,3 +124,27 @@ test('failed visibility write does not claim successful save',async()=>{
 test('name validation rejects overflow and emoji and accepts Japanese',()=>{const h=setup();h.run('savedShare={display_name:"旧名"};el("share-name").value="あいうえおかきくけこさ";updateShareCount()');assert.equal(h.run('el("share-count").textContent'),'11/10');assert.equal(h.run('el("share-save").disabled'),true);h.run('el("share-name").value="😀";updateShareCount()');assert.equal(h.run('el("share-save").disabled'),true);h.run('el("share-name").value="あいうえおかきくけこ";updateShareCount()');assert.equal(h.run('el("share-save").disabled'),false);});
 test('settings close clears links and status',()=>{const h=setup();h.run('settingsOpen=true;el("share-link").value="secret";el("invite-link").value="secret";status("保存しました");closeAccount()');assert.equal(h.run('settingsOpen'),false);assert.equal(h.run('el("share-link").value'),'');assert.equal(h.run('el("invite-link").value'),'');assert.equal(h.run('el("account-status").textContent'),'');});
 test('unnamed existing member must set name before dashboard',async()=>{const h=setup();h.setRpc(async()=>({data:null,error:null}));await h.run('refresh({user:{id:"existing"}})');assert.equal(h.run('ready'),false);assert.equal(h.run('el("onboarding").hidden'),false);assert.equal(h.published.length,0);});
+
+test('unknown deletion status preserves receipt and uses bounded fetch',async()=>{
+ const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
+ h.setFetch(async(url,options)=>{assert.ok(options.signal instanceof AbortSignal);return {ok:true,json:async()=>"unknown"}});
+ await h.run('checkDeletion()');
+ assert.equal(h.run('readDeletion().phase'),'submitted');
+ assert.equal(h.run('el("deletion-check").hidden'),false);
+ assert.equal(h.redirected(),null);
+});
+test('confirmed cancellation permits recovery without repeating deletion',async()=>{
+ const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
+ h.setRpc(async(name)=>{assert.equal(name,'recover_account_deletion');return {data:'not_deleted',error:null}});
+ await h.run('recoverDeletion()');
+ assert.equal(h.run('readDeletion()'),null);
+ assert.ok(h.redirected());
+});
+test('failed recovery retains submitted marker',async()=>{
+ const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
+ h.setRpc(async()=>({error:Error('network')}));
+ h.setFetch(async()=>{throw Error('timeout')});
+ await h.run('recoverDeletion()');
+ assert.equal(h.run('readDeletion().phase'),'submitted');
+ assert.equal(h.redirected(),null);
+});
