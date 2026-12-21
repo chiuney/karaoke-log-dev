@@ -292,7 +292,7 @@ async function resume(){
     const {data,error}=await client.auth.getSession();
     if(revision!==sessionRevision)return;
     if(error)throw error;
-    await refresh(data.session);
+    if(readDeletion()){await resumeDeletion(data.session);return}await refresh(data.session);
   }catch(e){if(revision===sessionRevision)showGate('ログイン状態を確認できません。再試行してください。',{retry:true,login:true,logout:true})}
   finally{refreshRunning=false;setTimeout(checkDirty,0)}
 }
@@ -346,7 +346,7 @@ async function resumeDeletion(session){
  try{
  if(d.phase==='submitted'){await checkDeletion();return}
  if(session?.user?.id!==d.uid||!(await rpc('verify_account_deletion',{token:d.token}))){
- clearDeletion();deletionView('progress','本人確認できませんでした','同じGoogleアカウントで本人確認を行ってください。');el('deletion-done').hidden=false;return;
+ clearDeletion();await client.auth.signOut({scope:'local'}).catch(()=>{});deletionView('progress','本人確認できませんでした','同じGoogleアカウントで本人確認を行ってください。');el('deletion-done').hidden=false;return;
  }
  currentUser=d.uid;deletionView('info');if(!el('deletion-confirm').open)el('deletion-confirm').showModal();
  }catch{clearDeletion();deletionView('progress','本人確認できませんでした','再度ログインしてお試しください。');el('deletion-done').hidden=false}
@@ -356,13 +356,13 @@ async function checkDeletion(){
  const d=readDeletion();if(!d)return;
  deletionBusy=true;el('close-account').hidden=true;deletionView('progress','削除状況を確認しています','削除が完了したか確認しています。');
  try{
- const result=await rpc('account_deletion_status',{token:d.token});
+ const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/rest/v1/rpc/account_deletion_status',{method:'POST',headers:{apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu','Content-Type':'application/json'},body:JSON.stringify({token:d.token}),cache:'no-store'});if(!response.ok)throw Error('STATUS_FAILED');const result=await response.json();
  if(result==='completed'){
  localStorage.removeItem(markerKey(d.uid));sessionStorage.removeItem(inviteKey);sessionStorage.removeItem('karaokeActiveShareV1');
  await client.auth.signOut({scope:'local'}).catch(()=>{});
  invalidateSession(null);window.KaraokeDashboard.clearRecords();
  deletionView('progress','アカウントを削除しました','カラオケログのアカウントと登録データの削除が完了しました。');el('deletion-done').hidden=false;
- }else if(result==='unknown'){deletionView('progress','削除完了を確認できませんでした','削除は確認できていません。再確認するか、ログイン画面に戻ってください。');el('deletion-check').hidden=false;el('deletion-done').hidden=false}else{deletionView('progress','削除状況を確認しています','削除完了を確認できませんでした。');el('deletion-check').hidden=false}
+ }else if(result==='unknown'){deletionView('progress','削除完了を確認できませんでした','削除は確認できていません。再確認してください。');el('deletion-check').hidden=false}else{deletionView('progress','削除状況を確認しています','削除完了を確認できませんでした。');el('deletion-check').hidden=false}
  }catch{deletionView('progress','削除状況を確認できませんでした','通信状況を確認して再試行してください。');el('deletion-check').hidden=false}
  finally{deletionBusy=false}
 }
