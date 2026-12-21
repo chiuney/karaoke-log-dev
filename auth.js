@@ -317,7 +317,7 @@ function clearDeletion(){localStorage.removeItem(deletionKey)}
 function deletionView(kind,heading='',message='',iconKind=''){
  for(const [id,k] of [['deletion-info','info'],['deletion-blocked','blocked'],['deletion-progress','progress']])el(id).hidden=kind!==k;
  el('deletion-heading').textContent=heading;el('deletion-message').textContent=message;
- el('deletion-check').hidden=true;el('deletion-done').hidden=true;
+ el('deletion-check').hidden=true;el('deletion-recover').hidden=true;el('deletion-done').hidden=true;
  const icon=el('deletion-icon');icon.dataset.kind=iconKind;icon.hidden=!iconKind;icon.textContent=iconKind==='success'?'✓':iconKind==='error'?'ⓘ':'';
  el('deletion-check').textContent=readDeletion()?.phase==='submitted'?'削除状況を再確認':'再試行';
 }
@@ -368,8 +368,8 @@ async function checkDeletion(){
  await client.auth.signOut({scope:'local'}).catch(()=>{});
  invalidateSession(null);window.KaraokeDashboard.clearRecords();
  deletionView('progress','アカウントを削除しました','登録データの削除も完了しました。','success');el('deletion-done').hidden=false;
- }else if(result==='pending'){deletionView('progress','削除状況を確認しています','時間をおいて、もう一度ご確認ください。');el('deletion-check').hidden=false;}else{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
- }catch{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
+ }else if(result==='pending'){deletionView('progress','削除状況を確認しています','時間をおいて、もう一度ご確認ください。');el('deletion-check').hidden=false;}else{deletionView('progress','削除状況を確認できませんでした','時間をおいて再確認するか、削除要求の取り消しを試みてください。','error');el('deletion-check').hidden=false;el('deletion-recover').hidden=false}
+ }catch{deletionView('progress','削除状況を確認できませんでした','時間をおいて再確認するか、削除要求の取り消しを試みてください。','error');el('deletion-check').hidden=false;el('deletion-recover').hidden=false}
  finally{deletionBusy=false}
 }
 el('deletion-submit').onclick=async()=>{
@@ -385,6 +385,7 @@ async function recoverDeletion(){
  if(deletionBusy)return;
  const d=readDeletion();if(d?.phase!=='submitted')return;
  deletionBusy=true;
+ deletionView('progress','復旧を確認しています','削除要求を安全に取り消せるか確認しています。','loading');
  try{
  const {data}=await client.auth.getSession();
  if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');
@@ -400,5 +401,6 @@ async function recoverDeletion(){
  finally{deletionBusy=false}
  await checkDeletion();
 }
-el('deletion-check').onclick=()=>readDeletion()?.phase==='submitted'?recoverDeletion():loadDeletion();
+el('deletion-check').onclick=()=>readDeletion()?.phase==='submitted'?(deletionBusy?undefined:checkDeletion()):loadDeletion();
+el('deletion-recover').onclick=recoverDeletion;
 el('deletion-done').onclick=()=>{clearDeletion();location.replace(appUrl)};
