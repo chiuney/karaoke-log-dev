@@ -4,8 +4,8 @@ let allRecords=[],records=[],hiddenRecords=[],songs=[],artists=[],dashboardCache
 const icons={brand:"<path d='M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4'/>",home:"<path d='m3 10 9-7 9 7v10H3z'/><path d='M9 20v-7h6v7'/>",ranking:"<path d='M4 20V12h4v8M10 20V7h4v13M16 20V3h4v17'/>",detail:"<path d='M3 19h18M4 15l5-6 4 4 7-9'/><path d='M16 4h4v4'/>",history:"<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>"};
 function icon(name){return "<svg class='ui-icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+icons[name]+"</svg>"}
 function displayDate(v){return String(v??"").replace(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/,(_,y,m,d)=>y+"/"+m+(d?"/"+d:""))}
-function header(t,action=null){return "<header class='top'><div class='brand-mark'>"+icon("brand")+"</div><div class='header-text'><div class='eyebrow'>KARAOKE LOG</div><h1>"+(guestName===null?t:rankEscape(guestName)+"のカラオケログ")+"</h1></div><button type='button' class='account-trigger' data-targets aria-label='閲覧対象を切り替える'>⌄</button>"+(guestName!==null?"":action??"<button type='button' class='account-trigger' aria-label='設定' data-account>設定</button>")+"</header>"}
-function nav(){return "<nav class='tabs "+(guestName===null?"tabs-four":"")+"'>"+[["home","ホーム"],["ranking","ランキング"],["detail","分析"],["history","履歴"]].filter(x=>guestName===null||x[0]!=="history").map(x=>"<button class='tab "+(state.page===x[0]?"active":"")+"' data-page='"+x[0]+"'>"+icon(x[0])+"<span>"+x[1]+"</span></button>").join("")+"</nav>"}
+function header(t,action=null){return "<header class='top'><div class='brand-mark'>"+icon("brand")+"</div><div class='header-text'><div class='eyebrow'>KARAOKE LOG</div><h1><button type='button' class='log-switch' data-targets aria-label='カラオケログを切り替え'>"+(guestName===null?t:rankEscape(guestName)+"のカラオケログ")+"<span aria-hidden='true'>⌄</span></button></h1></div>"+(guestName!==null?"":action??"<button type='button' class='account-trigger' aria-label='設定' data-account>設定</button>")+"</header>"}
+function nav(){return "<nav class='tabs "+(guestName===null?"tabs-four":"tabs-three")+"'>"+[["home","ホーム"],["ranking","ランキング"],["detail","分析"],["history","履歴"]].filter(x=>guestName===null||x[0]!=="history").map(x=>"<button class='tab "+(state.page===x[0]?"active":"")+"' data-page='"+x[0]+"'>"+icon(x[0])+"<span>"+x[1]+"</span></button>").join("")+"</nav>"}
 function card(l,v){return "<div class='score-card'><span>"+l+"</span><strong>"+fmt(v)+"</strong></div>"}
 
 function rankScore(r,showBestDate){let date=showBestDate?bestDate(r):"";return date?"<span class='score home-best-score'>"+fmt(r.max)+"<small>"+displayDate(date)+"</small></span>":"<span class='score'>"+fmt(r.max)+"</span>"}
@@ -124,7 +124,7 @@ function detail(){
  const unique=one&&scope!=="song"?"<span>曲数 "+selection.unique+"曲</span>":"";
  html+="<section class='detail-summary'><div class='summary-scores"+(one?" analysis-single-score":"")+"'>"+primary+"</div><div class='analysis-summary-meta'><span>歌った回数 "+rows.length+"回</span>"+unique+"</div></section>";
  if(!one)html+="<section class='section'><h2>"+(scope==="song"?"得点推移":"日別平均点")+"</h2>"+(selection.chart||"<p class='analysis-note'>日付のある履歴がありません。</p>")+"</section>";
- html+=KaraokeAnalysis.panel(model,scope,analysisState.expanded)+(guestName===null?KaraokeAnalysis.practicePanel(model):"");
+ html+=KaraokeAnalysis.panel(model,scope,analysisState.expanded,guestName!==null)+(guestName===null?KaraokeAnalysis.practicePanel(model):"");
  if(scope==="song"&&guestName===null){
   html+="<section class='section'><h2>履歴</h2><div class='detail-list'><div class='detail-list-head'><span>日付</span><span>回数</span><span>得点</span></div>"+s.detailRows.map(({r,i})=>"<div class='detail-record'><span class='detail-date'>"+rankEscape(displayDate(r.date))+"</span><span>"+(i+1)+"回目</span><b>"+fmt(r.score)+"</b></div>").join("")+"</div></section>";
  }
