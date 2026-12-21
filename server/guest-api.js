@@ -9,7 +9,10 @@ function createHandler({readInput,core,analysis,projection,origin}){
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(request.method!=="POST")return reply(405,{error:"METHOD_NOT_ALLOWED"});
   let token;
-  try{const body=await request.text();if(body.length>256)return reply(400,{error:"INVALID_INPUT"});token=JSON.parse(body).token;}catch{return reply(400,{error:"INVALID_INPUT"})}
+  try{const reader=request.body?.getReader();if(!reader)throw Error("EMPTY");
+   const bytes=new Uint8Array(256);let offset=0;
+   try{while(true){const {done,value}=await reader.read();if(done)break;if(offset+value.length>bytes.length){await reader.cancel();throw Error("TOO_LARGE")}bytes.set(value,offset);offset+=value.length;}}finally{reader.releaseLock()}
+   token=JSON.parse(new TextDecoder().decode(bytes.subarray(0,offset))).token;}catch{return reply(400,{error:"INVALID_INPUT"})}
   if(typeof token!=="string"||!uuid.test(token))return reply(400,{error:"INVALID_INPUT"});
   try{
    const input=await readInput(token);
