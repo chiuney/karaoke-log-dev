@@ -16,6 +16,7 @@ jobs:
       - run: node --check app.js
       - run: node --check analysis.js
       - run: node --input-type=module --check < auth.js
+      - run: for f in entry.js target-menu.js guest-entry.js; do node --input-type=module --check < "$f" || exit 1; done
       - run: node --test tests/*.test.cjs
       - uses: denoland/setup-deno@v2
         with:
@@ -26,6 +27,6 @@ jobs:
         run: |
           sudo systemctl start postgresql
           sudo -u postgres createdb karaoke_share_test
-          cat tests/share-db-fixture.sql database-drafts/share-settings.sql database-drafts/share-analysis-input.sql tests/share-db-assertions.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 -d karaoke_share_test
+          cat tests/share-db-fixture.sql database-drafts/share-settings.sql database-drafts/share-analysis-input.sql database-drafts/share-state.sql tests/share-db-assertions.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 -d karaoke_share_test
       - name: Live API negative access smoke test
         run: node tests/live-api-smoke.cjs
