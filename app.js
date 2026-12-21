@@ -213,13 +213,15 @@ async function changeVisibility(id){
   historyState.pending=pending;historyState.notice="";historyState.error=false;
   if(state.page==="history")render();
   try{
-    const nextVersion=await window.KaraokeSetRecordVisibility(id,visible,r.version);
+    const result=await window.KaraokeSetRecordVisibility(id,visible,r.version);
+    const nextVersion=typeof result==='number'?result:result.version;
     if(historyState.pending!==pending||allRecords!==snapshot)return;
     if(!Number.isInteger(nextVersion)||nextVersion<=r.version)throw Error("INVALID_VERSION");
-    allRecords=allRecords.map(x=>x.recordId===id?{...x,isVisible:visible,version:nextVersion}:x);
+    const restored=result.payload?globalThis.KaraokeOwnerProjection.hydrateOwner(result.payload):null;
+    allRecords=restored?restored.records:allRecords.map(x=>x.recordId===id?{...x,isVisible:visible,version:nextVersion}:x);
     historyState.pending=null;historyState.swiped=null;historyState.detail=null;
     historyState.notice=r.song+"を"+(visible?"再表示":"非表示")+"しました。";
-    rebuildDashboard();
+    rebuildDashboard(restored?.model);
     const scroll=window.scrollY;
     renderAtScroll(scroll);
   }catch(e){
