@@ -14,6 +14,7 @@ export async function openGuest(token){
   if(!response.ok)throw Error('NETWORK');
   const payload=await response.json();
   if(typeof payload.displayName!=='string'||!payload.dashboard)throw Error('NETWORK');
+  try{window.KaraokeSaveTarget?.(token,payload.displayName)}catch{}
   window.KaraokeDashboard.setGuestDashboard(payload);
   gate.hidden=true;app.hidden=false;
  }catch(e){
