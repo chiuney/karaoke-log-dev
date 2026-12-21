@@ -16,7 +16,8 @@ function createHandler({readInput,core,analysis,projection,origin}){
   if(typeof token!=="string"||!uuid.test(token))return reply(400,{error:"INVALID_INPUT"});
   try{
    const input=await readInput(token);
-   if(!input)return reply(404,{error:"SHARE_UNAVAILABLE"});
+   if(!input)return reply(404,{error:"SHARE_EXPIRED"});
+   if(input.state==="private")return reply(403,{error:"SHARE_PRIVATE"});
    if(typeof input.display_name!=="string"||!Array.isArray(input.records))throw new Error("INVALID_SERVER_INPUT");
    const model=core.computeRecords(core.adaptRecords(input.records),analysis);
    return reply(200,{displayName:input.display_name,dashboard:projection.guestProjection(model)});
