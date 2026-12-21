@@ -1,10 +1,10 @@
-import {configureTargets} from './target-menu.js?v=5';
+import {configureTargets} from './target-menu.js?v=log-heading1';
 const params=new URLSearchParams(location.hash.slice(1));
 let saved=null;try{saved=sessionStorage.getItem('karaokeActiveShareV1')}catch{}
 if(params.has('share')||(!params.has('invite')&&saved)){
  const token=params.has('share')?params.get('share'):saved;
  history.replaceState(null,'',location.pathname+location.search);
- const {openGuest,clearGuest}=await import('./guest-entry.js?v=5');
+ const {openGuest,clearGuest}=await import('./guest-entry.js?v=log-heading1');
  configureTargets({guestMode:true,canOwn:false,openGuest,clearGuest});
  // Check membership only; do not start the owner's dashboard or fetch owner records.
  try{
