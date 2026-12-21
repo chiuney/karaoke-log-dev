@@ -32,5 +32,19 @@ jobs:
         run: |
           sudo -u postgres createdb karaoke_deletion_test
           cat tests/deletion-db-fixture.sql sql/account-deletion-recovery.sql tests/deletion-db-assertions.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 -d karaoke_deletion_test
+      - name: Verify concurrent deletion lock
+        run: |
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d karaoke_deletion_test -c "begin; select pg_advisory_xact_lock(812345); select pg_sleep(15); commit;" &
+          holder=$!
+          trap 'kill "$holder" 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            held=$(sudo -u postgres psql -At -d karaoke_deletion_test -c "select count(*) from pg_locks where locktype='advisory' and objid=812345 and granted")
+            if [ "$held" = 1 ]; then break; fi
+            sleep 0.1
+          done
+          test "$held" = 1
+          result=$(sudo -u postgres psql -At -v ON_ERROR_STOP=1 -d karaoke_deletion_test -c "select public.recover_account_deletion(repeat('a',64))")
+          test "$result" = pending
+          wait "$holder"
       - name: Live API negative access smoke test
         run: node tests/live-api-smoke.cjs
