@@ -22,3 +22,8 @@ jobs:
           deno-version: v2.x
       - run: deno check server/guest-edge.ts server/owner-edge.ts
       - run: deno test tests/edge-runtime.test.ts
+      - name: Test share migrations in isolated PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb karaoke_share_test
+          cat tests/share-db-fixture.sql database-drafts/share-settings.sql database-drafts/share-analysis-input.sql tests/share-db-assertions.sql | sudo -u postgres psql -v ON_ERROR_STOP=1 -d karaoke_share_test
