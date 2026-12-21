@@ -10,6 +10,8 @@ begin
  if has_function_privilege('anon','public.read_shared_analysis_input(uuid)','EXECUTE') or has_function_privilege('authenticated','public.read_shared_analysis_input(uuid)','EXECUTE') then raise exception 'raw input exposed';end if;
  if not has_function_privilege('service_role','public.read_shared_analysis_input(uuid)','EXECUTE') then raise exception 'service access missing';end if;
  perform set_config('test.uid','00000000-0000-4000-8000-000000000001',true);
+ begin perform public.manage_my_share('あいうえおかきくけこさ',true,false); raise exception 'long name accepted'; exception when raise_exception then if sqlerrm <> 'INVALID_INPUT' then raise; end if; end;
+ perform public.manage_my_share('あいうえおかきくけこ',false,false);
  t:=(public.manage_my_share('Owner',true,false)->>'share_token')::uuid;
  if t is null then raise exception 'missing token';end if;
  data:=public.read_shared_analysis_input(t);
