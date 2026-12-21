@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>カラオケログ｜取り込み</title>
-<style>
-body{font:16px system-ui;padding:20px;margin:0;color:#263632}button{font:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:disabled{cursor:default}#reviews{margin-top:24px}.review-item{border:1px solid #d9dcd7;border-radius:12px;padding:14px;margin:12px 0}.review-item h3{margin:0 0 5px}.review-item p{margin:6px 0 12px}.candidate{border-top:1px solid #e0e3de;padding:12px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.review-actions{display:flex;flex-wrap:wrap;gap:8px}.review-actions button{flex:1}.review-error{color:#a43b31}#status{line-height:1.65}
+<link rel="stylesheet" href="styles/theme.css"><link rel="stylesheet" href="styles/base.css"><style>
+body{font-family:var(--font-family);background:var(--paper);color:var(--ink)}main{max-width:var(--page-max);margin:auto;padding:0 var(--page-padding) 24px}.result-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);padding:20px;margin:24px 0}.result-total{text-align:center;font-size:32px;color:var(--accent);font-weight:600;margin:12px 0}.result-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.return-link,#run{display:block;width:100%;text-align:center;background:var(--accent);color:white;border:0;border-radius:var(--radius-control);padding:14px;text-decoration:none;margin:12px 0}[hidden]{display:none!important}button{font:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:disabled{cursor:default}#reviews{margin-top:24px}.review-item{border:1px solid #d9dcd7;border-radius:12px;padding:14px;margin:12px 0}.review-item h3{margin:0 0 5px}.review-item p{margin:6px 0 12px}.candidate{border-top:1px solid #e0e3de;padding:12px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.review-actions{display:flex;flex-wrap:wrap;gap:8px}.review-actions button{flex:1}.review-error{color:#a43b31}#status{line-height:1.65}
 </style>
-<body><h1>採点履歴の取り込み</h1><p id="status" role="status">確認中</p><button id="run" disabled>登録を開始・再開</button>
+<body><main><header class="top"><div class="brand-mark"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4"/></svg></div><div class="header-text"><div class="eyebrow">KARAOKE LOG</div><h1>採点履歴の取り込み</h1></div></header><section class="result-card"><p id="status" role="status">確認中</p><div id="summary"></div></section><button id="run" disabled>登録を開始・再開</button>
 <section id="reviews" hidden><h2>確認待ちの履歴</h2><p>同じ履歴か別の履歴かを選択してください。</p><div id="review-list"></div><p id="review-error" class="review-error" role="alert"></p></section>
-<p><a href="./">カラオケログへ戻る</a></p><script type="module">
+<a class="return-link" href="./">カラオケログへ戻る</a></main><script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const s=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}}),status=document.querySelector('#status'),run=document.querySelector('#run'),bid=new URLSearchParams(location.search).get('batch'),reviews=document.querySelector('#reviews'),reviewList=document.querySelector('#review-list'),reviewError=document.querySelector('#review-error');
 const rpc=async(n,args)=>{const {data,error}=await s.rpc(n,args);if(error)throw Error(error.message);return data};
@@ -46,8 +46,11 @@ function renderReviews(b){
 }
 function show(b){
  const counts=countsOf(b);
- status.textContent='受信 '+b.expected_count+'件 ／ 新規 '+(counts.inserted||0)+'件 ／ 補完 '+(counts.updated||0)+'件 ／ 重複 '+(counts.duplicate||0)+'件 ／ 確認待ち '+(counts.review_required||0)+'件 ／ 失敗 '+(counts.failed||0)+'件 ／ 未処理 '+(counts.pending||0)+'件'+(counts.discarded?' ／ 取り込まない '+counts.discarded+'件':'');
- if(!counts.pending){if(counts.review_required)status.textContent+=' ／ 確認待ち';else if(counts.failed)status.textContent+=' ／ 一部失敗';else if(b.status==='completed')status.textContent+=' ／ 完了'}
+ const summary=document.getElementById('summary');summary.replaceChildren();
+ status.textContent=counts.pending?'取り込み中':counts.review_required?'確認待ち':counts.failed?'一部失敗':b.status==='completed'?'取り込み完了':'取り込み状況';
+ add(summary,'div',(counts.inserted||0)+'件 新規登録','result-total');
+ for(const [label,n] of [['受信',b.expected_count],['補完',counts.updated],['重複',counts.duplicate],['確認待ち',counts.review_required],['失敗',counts.failed],['未処理',counts.pending],['取り込まない',counts.discarded]])if(n){const row=add(summary,'div','','result-row');add(row,'span',label);add(row,'span',n+'件')}
+ run.hidden=!counts.pending;
  renderReviews(b);return counts;
 }
 async function resolve(i,decision,matchId){
@@ -78,7 +81,7 @@ async function process(){
    if((counts.pending||0)>=before.pending)throw Error('処理が進みませんでした')
   }
   run.disabled=!counts.pending;
- }catch(e){status.textContent='エラー：'+e.message;run.disabled=false}
+ }catch(e){status.textContent='エラー：'+e.message;run.hidden=false;run.disabled=false}
  finally{setBusy(false);publishChange()}
 }
 run.onclick=process;
