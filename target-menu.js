@@ -12,14 +12,20 @@ function go(token){dialog.close();if(guestMode&&openGuest){openGuest(token);retu
 window.KaraokeSaveTarget=(token,name)=>targets.save(token,name);
 window.KaraokeRemoveTarget=token=>targets.remove(token);
 window.KaraokeMarkPrivate=token=>targets.markPrivate(token);
+function choice(name,current,privateState,click){
+ const button=document.createElement('button');button.type='button';button.className='auth-action target-choice';button.disabled=current;
+ const label=document.createElement('span');label.textContent=name;button.append(label);
+ if(current||privateState){const status=document.createElement('small');status.textContent=current?'閲覧中 ✓':'非公開';button.append(status)}
+ if(!current)button.onclick=click;return button;
+}
 function render(){
  const list=el('targets-list');list.replaceChildren();
- const own=document.createElement('button');own.type='button';own.className='auth-action';own.textContent='自分のカラオケログ';own.onclick=goOwn;if(canOwn)list.append(own);
+ if(canOwn)list.append(choice('自分のカラオケログ',!guestMode,false,goOwn));
  for(const t of targets.list()){
-  const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button'),menu=document.createElement('details'),summary=document.createElement('summary');row.className='target-row';summary.textContent='⋯';summary.setAttribute('aria-label','操作');
-  open.type=remove.type='button';open.className=remove.className='auth-action';open.textContent=t.name+(t.private?'（非公開）':active()===t.token?'（閲覧中）':'');remove.textContent='削除';open.onclick=()=>go(t.token);
+  const row=document.createElement('div'),open=choice(t.name,guestMode&&active()===t.token&&!t.private,t.private,()=>go(t.token)),remove=document.createElement('button');row.className='target-row';
+  remove.type='button';remove.className='target-delete';remove.setAttribute('aria-label',t.name+'を削除');remove.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
   remove.onclick=()=>{try{targets.remove(t.token);if(active()===t.token){dialog.close();if(canOwn)goOwn();else{clearGuest?.();window.KaraokeOpenTargets()}}else render()}catch{el('targets-status').textContent='削除できませんでした。'}};
-  menu.append(summary,remove);row.append(open,menu);list.append(row);
+  row.append(open,remove);list.append(row);
  }
 }
 window.KaraokeOpenTargets=()=>{render();el('targets-status').textContent='';el('targets-link').value='';dialog.showModal()};
