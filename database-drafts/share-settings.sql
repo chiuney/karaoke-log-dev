@@ -1,6 +1,8 @@
 -- Draft migration: review and test before applying to remote database.
 begin;
 alter table karaoke_v13.profiles add column share_token uuid unique;
+alter table karaoke_v13.profiles drop constraint profiles_private_only;
+alter table karaoke_v13.profiles add constraint profiles_public_requires_token check (not is_public or share_token is not null);
 create function karaoke_v13.manage_my_share(n text,p boolean,rotate boolean default false)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid:=karaoke_v13.lock_active_member(); result jsonb;
