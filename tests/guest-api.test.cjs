@@ -9,3 +9,5 @@ test('unavailable shares and server errors do not disclose private data',async()
 test('guest receives only public projection with no caching',async()=>{const r=await make(async()=>({display_name:'Test',records:[],private:'PRIVATE'}))(req({token}));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');const body=await r.json();assert.deepEqual(Object.keys(body),['displayName','dashboard']);assert.equal(body.displayName,'Test');assert.ok(!JSON.stringify(body).includes('PRIVATE'))});
 
 test('private and expired shares return only state',async()=>{for(const [input,status,error] of [[{state:'private',records:[{score:99}]},403,'SHARE_PRIVATE'],[null,404,'SHARE_EXPIRED']]){const r=await make(async()=>input)(req({token}));assert.equal(r.status,status);assert.deepEqual(await r.json(),{error});}});
+
+test('private and expired shares return distinct errors without records',async()=>{for(const [input,status,error] of [[{state:'private',records:[{score:99}]},403,'SHARE_PRIVATE'],[null,404,'SHARE_EXPIRED']]){const r=await make(async()=>input)(req({token}));assert.equal(r.status,status);assert.deepEqual(await r.json(),{error})}});
