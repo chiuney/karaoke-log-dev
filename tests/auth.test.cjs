@@ -103,3 +103,20 @@ test('nonmember without invitation is denied',async()=>{
  assert.equal(h.run('ready'),false);
  assert.equal(h.run('el("auth-status").textContent'),'利用には招待リンクが必要です');
 });
+
+test('committed visibility change with failed refresh blocks stale dashboard',async()=>{
+ const h=setup();h.run('currentUser="owner";ready=true');
+ h.setRpc(async()=>({data:2,error:null}));
+ h.setFetch(async()=>{throw Error('NETWORK_ERROR')});
+ await assert.rejects(h.run('window.KaraokeSetRecordVisibility("record",false,1)'),/NETWORK_ERROR/);
+ assert.equal(h.run('ready'),false);
+ assert.equal(h.run('el("retry").hidden'),false);
+ assert.match(h.run('el("auth-status").textContent'),/保存されました/);
+ assert.equal(h.published.length,0);
+});
+test('failed visibility write does not claim successful save',async()=>{
+ const h=setup();h.run('currentUser="owner";ready=true');
+ h.setRpc(async()=>({error:Error('VERSION_CONFLICT')}));
+ await assert.rejects(h.run('window.KaraokeSetRecordVisibility("record",false,1)'),/VERSION_CONFLICT/);
+ assert.equal(h.run('ready'),true);
+});
