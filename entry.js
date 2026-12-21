@@ -1,9 +1,19 @@
-import './target-menu.js?v=1';
+import {configureTargets} from './target-menu.js?v=2';
 const params=new URLSearchParams(location.hash.slice(1));
 if(params.has('share')){
  const token=params.get('share');
  history.replaceState(null,'',location.pathname+location.search);
- await import('./guest-entry.js?v=2').then(m=>m.openGuest(token));
+ const {openGuest}=await import('./guest-entry.js?v=3');
+ configureTargets({guestMode:true,canOwn:false,openGuest});
+ // Check membership only; do not start the owner's dashboard or fetch owner records.
+ try{
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce',autoRefreshToken:false,detectSessionInUrl:false}});
+  const {data}=await client.auth.getSession();
+  if(data.session){const {error}=await client.rpc('get_my_profile');if(!error)configureTargets({guestMode:true,canOwn:true,openGuest});}
+ }catch{}
+ await openGuest(token);
 }else{
+ configureTargets({guestMode:false,canOwn:true});
  await import('./auth.js?v=20261221-share1');
 }
