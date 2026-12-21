@@ -158,3 +158,19 @@ test('pending recovery never clears the submitted marker',async()=>{
  assert.equal(h.run('el("deletion-check").hidden'),false);
  assert.equal(h.redirected(),null);
 });
+
+test('status recheck never invokes cancellation RPC',async()=>{
+ const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
+ h.setRpc(async()=>{throw Error('unexpected cancellation RPC')});
+ h.setFetch(async()=>({ok:true,json:async()=>'unknown'}));
+ await h.run('el("deletion-check").onclick()');
+ assert.equal(h.run('readDeletion().phase'),'submitted');
+ assert.equal(h.run('el("deletion-recover").hidden'),false);
+});
+test('confirmed recovery survives reload without submitting deletion',async()=>{
+ const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"recovered"})');
+ await h.run('resumeDeletion({user:{id:"owner"}})');
+ assert.equal(h.run('readDeletion().phase'),'recovered');
+ assert.equal(h.run('el("deletion-done").textContent'),'削除画面に戻る');
+ assert.equal(h.redirected(),null);
+});
