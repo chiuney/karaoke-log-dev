@@ -321,7 +321,7 @@ function navigateToPage(page){
 }
 function emptyDashboard(){
   const heading={home:"カラオケログ",ranking:"ランキング",detail:"分析",history:"履歴"}[state.page]||"分析";
-  return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>♪</div><h2>カラオケの記録を始めよう</h2><p>JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。</p><a class='first-import-action' href='import-unified.html?v=6&amp;first=1'>採点履歴を取り込む</a></section>";
+  return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>♪</div><h2>カラオケの記録を始めよう</h2><p>JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。</p><a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a></section>";
 }
 function renderPageContent(){
   if(guestName===null&&allRecords.length===0)return emptyDashboard();
