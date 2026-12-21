@@ -317,7 +317,7 @@ function clearDeletion(){localStorage.removeItem(deletionKey)}
 function deletionView(kind,heading='',message='',iconKind=''){
  for(const [id,k] of [['deletion-info','info'],['deletion-blocked','blocked'],['deletion-progress','progress']])el(id).hidden=kind!==k;
  el('deletion-heading').textContent=heading;el('deletion-message').textContent=message;
- el('deletion-check').hidden=true;el('deletion-recover').hidden=true;el('deletion-done').hidden=true;
+ el('deletion-check').hidden=true;el('deletion-recover').hidden=true;el('deletion-done').hidden=true;el('deletion-done').textContent='ログイン画面へ';
  const icon=el('deletion-icon');icon.dataset.kind=iconKind;icon.hidden=!iconKind;icon.textContent=iconKind==='success'?'✓':iconKind==='error'?'ⓘ':'';
  el('deletion-check').textContent=readDeletion()?.phase==='submitted'?'削除状況を再確認':'再試行';
 }
@@ -350,6 +350,7 @@ async function resumeDeletion(session){
  deletionResumeBusy=true;openDeletionOnly();
  try{
  if(d.phase==='submitted'){await checkDeletion();return}
+ if(d.phase==='recovered'){showRecoveredDeletion();return}
  if(session?.user?.id!==d.uid||!(await rpc('verify_account_deletion',{token:d.token}))){
  clearDeletion();await client.auth.signOut({scope:'local'}).catch(()=>{});deletionView('progress','本人確認できませんでした','同じGoogleアカウントで本人確認を行ってください。');el('deletion-done').hidden=false;return;
  }
@@ -395,7 +396,7 @@ async function recoverDeletion(){
  deletionView('progress','削除状況を確認しています','時間をおいて、もう一度ご確認ください。');el('deletion-check').hidden=false;return;
  }
  if(result==='not_deleted'){
- clearDeletion();location.replace(appUrl);return;
+ writeDeletion({...d,phase:'recovered'});showRecoveredDeletion();return;
  }
  }catch{}
  finally{deletionBusy=false}
@@ -403,4 +404,12 @@ async function recoverDeletion(){
 }
 el('deletion-check').onclick=()=>readDeletion()?.phase==='submitted'?(deletionBusy?undefined:checkDeletion()):loadDeletion();
 el('deletion-recover').onclick=recoverDeletion;
-el('deletion-done').onclick=()=>{clearDeletion();location.replace(appUrl)};
+function showRecoveredDeletion(){
+ deletionView('progress','アカウントは削除されていません','以前の削除要求は取り消されました。','success');
+ el('deletion-done').textContent='削除画面に戻る';el('deletion-done').hidden=false;
+}
+el('deletion-done').onclick=async()=>{
+ const d=readDeletion();if(d?.phase!=='recovered'){clearDeletion();location.replace(appUrl);return}
+ if(deletionBusy)return;deletionBusy=true;
+ try{const {data}=await client.auth.getSession();if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');currentUser=d.uid;savedShare={display_name:d.displayName};clearDeletion();await loadDeletion();el('close-account').hidden=false;el('close-account').onclick=()=>location.replace(appUrl)}catch{showRecoveredDeletion();status('ログイン状態を確認できませんでした。再試行してください。')}finally{deletionBusy=false}
+};
