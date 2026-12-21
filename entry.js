@@ -15,5 +15,5 @@ if(params.has('share')){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=20261221-share1');
+ await import('./auth.js?v=20261221-owner1');
 }
