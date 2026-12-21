@@ -43,3 +43,7 @@ console.log('keyboard activation assertions passed');
 
 assert.equal(run('allRecords=adaptRecords(Array.from({length:10},(_,i)=>({...fixture[0],id:i+1,registration_no:i+1,sung_date:"2026-12-"+String(i+1).padStart(2,"0"),score:80+i}))); rebuildDashboard(); dashboardCache.home.growth.length'),1);
 assert.equal(run('home().includes("上達した曲")'),true);
+
+assert.equal(run('allRecords=[]; rebuildDashboard(); ["home","ranking","detail","history"].every(page=>{state.page=page;return renderPageContent().includes("採点履歴を取り込む")&&renderPageContent().includes("import-unified.html?v=6&amp;first=1")})'),true);
+assert.equal(run('allRecords=adaptRecords([fixture[3]]); rebuildDashboard(); state.page="home"; renderPageContent().includes("first-import")'),false);
+assert.equal(run('allRecords=adaptRecords(fixture); rebuildDashboard(); state.page="home"; renderPageContent().includes("最近の活動")'),true);
