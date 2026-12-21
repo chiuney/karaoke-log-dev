@@ -1,7 +1,8 @@
 import {configureTargets} from './target-menu.js?v=log-heading1';
 const params=new URLSearchParams(location.hash.slice(1));
 let saved=null;try{saved=sessionStorage.getItem('karaokeActiveShareV1')}catch{}
-if(params.has('share')||(!params.has('invite')&&saved)){
+let deleting=false;try{deleting=!!localStorage.getItem('karaokeAccountDeletionV1')}catch{}
+if(!deleting&&(params.has('share')||(!params.has('invite')&&saved))){
  const token=params.has('share')?params.get('share'):saved;
  history.replaceState(null,'',location.pathname+location.search);
  const {openGuest,clearGuest}=await import('./guest-entry.js?v=log-heading1');
@@ -16,5 +17,5 @@ if(params.has('share')||(!params.has('invite')&&saved)){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=settings-nav2');
+ await import('./auth.js?v=account-deletion1');
 }
