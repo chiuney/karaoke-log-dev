@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync(require.resolve('../auth.js'),'utf8').replace(/^import[^\n]+\n/,'');
-function setup(){
+function setup(invite=null){
   const elements=new Map(),timers=[],published=[];
   const el=id=>{if(!elements.has(id))elements.set(id,{open:false,addEventListener(){},close(){this.open=false}});return elements.get(id)};
   let rpcHandler=async()=>({data:[],error:null});
   const client={rpc:(...args)=>rpcHandler(...args),auth:{onAuthStateChange(){}}};
-  const ctx=vm.createContext({createClient:()=>client,URL,URLSearchParams,location:{href:'https://example.test/',hash:''},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},window:{KaraokeDashboard:{clearRecords(){},setRecords(rows){published.push(rows)}},addEventListener(){}},localStorage:{getItem(){return null}},sessionStorage:{getItem(){return null}},setTimeout:fn=>timers.push(fn),console});
+  const ctx=vm.createContext({createClient:()=>client,URL,URLSearchParams,location:{href:'https://example.test/',hash:''},document:{getElementById:el,visibilityState:'visible',addEventListener(){}},window:{KaraokeDashboard:{clearRecords(){},setRecords(rows){published.push(rows)}},addEventListener(){}},localStorage:{getItem(){return null}},sessionStorage:{getItem(){return invite},removeItem(){invite=null}},setTimeout:fn=>timers.push(fn),console});
   vm.runInContext(source,ctx);
   return {run:s=>vm.runInContext(s,ctx),setRpc:fn=>{rpcHandler=fn},published};
 }
@@ -66,4 +66,42 @@ test('visibility write returns version for unchanged session',async()=>{
   h.setRpc(async()=>({data:2,error:null}));
   assert.equal(await h.run('window.KaraokeSetRecordVisibility("record",false,1)'),2);
   assert.equal(h.run('visibilityWriting'),false);
+});
+
+test('invite changes login heading and button',()=>{
+ const h=setup('token');
+ h.run('showGate("Googleアカウントでログインしてください",{login:true})');
+ assert.equal(h.run('el("auth-heading").textContent'),'新規登録');
+ assert.equal(h.run('el("login").textContent'),'Googleで登録');
+});
+test('invited nonmember is registered automatically',async()=>{
+ const h=setup('token');let registered=false,calls=0;
+ h.setRpc(async(name,args)=>{
+ if(name==='get_my_profile'&&!registered)return {error:Error('MEMBERSHIP_REQUIRED')};
+ if(name==='redeem_invite'){assert.equal(args.token,'token');registered=true;calls++}
+ return {data:[],error:null};
+ });
+ await h.run('refresh({user:{id:"new"}})');
+ assert.equal(calls,1);assert.equal(h.run('ready'),true);
+});
+test('invalid invitation does not publish records',async()=>{
+ const h=setup('token');
+ h.setRpc(async name=>({error:Error(name==='redeem_invite'?'INVITE_INVALID':'MEMBERSHIP_REQUIRED')}));
+ await h.run('refresh({user:{id:"new"}})');
+ assert.equal(h.run('ready'),false);
+ assert.equal(h.run('el("auth-status").textContent'),'招待リンクが無効か、有効期限が切れています。');
+ assert.equal(h.published.length,0);
+});
+test('existing member does not redeem invitation',async()=>{
+ const h=setup('token');let calls=0;
+ h.setRpc(async name=>{if(name==='redeem_invite')calls++;return {data:[],error:null}});
+ await h.run('refresh({user:{id:"existing"}})');
+ assert.equal(calls,0);assert.equal(h.run('ready'),true);
+});
+test('nonmember without invitation is denied',async()=>{
+ const h=setup();
+ h.setRpc(async()=>({error:Error('MEMBERSHIP_REQUIRED')}));
+ await h.run('refresh({user:{id:"new"}})');
+ assert.equal(h.run('ready'),false);
+ assert.equal(h.run('el("auth-status").textContent'),'利用には招待リンクが必要です');
 });
