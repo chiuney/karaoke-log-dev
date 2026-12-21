@@ -137,8 +137,9 @@ test('confirmed cancellation permits recovery without repeating deletion',async(
  const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
  h.setRpc(async(name)=>{assert.equal(name,'recover_account_deletion');return {data:'not_deleted',error:null}});
  await h.run('recoverDeletion()');
- assert.equal(h.run('readDeletion()'),null);
- assert.ok(h.redirected());
+ assert.equal(h.run('readDeletion().phase'),'recovered');
+ assert.equal(h.redirected(),null);
+ assert.equal(h.run('el("deletion-done").textContent'),'削除画面に戻る');
 });
 test('failed recovery retains submitted marker',async()=>{
  const h=setup();h.run('writeDeletion({uid:"owner",token:"test",phase:"submitted"})');
