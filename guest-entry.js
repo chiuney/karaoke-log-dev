@@ -4,6 +4,9 @@ const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12
 let requestVersion=0;
 export async function openGuest(token){
  const version=++requestVersion;
+ try{sessionStorage.setItem('karaokeActiveShareV1',token??'')}catch{}
+ document.getElementById('gate-targets').hidden=false;
+ document.getElementById('gate-targets').onclick=()=>window.KaraokeOpenTargets();
  const gate=document.getElementById('gate'),app=document.getElementById('app'),status=document.getElementById('auth-status'),retry=document.getElementById('retry');
  document.getElementById('auth-heading').textContent='カラオケログの共有';
  document.getElementById('login').hidden=true;
