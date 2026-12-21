@@ -331,11 +331,11 @@ function render(){
 // The RPC returns registration order (newest-first for the initial import).
 // Adapt authorized rows to the existing dashboard's chronological record shape.
 
-function rebuildDashboard(){
+function rebuildDashboard(serverModel=null){
   const previous=state.selected;
   records=allRecords.filter(r=>r.isVisible);
   hiddenRecords=allRecords.filter(r=>!r.isVisible);
-  const computed=computeRecords(records,KaraokeAnalysis);
+  const computed=serverModel??computeRecords(records,KaraokeAnalysis);
   songs=computed.songs;artists=computed.artists;
   const sorted=items=>Object.fromEntries(["max","avg","count"].map(key=>[key,rankItems(items,key)]));
   const songsByArtist=groupBy(songs,s=>s.artist);
@@ -383,5 +383,11 @@ function setGuestDashboard(payload){
   state.selected=songs.filter(s=>s.count>1).sort((a,b)=>b.max-a.max)[0]||songs.slice().sort((a,b)=>b.max-a.max)[0];
   render();
 }
-window.KaraokeDashboard={setRecords,clearRecords,setGuestDashboard};
+function setOwnerDashboard(payload){
+  const restored=globalThis.KaraokeOwnerProjection.hydrateOwner(payload);
+  guestName=null;allRecords=restored.records;
+  historyState.pending=null;historyState.swiped=null;historyState.detail=null;
+  rebuildDashboard(restored.model);render();
+}
+window.KaraokeDashboard={setRecords,clearRecords,setGuestDashboard,setOwnerDashboard};
 
