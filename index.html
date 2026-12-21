@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケログ</title>
   <link rel="stylesheet" href="styles.css?v=20261221-empty1" />
-  <link rel="stylesheet" href="auth.css?v=share-button1" />
+  <link rel="stylesheet" href="auth.css?v=settings-nav2" />
 </head>
 <body>
   <main id="gate" class="app-shell">
@@ -18,6 +18,7 @@
       <section class="auth-card">
         <h2 id="auth-heading">ログイン</h2>
         <p id="auth-status" role="status">ログイン状態を確認中…</p>
+        <section id="onboarding" hidden class="settings-detail"><label>表示名<input id="onboarding-name" type="text" placeholder="10文字以内で入力" autocomplete="off"></label><span id="onboarding-count" class="share-count">0/10</span><p id="onboarding-error" role="status"></p><button id="onboarding-save" class="auth-primary" type="button" disabled>はじめる</button><p id="onboarding-private" class="share-help">カラオケログは初期状態では非公開です。</p></section>
         <button id="login" class="auth-primary" type="button" disabled>Googleでログイン</button>
         <button id="redeem" class="auth-primary" type="button" hidden>招待を使用する</button>
         <button id="gate-targets" class="auth-action" type="button" hidden>カラオケログを切り替え</button>
@@ -34,31 +35,34 @@
  <button id="targets-add" class="auth-action" type="button">追加して開く</button>
  <p id="targets-status" role="status"></p>
  </dialog>
- <dialog id="account" class="account-dialog">
-    <div class="account-heading"><h2>設定</h2><button id="close-account" type="button" class="auth-action modal-close" aria-label="閉じる">×</button></div>
-    <a class="auth-action" href="import-unified.html?v=7">採点履歴の取り込み</a>
-    <button id="issue" type="button" class="auth-action" hidden>招待リンクを発行</button>
-    <label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label>
-    <button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button>
-    <section id="share-settings" hidden>
-      <h3>カラオケログの共有</h3>
-      <div class="share-name-field"><label>表示名<input id="share-name" type="text" aria-describedby="share-count share-name-error"></label><div class="share-name-feedback"><span id="share-name-error" hidden>10文字以内で入力してください</span><span id="share-count" class="share-count" aria-live="polite">0/10</span></div></div>
-      <div class="share-caption">公開設定</div><p class="share-help">共有リンクを知っている人が閲覧できます。</p><label class="share-choice"><input id="share-public" type="checkbox" aria-label="公開設定"><span>非公開</span><span>公開</span></label>
-      <button id="share-save" aria-live="polite" type="button" class="auth-action">保存</button>
-      <label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label>
-      <button id="share-copy" aria-live="polite" type="button" class="auth-action" hidden>共有リンクをコピー</button>
-      <button id="share-rotate" aria-live="polite" type="button" class="auth-action" hidden>共有リンクを再発行</button>
-    </section>
-    <p id="account-status" role="status"></p>
-    <button id="logout" type="button" class="auth-action">ログアウト</button>
-  </dialog>
+ <main id="account" class="app-shell settings-shell" hidden>
+ <div class="content">
+ <header class="settings-heading"><button id="close-account" type="button" class="header-icon" aria-label="戻る">‹</button><h1 id="settings-title">設定</h1></header>
+ <section id="settings-menu">
+ <h2>データ管理</h2><div class="settings-card"><a class="settings-row" href="import-unified.html?v=7">採点履歴の取り込み <span>›</span></a></div>
+ <h2>共有</h2><div class="settings-card"><button class="settings-row" data-settings-page="share">カラオケログの共有 <span id="settings-public-state">確認中…</span><span>›</span></button></div>
+ <h2>アカウント</h2><div class="settings-card"><button class="settings-row" data-settings-page="name">表示名 <span id="settings-name-state">確認中…</span><span>›</span></button></div>
+ <section id="admin-menu" hidden><h2>管理者メニュー</h2><div class="settings-card"><button class="settings-row" data-settings-page="invite">招待リンクを発行 <span>›</span></button></div></section>
+ <div class="settings-card settings-bottom"><button id="logout" type="button" class="settings-row">ログアウト <span>›</span></button><div class="settings-row settings-disabled" aria-disabled="true">アカウント削除 <span>準備中</span></div></div>
+ </section>
+ <section id="settings-name" class="settings-card settings-detail" hidden>
+ <div class="share-name-field"><label>表示名<input id="share-name" type="text" aria-describedby="share-count share-name-error"></label><div class="share-name-feedback"><span id="share-name-error" hidden></span><span id="share-count" class="share-count" aria-live="polite">0/10</span></div></div>
+ <p class="share-help">カラオケログで使用する名前です。</p><button id="share-save" aria-live="polite" type="button" class="auth-primary">保存</button>
+ </section>
+ <section id="share-settings" hidden>
+ <div class="settings-card settings-detail"><label class="settings-switch">公開設定<input id="share-public" type="checkbox" role="switch" aria-label="カラオケログを公開"></label><strong id="share-state"></strong><p id="share-help" class="share-help"></p></div>
+ <div class="settings-card settings-detail"><h3>共有リンク</h3><p id="share-private-note">公開すると共有できます。</p><button id="share-native" type="button" class="auth-primary" hidden>共有する</button><button id="share-copy" type="button" class="auth-action" hidden>リンクをコピー</button><button id="share-rotate" type="button" class="auth-action" hidden>リンクを再発行</button><label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label></div>
+ </section>
+ <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
+ <p id="account-status" role="status"></p><button id="settings-retry" type="button" class="auth-action" hidden>再試行</button>
+ </div></main>
   <script src="analysis.js?v=target-polish1"></script>
   <script src="dashboard-core.js?v=20261221-core1"></script>
   <script src="owner-projection.js?v=1"></script>
   <script src="analysis-search.js?v=eiyomi1"></script>
-  <script src="app.js?v=eiyomi1"></script>
+  <script src="app.js?v=settings-nav1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=log-heading1"></script>
+  <script type="module" src="entry.js?v=settings-nav2"></script>
 </body>
 </html>
 
