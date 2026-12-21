@@ -31,13 +31,23 @@
     <button id="issue" type="button" class="auth-action" hidden>招待リンクを発行</button>
     <label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label>
     <button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button>
+    <section id="share-settings" hidden>
+      <h3>カラオケログの共有</h3>
+      <label>表示名<input id="share-name" type="text" maxlength="50"></label>
+      <label><input id="share-public" type="checkbox">公開する</label>
+      <button id="share-save" type="button" class="auth-action">保存</button>
+      <label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label>
+      <button id="share-copy" type="button" class="auth-action" hidden>共有リンクをコピー</button>
+      <button id="share-rotate" type="button" class="auth-action" hidden>共有リンクを再発行</button>
+      <p id="share-status" role="status"></p>
+    </section>
     <p id="account-status" role="status"></p>
     <button id="logout" type="button" class="auth-action">ログアウト</button>
   </dialog>
   <script src="analysis.js?v=20261221-analysis4"></script>
   <script src="dashboard-core.js?v=20261221-core1"></script>
   <script src="app.js?v=20261221-core1"></script>
-  <script type="module" src="auth.js?v=20261221-invite1"></script>
+  <script type="module" src="auth.js?v=20261221-share1"></script>
 </body>
 </html>
 
