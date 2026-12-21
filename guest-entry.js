@@ -2,6 +2,8 @@ const endpoint='https://hwvjkzxjxkxuyhhetbfl.supabase.co/functions/v1/guest-dash
 const key='sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu';
 const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let requestVersion=0;
+export function clearGuest(){++requestVersion;try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{};window.KaraokeDashboard.clearRecords();document.getElementById('app').hidden=true;document.getElementById('gate').hidden=false;document.getElementById('auth-status').textContent='カラオケログを選択してください。';document.getElementById('retry').hidden=true;}
+
 export async function openGuest(token){
  const version=++requestVersion;
  try{sessionStorage.setItem('karaokeActiveShareV1',token??'')}catch{}
@@ -15,7 +17,9 @@ export async function openGuest(token){
  try{
   if(!valid.test(token??''))throw Error('UNAVAILABLE');
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({token}),cache:'no-store',referrerPolicy:'no-referrer'});
-  if(response.status===404||response.status===400)throw Error('UNAVAILABLE');
+  if(response.status===403){const error=await response.json();if(error.error==='SHARE_PRIVATE')throw Error('PRIVATE');}
+  if(response.status===404){const error=await response.json();if(error.error==='SHARE_EXPIRED')throw Error('EXPIRED');throw Error('UNAVAILABLE');}
+  if(response.status===400)throw Error('UNAVAILABLE');
   if(!response.ok)throw Error('NETWORK');
   const payload=await response.json();
   if(version!==requestVersion)return;
@@ -26,7 +30,9 @@ export async function openGuest(token){
  }catch(e){
   if(version!==requestVersion)return;
   window.KaraokeDashboard.clearRecords();
-  status.textContent=e.message==='UNAVAILABLE'?'この共有リンクは利用できません。':'共有データを取得できませんでした。';
-  retry.hidden=e.message==='UNAVAILABLE';retry.onclick=()=>openGuest(token);
+  if(e.message==='EXPIRED'){try{window.KaraokeRemoveTarget?.(token);sessionStorage.removeItem('karaokeActiveShareV1')}catch{}}
+  if(e.message==='PRIVATE'){try{window.KaraokeMarkPrivate?.(token)}catch{}}
+  status.textContent=({PRIVATE:'このカラオケログは現在非公開です。',EXPIRED:'この共有リンクは無効になりました。',UNAVAILABLE:'この共有リンクは利用できません。'})[e.message]??'カラオケログを読み込めませんでした。';
+  retry.hidden=['UNAVAILABLE','EXPIRED'].includes(e.message);retry.onclick=()=>openGuest(token);
  }
 }
