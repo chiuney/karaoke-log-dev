@@ -10,7 +10,7 @@ function go(token){dialog.close();if(guestMode&&openGuest){openGuest(token);retu
 window.KaraokeSaveTarget=(token,name)=>targets.save(token,name);
 function render(){
  const list=el('targets-list');list.replaceChildren();
- const own=document.createElement('button');own.type='button';own.className='auth-action';own.textContent='自分のカラオケログ';own.onclick=()=>{location.assign(base);location.reload()};if(canOwn)list.append(own);
+ const own=document.createElement('button');own.type='button';own.className='auth-action';own.textContent='自分のカラオケログ';own.onclick=()=>{try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{}location.assign(base);location.reload()};if(canOwn)list.append(own);
  for(const t of targets.list()){
   const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button');
   open.type=remove.type='button';open.className=remove.className='auth-action';open.textContent=t.name;remove.textContent='削除';open.onclick=()=>go(t.token);
