@@ -362,13 +362,13 @@ async function checkDeletion(){
  const d=readDeletion();if(!d)return;
  deletionBusy=true;el('close-account').hidden=true;deletionView('progress','削除状況を確認しています','削除が完了したか確認しています。','loading');
  try{
- const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/rest/v1/rpc/account_deletion_status',{method:'POST',headers:{apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu','Content-Type':'application/json'},body:JSON.stringify({token:d.token}),cache:'no-store'});if(!response.ok)throw Error('STATUS_FAILED');const result=await response.json();
+ const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/rest/v1/rpc/account_deletion_status',{method:'POST',headers:{apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu','Content-Type':'application/json'},body:JSON.stringify({token:d.token}),cache:'no-store',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('STATUS_FAILED');const result=await response.json();
  if(result==='completed'){
  localStorage.removeItem(markerKey(d.uid));sessionStorage.removeItem(inviteKey);sessionStorage.removeItem('karaokeActiveShareV1');
  await client.auth.signOut({scope:'local'}).catch(()=>{});
  invalidateSession(null);window.KaraokeDashboard.clearRecords();
  deletionView('progress','アカウントを削除しました','登録データの削除も完了しました。','success');el('deletion-done').hidden=false;
- }else{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
+ }else if(result==='pending'){deletionView('progress','削除状況を確認しています','時間をおいて、もう一度ご確認ください。');el('deletion-check').hidden=false;}else{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
  }catch{deletionView('progress','削除状況を確認できませんでした','時間をおいて、もう一度ご確認ください。','error');el('deletion-check').hidden=false}
  finally{deletionBusy=false}
 }
@@ -381,5 +381,20 @@ el('deletion-submit').onclick=async()=>{
 };
 el('deletion-cancel').onclick=()=>{el('deletion-confirm').close();clearDeletion();deletionView('info');el('close-account').onclick=()=>location.replace(appUrl)};
 el('deletion-confirm').oncancel=e=>{e.preventDefault();el('deletion-cancel').click()};
-el('deletion-check').onclick=()=>readDeletion()?.phase==='submitted'?checkDeletion():loadDeletion();
+async function recoverDeletion(){
+ if(deletionBusy)return;
+ const d=readDeletion();if(d?.phase!=='submitted')return;
+ deletionBusy=true;
+ try{
+ const {data}=await client.auth.getSession();
+ if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');
+ const result=await rpc('recover_account_deletion',{token:d.token});
+ if(result==='not_deleted'){
+ clearDeletion();location.replace(appUrl);return;
+ }
+ }catch{}
+ finally{deletionBusy=false}
+ await checkDeletion();
+}
+el('deletion-check').onclick=()=>readDeletion()?.phase==='submitted'?recoverDeletion():loadDeletion();
 el('deletion-done').onclick=()=>{clearDeletion();location.replace(appUrl)};
