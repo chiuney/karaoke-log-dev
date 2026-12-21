@@ -388,7 +388,11 @@ async function recoverDeletion(){
  try{
  const {data}=await client.auth.getSession();
  if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');
- const result=await rpc('recover_account_deletion',{token:d.token});
+ const {data:result,error}=await client.rpc('recover_account_deletion',{token:d.token}).abortSignal(AbortSignal.timeout(15000));
+ if(error)throw error;
+ if(result==='pending'){
+ deletionView('progress','削除状況を確認しています','時間をおいて、もう一度ご確認ください。');el('deletion-check').hidden=false;return;
+ }
  if(result==='not_deleted'){
  clearDeletion();location.replace(appUrl);return;
  }
