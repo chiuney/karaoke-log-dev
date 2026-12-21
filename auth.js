@@ -4,6 +4,8 @@ const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publish
 const el=id=>document.getElementById(id), gate=el('gate'), app=el('app'), dialog=el('account');
 const appUrl=new URL('./',location.href).href;
 const inviteKey='karaokeInviteV13';
+const deletionKey='karaokeAccountDeletionV1';
+let deletionBusy=false,deletionResumeBusy=false,deletionRevision=0;
 const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
@@ -308,8 +310,7 @@ document.addEventListener('visibilitychange',checkDirty);
 window.addEventListener('pageshow',e=>{if(e.persisted)checkDirty()});
 window.addEventListener('storage',e=>{if(currentUser&&e.key===markerKey(currentUser))checkDirty()});
 
-const deletionKey='karaokeAccountDeletionV1';
-let deletionBusy=false,deletionResumeBusy=false,deletionRevision=0;
+
 function readDeletion(){try{return JSON.parse(localStorage.getItem(deletionKey)||'null')}catch{return null}}
 function writeDeletion(v){localStorage.setItem(deletionKey,JSON.stringify(v))}
 function clearDeletion(){localStorage.removeItem(deletionKey)}
@@ -357,7 +358,7 @@ async function checkDeletion(){
  try{
  const result=await rpc('account_deletion_status',{token:d.token});
  if(result==='completed'){
- localStorage.removeItem(markerKey(d.uid));sessionStorage.removeItem(inviteKey);
+ localStorage.removeItem(markerKey(d.uid));sessionStorage.removeItem(inviteKey);sessionStorage.removeItem('karaokeActiveShareV1');
  await client.auth.signOut({scope:'local'}).catch(()=>{});
  invalidateSession(null);window.KaraokeDashboard.clearRecords();
  deletionView('progress','アカウントを削除しました','カラオケログのアカウントと登録データの削除が完了しました。');el('deletion-done').hidden=false;
