@@ -58,3 +58,13 @@ console.log("sparse practice and presentation assertions passed");
 assert.match(techHTML,/class="analysis-tech-defs"><div><b>こぶし<\/b><span>/);
 assert.doesNotMatch(techHTML,/class="analysis-contrast"|一つの音の中で|一定の間隔にそろえる/);
 assert.match(A.panel(sparse,"song","pitch"),/class="analysis-contrast"><svg class="analysis-diagram"/);
+
+ // Regression coverage for daily aggregation and chronological input.
+const unordered=[row(4,"2026-12-04",[37,26,9,14,4]),row(1,"2026-12-01"),row(3,"2026-12-03",[37,26,9,14,4]),row(2,"2026-12-02")];
+const chronological=A.songModel(unordered);
+assert.equal(chronological.items[0].delta,2000);
+assert.equal(chronological.items[0].trend,"up");
+assert.deepEqual(A.daily([row(1,"2026-12-01"),row(2,"2026-12-01",[37,26,9,14,4]),row(3,"")]),[{date:"2026-12-01",score:89,count:2}]);
+assert.equal(A.songModel([]).recordCount,0);
+assert.equal(A.aggregate([]).validCount,0);
+console.log("additional regression assertions passed");

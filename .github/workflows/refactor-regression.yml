@@ -1,0 +1,19 @@
+name: Regression tests
+on:
+  push:
+    branches: ['refactor/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js
+      - run: node --check analysis.js
+      - run: node --input-type=module --check < auth.js
+      - run: node --test tests/*.test.cjs

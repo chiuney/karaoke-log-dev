@@ -8,6 +8,12 @@ const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
+function invalidateSession(uid){
+  sessionRevision++;
+  generation++;
+  currentUser=uid;
+  loadingUser=null;
+}
 const markerKey=uid=>'karaokeDataChangeV1:'+uid;
 function dataMarker(uid){try{return localStorage.getItem(markerKey(uid))}catch{return null}}
 function checkDirty(){
@@ -32,12 +38,14 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
 }
-async function loadRecords(){
+async function loadRecords(expectedGeneration=generation){
   // list_my_records is restricted server-side to the active authenticated owner.
   // It includes sung_at/source_order and visibility, unlike get_dashboard_records.
   const rows=[];let after=0;
   for(;;){
+    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
     const page=await rpc('list_my_records',{after_no:after,page_size:200});
+    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
     if(!Array.isArray(page))throw Error('履歴の形式が不正です');
     rows.push(...page);
     if(page.length<200)break;
@@ -64,7 +72,7 @@ async function refresh(session){
     // Successful execution confirms formal membership; null is valid for no profile yet.
     if(!wasReady)await rpc('get_my_profile');
     if(g!==generation)return;
-    const rows=await loadRecords();
+    const rows=await loadRecords(g);
     if(g!==generation)return;
     if(!wasReady){
       // A successful admin-only read is a permission check; do not retain the result.
@@ -122,7 +130,7 @@ async function logout(){
   try{
     const {error}=await client.auth.signOut();
     if(error)throw error;
-    sessionRevision++;currentUser=null;generation++;loadingUser=null;
+    invalidateSession(null);
     showGate('Googleアカウントでログインしてください',{login:true});
   }catch(e){(ready?el('account-status'):el('auth-status')).textContent='ログアウトできませんでした。再試行してください。'}
   finally{button.disabled=false}
@@ -173,7 +181,7 @@ el('retry').onclick=resume;
 client.auth.onAuthStateChange((event,session)=>{
   // Do not await another Supabase operation inside this synchronous callback.
   const uid=session?.user?.id??null;
-  if(uid!==currentUser||!uid){sessionRevision++;generation++;currentUser=uid;loadingUser=null;showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
+  if(uid!==currentUser||!uid){invalidateSession(uid);showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
   const revision=sessionRevision;
   if(uid&&(ready||loadingUser===uid)){setTimeout(checkDirty,0);return;}
   setTimeout(()=>{if(revision===sessionRevision)refresh(session)},0);
