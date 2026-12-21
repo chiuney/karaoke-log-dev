@@ -17,3 +17,8 @@ jobs:
       - run: node --check analysis.js
       - run: node --input-type=module --check < auth.js
       - run: node --test tests/*.test.cjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check server/guest-edge.ts server/owner-edge.ts
+      - run: deno test tests/edge-runtime.test.ts
