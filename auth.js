@@ -26,6 +26,7 @@ async function rpc(name,args){
   return data;
 }
 function closeAccount(){
+  if(el('share-settings')){shareRevision++;el('share-settings').hidden=true;el('share-link').value='';el('share-name').value='';el('share-status').textContent='';}
   if(dialog.open)dialog.close();
   el('invite-link').value='';
   el('invite-label').hidden=true;el('copy').hidden=true;el('account-status').textContent='';
@@ -42,22 +43,17 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
 }
-async function loadRecords(expectedGeneration=generation){
-  // list_my_records is restricted server-side to the active authenticated owner.
-  // It includes sung_at/source_order and visibility, unlike get_dashboard_records.
-  const rows=[];let after=0;
-  for(;;){
-    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
-    const page=await rpc('list_my_records',{after_no:after,page_size:200});
-    if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
-    if(!Array.isArray(page))throw Error('履歴の形式が不正です');
-    rows.push(...page);
-    if(page.length<200)break;
-    const next=Number(page.at(-1).registration_no);
-    if(!Number.isSafeInteger(next)||next<=after)throw Error('履歴の取得が進みません');
-    after=next;
-  }
-  return rows;
+async function loadOwnerDashboard(expectedGeneration=generation){
+ const {data,error}=await client.auth.getSession();
+ if(error||!data.session)throw Error('AUTH_REQUIRED');
+ if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
+ const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/functions/v1/owner-dashboard',{
+  method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu'},cache:'no-store'
+ });
+ const payload=await response.json();
+ if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
+ if(!response.ok)throw Error(payload.error||'SERVER_ERROR');
+ return payload;
 }
 async function refresh(session){
   const uid=session?.user?.id??null;
@@ -95,7 +91,7 @@ async function refresh(session){
       if(sessionStorage.getItem(inviteKey))sessionStorage.removeItem(inviteKey);
     }
     if(g!==generation)return;
-    const rows=await loadRecords(g);
+    const payload=await loadOwnerDashboard(g);
     if(g!==generation)return;
     if(!wasReady){
       // A successful admin-only read is a permission check; do not retain the result.
@@ -103,7 +99,7 @@ async function refresh(session){
       try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
     }
     if(g!==generation)return;
-    window.KaraokeDashboard.setRecords(rows);
+    window.KaraokeDashboard.setOwnerDashboard(payload);
     gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
   }catch(e){
     if(g!==generation)return;
@@ -124,20 +120,60 @@ window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
   if(!ready||!currentUser||loadingUser||visibilityWriting)throw Error('AUTH_REQUIRED');
   const g=generation,uid=currentUser;
   visibilityWriting=true;
+  let committed=false;
   try{
     const versionResult=await rpc('set_record_visibility',{rid:id,visible,expected_version:version});
+    committed=true;
     if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
-    return versionResult;
+    const payload=await loadOwnerDashboard(g);
+    if(g!==generation||uid!==currentUser||!ready)throw Error('SESSION_CHANGED');
+    return {version:versionResult,payload};
   }catch(e){
     if(g===generation&&['MEMBERSHIP_REQUIRED','AUTH_REQUIRED'].includes(e.message)){
       generation++;showGate(e.message==='MEMBERSHIP_REQUIRED'?'利用には招待リンクが必要です':'ログイン状態を確認できません',{login:e.message==='AUTH_REQUIRED',logout:true,retry:true});
+    }
+    if(committed&&g===generation&&uid===currentUser&&ready){
+      generation++;showGate('履歴の変更は保存されました。最新の集計を取得できなかったため、再試行してください。',{logout:true,retry:true});
     }
     throw e;
   }finally{
     visibilityWriting=false;setTimeout(checkDirty,0);
   }
 };
-window.KaraokeOpenSettings=()=>{if(ready&&!dialog.open)dialog.showModal()};
+let shareRevision=0;
+let shareBusy=false;
+function showShare(p){
+  el('share-name').value=p?.display_name??'';
+  el('share-public').checked=p?.is_public===true;
+  const token=p?.share_token;
+  el('share-link').value=token?appUrl+'#share='+encodeURIComponent(token):'';
+  el('share-link-label').hidden=!token;
+  el('share-copy').hidden=!token||!p.is_public;
+  el('share-rotate').hidden=!token;
+}
+async function loadShare(){
+  const rev=++shareRevision,g=generation;
+  el('share-settings').hidden=true;
+  try{const p=await rpc('get_my_share');if(rev!==shareRevision||g!==generation||!dialog.open)return;showShare(p);el('share-settings').hidden=false;}
+  catch{if(rev===shareRevision&&g===generation&&dialog.open)el('account-status').textContent='共有設定を取得できませんでした。'}
+}
+async function saveShare(rotate=false){
+  if(shareBusy||!ready||!dialog.open)return;
+  const n=el('share-name').value.trim(),p=el('share-public').checked;
+  if(!n){el('share-status').textContent='表示名を入力してください。';return}
+  if(rotate&&!confirm('現在の共有リンクは無効になります。再発行しますか？'))return;
+  const rev=shareRevision,g=generation;shareBusy=true;
+  for(const id of ['share-save','share-rotate','share-name','share-public'])el(id).disabled=true;
+  try{const result=await rpc('manage_my_share',{n,p,rotate});if(rev!==shareRevision||g!==generation||!dialog.open)return;showShare(result);el('share-status').textContent='保存しました。'}
+  catch{if(rev===shareRevision&&g===generation&&dialog.open)el('share-status').textContent='保存できませんでした。'}
+  finally{shareBusy=false;for(const id of ['share-save','share-rotate','share-name','share-public'])el(id).disabled=false;}
+}
+if(el('share-save')){
+ el('share-save').onclick=()=>saveShare();
+ el('share-rotate').onclick=()=>saveShare(true);
+ el('share-copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('share-link').value);el('share-status').textContent='コピーしました。'}catch{el('share-link').select();el('share-status').textContent='リンクをコピーしてください。'}};
+}
+window.KaraokeOpenSettings=()=>{if(ready&&!dialog.open){dialog.showModal();if(el('share-settings'))loadShare()}};
 el('close-account').onclick=closeAccount;
 dialog.addEventListener('close',closeAccount);
 el('login').onclick=async()=>{

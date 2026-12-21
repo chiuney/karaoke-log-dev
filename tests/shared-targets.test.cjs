@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createTargets}=require('../shared-targets.js');
+const token='12345678-1234-4123-8123-123456789abc',other='12345678-1234-4123-8123-123456789abd';
+test('save, rename, remove and validate shared targets',()=>{const m=new Map(),s=createTargets({getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)},'https://example.test/app/');s.save(token,'A');s.save(other,'B');s.save(token,'C');assert.equal(s.list().length,2);assert.equal(s.list().find(x=>x.token===token).name,'C');s.remove(other);assert.equal(s.list().length,1);assert.equal(s.parse('https://example.test/app/#share='+token),token);assert.equal(s.parse('https://evil.test/app/#share='+token),null);assert.equal(s.parse('https://example.test/app/#invite='+token),null);assert.throws(()=>s.save('bad','A'))});

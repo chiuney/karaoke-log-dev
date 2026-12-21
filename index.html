@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#F5F4EF" />
+  <meta name="robots" content="noindex,nofollow" />
   <meta name="referrer" content="no-referrer" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケ記録</title>
@@ -19,24 +20,45 @@
         <p id="auth-status" role="status">ログイン状態を確認中…</p>
         <button id="login" class="auth-primary" type="button" disabled>Googleでログイン</button>
         <button id="redeem" class="auth-primary" type="button" hidden>招待を使用する</button>
+        <button id="gate-targets" class="auth-action" type="button" hidden>閲覧対象を変更</button>
         <button id="retry" class="auth-action" type="button" hidden>再試行</button>
         <button id="gate-logout" class="auth-action" type="button" hidden>ログアウト</button>
       </section>
     </div>
   </main>
   <main id="app" class="app-shell" hidden></main>
-  <dialog id="account" class="account-dialog">
+  <dialog id="targets" class="account-dialog">
+ <div class="account-heading"><h2>閲覧対象</h2><button id="targets-close" class="auth-action" type="button">閉じる</button></div>
+ <div id="targets-list"></div>
+ <label>共有リンク<input id="targets-link" type="url" autocomplete="off"></label>
+ <button id="targets-add" class="auth-action" type="button">追加して開く</button>
+ <p id="targets-status" role="status"></p>
+ </dialog>
+ <dialog id="account" class="account-dialog">
     <div class="account-heading"><h2>設定</h2><button id="close-account" type="button" class="auth-action">閉じる</button></div>
     <a class="auth-action" href="import-unified.html?v=6">採点履歴の取り込み</a>
     <button id="issue" type="button" class="auth-action" hidden>招待リンクを発行</button>
     <label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label>
     <button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button>
+    <section id="share-settings" hidden>
+      <h3>カラオケログの共有</h3>
+      <label>表示名<input id="share-name" type="text" maxlength="50"></label>
+      <label><input id="share-public" type="checkbox">公開する</label>
+      <button id="share-save" type="button" class="auth-action">保存</button>
+      <label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label>
+      <button id="share-copy" type="button" class="auth-action" hidden>共有リンクをコピー</button>
+      <button id="share-rotate" type="button" class="auth-action" hidden>共有リンクを再発行</button>
+      <p id="share-status" role="status"></p>
+    </section>
     <p id="account-status" role="status"></p>
     <button id="logout" type="button" class="auth-action">ログアウト</button>
   </dialog>
   <script src="analysis.js?v=20261221-analysis4"></script>
-  <script src="app.js?v=20261221-guide1"></script>
-  <script type="module" src="auth.js?v=20261221-invite1"></script>
+  <script src="dashboard-core.js?v=20261221-core1"></script>
+  <script src="owner-projection.js?v=1"></script>
+  <script src="app.js?v=20261221-owner1"></script>
+  <script src="shared-targets.js?v=1"></script>
+  <script type="module" src="entry.js?v=20261221-owner2"></script>
 </body>
 </html>
 
