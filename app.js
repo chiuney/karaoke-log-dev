@@ -129,12 +129,32 @@ function bindRanking(){
   }
   cache.repertoireReadingJob.then(()=>{if(isCurrent()&&rankingState.query.trim())update()});
 }
+function scoreChartAxis(min,max){
+  const lower=Math.max(0,min-1),upper=Math.min(100,max+1);
+  const center=(min+max)/2;
+  const candidates=[];
+  for(const step of [2,5,10,20,25]){
+    for(let lo=0;lo<=100;lo+=step){
+      for(let intervals=3;intervals<=5;intervals++){
+        const hi=lo+step*intervals;
+        if(hi>100||hi-lo<10||lo>lower||hi<upper)continue;
+        candidates.push({lo,hi,step});
+      }
+    }
+  }
+  candidates.sort((a,b)=>(a.hi-a.lo)-(b.hi-b.lo)||Math.abs((a.lo+a.hi)/2-center)-Math.abs((b.lo+b.hi)/2-center)||a.lo-b.lo);
+  return candidates[0]||{lo:0,hi:100,step:25};
+}
 function chart(rs,byDate=false,average=averageScore(rs)){
   if(!rs.length)return "";
-  let lo=Math.floor(Math.min(average,...rs.map(r=>r.score))-1),hi=Math.ceil(Math.max(average,...rs.map(r=>r.score))+1),w=320,h=150,p=24,x=i=>p+i*(w-p*2)/Math.max(1,rs.length-1),y=s=>h-p-(s-lo)/(hi-lo)*(h-p*2),pts=rs.map((r,i)=>x(i)+","+y(r.score)).join(" ");
+  let lo=Math.floor(Math.min(average,...rs.map(r=>r.score))-1),hi=Math.ceil(Math.max(average,...rs.map(r=>r.score))+1),w=320,h=150,p=24;
+  const scale=byDate?null:scoreChartAxis(Math.min(average,...rs.map(r=>r.score)),Math.max(average,...rs.map(r=>r.score)));
+  if(scale){lo=scale.lo;hi=scale.hi}
+  const left=byDate?p:34,right=w-p,x=i=>left+i*(right-left)/Math.max(1,rs.length-1),y=s=>h-p-(s-lo)/(hi-lo)*(h-p*2),pts=rs.map((r,i)=>x(i)+","+y(r.score)).join(" ");
   const averageY=y(average),gridMid=Math.abs(averageY-h/2)>4?"<line class='grid' x1='"+p+"' y1='"+(h/2)+"' x2='"+(w-p)+"' y2='"+(h/2)+"'/>":"";
-  const averageLine="<line class='chart-average-line' x1='"+p+"' y1='"+averageY+"' x2='"+(w-p)+"' y2='"+averageY+"'/><text class='chart-average-label' x='"+(w-p+3)+"' y='"+averageY+"' dominant-baseline='middle'>平均</text>";
-  return "<div class='chart'><svg viewBox='0 0 "+w+" "+h+"' role='group' aria-label='"+(byDate?"日別平均点":"得点推移")+"、平均 "+fmt(average)+"点'><line class='grid' x1='"+p+"' y1='"+p+"' x2='"+(w-p)+"' y2='"+p+"'/>"+gridMid+"<line class='grid' x1='"+p+"' y1='"+(h-p)+"' x2='"+(w-p)+"' y2='"+(h-p)+"'/>"+averageLine+"<polyline class='trend' points='"+pts+"'/>"+rs.map((r,i)=>"<g class='chart-point' role='button' tabindex='0' aria-pressed='false' aria-label='"+(byDate?rankEscape(displayDate(r.date))+" 平均点":(i+1)+"回目")+" "+fmt(r.score)+"点' data-chart-score='"+fmt(r.score)+"' data-chart-x='"+x(i)+"' data-chart-y='"+y(r.score)+"'><circle class='point-hit' cx='"+x(i)+"' cy='"+y(r.score)+"' r='16'/><circle class='point' cx='"+x(i)+"' cy='"+y(r.score)+"' r='3'/></g><text class='axis' x='"+x(i)+"' y='"+(h-5)+"' text-anchor='middle'>"+(byDate?((i===0||i===rs.length-1||i%Math.max(1,Math.ceil(rs.length/5))===0)?rankEscape(r.date.slice(5).replace("-","/")):""):(i+1))+"</text>").join("")+"<g class='chart-tooltip' visibility='hidden' pointer-events='none'><rect width='70' height='23' rx='6'/><text x='35' y='15.5' text-anchor='middle'></text></g></svg></div>"
+  const axisGrid=scale?Array.from({length:(hi-lo)/scale.step+1},(_,i)=>lo+i*scale.step).map(v=>"<line class='grid' x1='"+left+"' x2='"+right+"' y1='"+y(v)+"' y2='"+y(v)+"'/><text class='axis' x='"+(left-7)+"' y='"+y(v)+"' dominant-baseline='middle' text-anchor='end'>"+v+"</text>").join(""):"<line class='grid' x1='"+p+"' y1='"+p+"' x2='"+(w-p)+"' y2='"+p+"'/>"+gridMid+"<line class='grid' x1='"+p+"' y1='"+(h-p)+"' x2='"+(w-p)+"' y2='"+(h-p)+"'/>";
+  const averageLine="<line class='chart-average-line' x1='"+left+"' y1='"+averageY+"' x2='"+(w-p)+"' y2='"+averageY+"'/><text class='chart-average-label' x='"+(w-p+3)+"' y='"+averageY+"' dominant-baseline='middle'>平均</text>";
+  return "<div class='chart'><svg viewBox='0 0 "+w+" "+h+"' role='group' aria-label='"+(byDate?"日別平均点":"得点推移")+"、平均 "+fmt(average)+"点'>"+axisGrid+averageLine+"<polyline class='trend' points='"+pts+"'/>"+rs.map((r,i)=>"<g class='chart-point' role='button' tabindex='0' aria-pressed='false' aria-label='"+(byDate?rankEscape(displayDate(r.date))+" 平均点":(i+1)+"回目")+" "+fmt(r.score)+"点' data-chart-score='"+fmt(r.score)+"' data-chart-x='"+x(i)+"' data-chart-y='"+y(r.score)+"'><circle class='point-hit' cx='"+x(i)+"' cy='"+y(r.score)+"' r='16'/><circle class='point' cx='"+x(i)+"' cy='"+y(r.score)+"' r='3'/></g><text class='axis' x='"+x(i)+"' y='"+(h-5)+"' text-anchor='middle'>"+(byDate?((i===0||i===rs.length-1||i%Math.max(1,Math.ceil(rs.length/5))===0)?rankEscape(r.date.slice(5).replace("-","/")):""):(i+1))+"</text>").join("")+"<g class='chart-tooltip' visibility='hidden' pointer-events='none'><rect width='70' height='23' rx='6'/><text x='35' y='15.5' text-anchor='middle'></text></g></svg></div>"
 }
 function bindChart(){
   const svg=app.querySelector(".chart svg");if(!svg)return;
