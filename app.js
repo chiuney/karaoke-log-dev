@@ -40,7 +40,8 @@ return "<div class='hr'><button class='mode "+(plays?"on":"")+"' data-hmode='pla
 function guestHomeSummary(){
   const items=dashboardCache.repertoire.max,top=items[0];
   const metrics=homeMetricGrid([["曲数",items.length,"曲"],["アーティスト数",new Set(items.map(s=>s.artist)).size,"組"],["歌った回数",items.reduce((n,s)=>n+s.count,0),"回"]]);
-  const row=top?"<button type='button' class='guest-best-row'"+analysisLink(top)+"><span><b>"+rankEscape(top.song)+"</b><small class='hm'>"+rankEscape(top.artist)+"</small></span><strong class='hn big'>"+fmt(top.max)+"</strong><span class='ranking-chevron' aria-hidden='true'>›</span></button>":"<strong class='hn'>—</strong>";
+  const canOpen=top&&dashboardCache.detailOptions.some(s=>analysisKey(s)===analysisKey(top));
+  const row=top?(canOpen?"<button type='button' class='guest-best-row'"+analysisLink(top)+"><span><b>"+rankEscape(top.song)+"</b><small class='hm'>"+rankEscape(top.artist)+"</small></span><strong class='hn big'>"+fmt(top.max)+"</strong><span class='ranking-chevron' aria-hidden='true'>›</span></button>":"<div class='guest-best-row'><span><b>"+rankEscape(top.song)+"</b><small class='hm'>"+rankEscape(top.artist)+"</small></span><strong class='hn big'>"+fmt(top.max)+"</strong></div>"):"<strong class='hn'>—</strong>";
   return "<div class='hc guest-summary'>"+metrics+"<hr><span class='hm'>最高得点</span>"+row+"</div>";
 }
 function guestHomeSelection(d){
