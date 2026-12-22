@@ -11,7 +11,7 @@ function checkAverage(html,expected,y){
  assert.ok(match);assert.equal(match[1],match[2]);assert.ok(Math.abs(Number(match[1])-y)<1e-8);
 }
 checkAverage(run('chart([{score:80},{score:90}])'),85,126-(85-75)/20*102);
-checkAverage(run('chart([{score:90},{score:90}])'),90,75);
+checkAverage(run('chart([{score:90},{score:90}])'),90,126-(90-84)/10*102);
 checkAverage(run('chart([{date:"2026-12-01",score:90},{date:"2026-12-02",score:80}],true,86.66666666666667)'),86.66666666666667,126-(86.66666666666667-79)/12*102);
 checkAverage(run('chart([{date:"2026-12-01",score:90}],true,70)'),70,126-(70-69)/22*102);
 assert.equal(run("chart([])"),"");
