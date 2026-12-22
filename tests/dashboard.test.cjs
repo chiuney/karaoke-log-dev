@@ -14,7 +14,7 @@ const fixture=[
 ];
 context.fixture=fixture;
 assert.deepEqual(run('allRecords=adaptRecords(fixture); rebuildDashboard(); [records.length,hiddenRecords.length,songs.length,artists.length]'),[3,1,2,2]);
-assert.deepEqual(run('dashboardCache.ranks.song.max.map(s=>[s.artist,s.max,s.avg,s.count])'),[['B',95,95,1],['A',90,85,2]]);
+assert.deepEqual(run('dashboardCache.repertoire.max.map(s=>[s.artist,s.max,s.avg,s.count])'),[['B',95,95,1],['A',90,85,2]]);
 assert.deepEqual(run('[dashboardCache.home.plays,dashboardCache.home.best.length,dashboardCache.home.best[0].delta,dashboardCache.home.fresh.length]'),[2,1,10,1]);
 assert.deepEqual(run('dashboardCache.history.map(g=>[g.date,g.rows.length,g.max])'),[['2026-12-02',2,95],['2026-12-01',1,80]]);
 assert.equal(run('detail().includes("data-analysis-scope")'),false);

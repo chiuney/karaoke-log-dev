@@ -16,6 +16,12 @@ function harness({prepare=()=>Promise.resolve(new Map([['Station',['ステーシ
   get innerHTML(){return markup},
   set innerHTML(value){
    markup=value;renders++;scroll.scrollY=0;nodes={};
+   if(value.includes("id='repertoireSearch'")){
+    nodes['#repertoireSearch']=createNode();
+    nodes['#repertoireClear']=createNode({hidden:true});
+    nodes['#repertoireRows']=createNode();nodes['#repertoireCount']=createNode();
+    nodes['#repertoireInfo']=createNode();nodes['#repertoireExplanation']=createNode({hidden:true});
+   }
    if(value.includes("id='songTrigger'")){
     const classes=new Set(),root={classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},contains:target=>Object.values(nodes).includes(target)};
     nodes['#songTrigger']=createNode({parentElement:root,attributes:{'aria-expanded':'false'}});
@@ -27,26 +33,27 @@ function harness({prepare=()=>Promise.resolve(new Map([['Station',['ステーシ
   },
   replaceChildren(){this.innerHTML=''}
  };
- const context=vm.createContext({document:{querySelector:()=>app,addEventListener:(name,fn)=>{listeners[name]=fn}},window:scroll,KaraokeAnalysis:A,KaraokeAnalysisSearch:{...S,prepare},fixture});
+ const storage=new Map();
+ const context=vm.createContext({localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},document:{querySelector:()=>app,addEventListener:(name,fn)=>{listeners[name]=fn}},window:scroll,KaraokeAnalysis:A,KaraokeAnalysisSearch:{...S,prepare},fixture});
  for(const file of ['dashboard-core.js','owner-projection.js','app.js'])vm.runInContext(fs.readFileSync(require.resolve('../'+file),'utf8'),context);
  const run=source=>vm.runInContext(source,context),value=source=>JSON.parse(JSON.stringify(run(source)));
  run('setRecords(fixture)');
  const navigate=page=>{context.nextPage=page;run('navigateToPage(nextPage)')};
  const query=text=>{const node=nodes['#songSearch'];node.value=text;node.oninput()};
- return {run,value,app,scroll,navigate,query,nodes:()=>nodes,renders:()=>renders,clickOutside:()=>listeners.click({target:{}}),escape:()=>{let prevented=false;listeners.keydown({key:'Escape',preventDefault(){prevented=true}});return prevented}};
+ return {run,value,app,scroll,navigate,query,storage,nodes:()=>nodes,renders:()=>renders,clickOutside:()=>listeners.click({target:{}}),escape:()=>{let prevented=false;listeners.keydown({key:'Escape',preventDefault(){prevented=true}});return prevented}};
 }
 
 test('each tab starts at the top then restores its own scroll; active tab returns to top',()=>{
  const h=harness(),{navigate,scroll,run,value}=h;
  scroll.scrollY=810;run('homeState.open.best=true');
  navigate('ranking');assert.equal(scroll.scrollY,0);
- scroll.scrollY=420;run('rankingState.mode="artist"; rankingState.sort.artist="avg"; rankingState.expanded="Example"');
+ scroll.scrollY=420;run('rankingState.query="Example"; rankingState.sort="recent"');
  navigate('detail');assert.equal(scroll.scrollY,0);
  scroll.scrollY=230;run('state.selected=songs.find(s=>s.song==="Run Away")');
  navigate('history');assert.equal(scroll.scrollY,0);
  scroll.scrollY=135;run('historyState.open.add("2026-12-01");historyState.swiped="1";historyState.detail="1"');
  navigate('home');assert.equal(scroll.scrollY,810);assert.equal(run('homeState.open.best'),true);
- navigate('ranking');assert.equal(scroll.scrollY,420);assert.deepEqual(value('[rankingState.mode,rankingState.sort.artist,rankingState.expanded]'),['artist','avg','Example']);
+ navigate('ranking');assert.equal(scroll.scrollY,420);assert.deepEqual(value('[rankingState.query,rankingState.sort]'),['Example','recent']);
  navigate('detail');assert.equal(scroll.scrollY,230);assert.equal(run('state.selected.song'),'Run Away');
  navigate('history');assert.equal(scroll.scrollY,135);assert.ok(run('historyState.open.has("2026-12-01")'));assert.deepEqual(value('[historyState.swiped,historyState.detail]'),[null,null]);
  navigate('history');assert.equal(scroll.scrollY,0);assert.ok(run('historyState.open.has("2026-12-01")'));
@@ -73,9 +80,9 @@ test('same-owner refresh retains current tab, selected song and scroll; guest sw
  const h=harness();h.navigate('ranking');h.scroll.scrollY=400;h.navigate('detail');
  h.run('state.selected=songs.find(s=>s.song==="Run Away")');h.scroll.scrollY=175;
  h.run('setOwnerDashboard(KaraokeOwnerProjection.ownerProjection(allRecords,computeRecords(allRecords,KaraokeAnalysis)))');assert.equal(h.run('state.page'),'detail');assert.equal(h.run('state.selected.song'),'Run Away');assert.equal(h.scroll.scrollY,175);
- h.run('homeState.open.best=true;rankingState.mode="artist";historyState.open=new Set(["2026-12-01"]);setGuestDashboard({displayName:"Guest A",dashboard:{songs:[],artists:[],home:{all:[],best:[],growth:[],stable:[]}}})');
+ h.run('homeState.open.best=true;rankingState.sort="recent";rankingState.query="private";historyState.open=new Set(["2026-12-01"]);setGuestDashboard({displayName:"Guest A",dashboard:{songs:[],artists:[],home:{all:[],best:[],growth:[],stable:[]}}})');
  assert.equal(h.run('guestName'),'Guest A');assert.equal(h.run('state.page'),'home');assert.equal(h.scroll.scrollY,0);
- assert.deepEqual(h.value('Object.values(pageScroll)'),[0,0,0,0]);assert.deepEqual(h.value('homeState.open'),{});assert.equal(h.run('rankingState.mode'),'song');assert.equal(h.run('historyState.open'),null);
+ assert.deepEqual(h.value('Object.values(pageScroll)'),[0,0,0,0]);assert.deepEqual(h.value('homeState.open'),{});assert.deepEqual(h.value('[rankingState.sort,rankingState.query]'),['max','']);assert.equal(h.run('historyState.open'),null);
  h.navigate('history');assert.equal(h.run('state.page'),'home');assert.doesNotMatch(h.app.innerHTML,/data-page='history'/);
  h.scroll.scrollY=200;h.navigate('ranking');h.run('setGuestDashboard({displayName:"Guest B",dashboard:{songs:[],artists:[],home:{all:[],best:[],growth:[],stable:[]}}})');
  assert.equal(h.run('state.page'),'home');assert.equal(h.scroll.scrollY,0);assert.deepEqual(h.value('Object.values(pageScroll)'),[0,0,0,0]);
@@ -115,4 +122,42 @@ test('late reading result does not update a replaced picker after tab or account
  h.run('clearRecords()');const beforeClear=fresh['#songOptions'].innerHTML;
  jobs[1](new Map([['Station',['ステーション']]]));await flush();
  assert.equal(fresh['#songOptions'].innerHTML,beforeClear);assert.equal(h.app.innerHTML,'');
+});
+
+
+test('repertoire query updates without a full render, respects IME, clear and late readings',async()=>{
+ let resolve;const h=harness({prepare:()=>new Promise(r=>resolve=r)});
+ h.navigate('ranking');await flush();const n=h.nodes(),renders=h.renders(),search=n['#repertoireSearch'];
+ search.value='ステーション';search.oninput({isComposing:true});
+ assert.equal(h.run('rankingState.query'),'');
+ search.oncompositionend();assert.equal(h.renders(),renders);
+ assert.match(n['#repertoireRows'].innerHTML,/読み仮名を検索中/);
+ assert.equal(n['#repertoireCount'].textContent,'0 / 2曲');
+ resolve(new Map([['Station',['ステーション']]]));await flush();
+ assert.match(n['#repertoireRows'].innerHTML,/Station/);assert.equal(n['#repertoireCount'].textContent,'1 / 2曲');
+ search.value='あれくさんどろす';search.oninput();
+ assert.match(n['#repertoireRows'].innerHTML,/Run Away/);assert.doesNotMatch(n['#repertoireRows'].innerHTML,/Station/);
+ n['#repertoireInfo'].onclick();assert.equal(n['#repertoireExplanation'].hidden,false);
+ n['#repertoireClear'].onclick();assert.equal(search.value,'');assert.ok(search.focused);
+ assert.equal(n['#repertoireCount'].textContent,'2曲');assert.equal(h.renders(),renders);
+});
+
+test('repertoire sort is stored per owner, reset for guests and restored on owner return',()=>{
+ const h=harness();
+ h.run('const ownerPayload=KaraokeOwnerProjection.ownerProjection(allRecords,computeRecords(allRecords,KaraokeAnalysis));setOwnerDashboard(ownerPayload,"A");rankingState.sort="recent";saveRepertoireSort()');
+ assert.equal(h.storage.get('karaoke-repertoire-sort-v1:A'),'recent');
+ h.run('clearRecords();setOwnerDashboard(ownerPayload,"B")');assert.equal(h.run('rankingState.sort'),'max');
+ h.run('clearRecords();setOwnerDashboard(ownerPayload,"A")');assert.equal(h.run('rankingState.sort'),'recent');
+ h.run('setGuestDashboard({displayName:"Guest",dashboard:{songs:[],artists:[],home:{all:[],best:[],growth:[],stable:[]}}});rankingState.sort="max";saveRepertoireSort()');
+ assert.equal(h.storage.get('karaoke-repertoire-sort-v1:A'),'recent');
+ h.run('setOwnerDashboard(ownerPayload,"A")');assert.equal(h.run('rankingState.sort'),'recent');
+});
+
+test('repertoire ignores late readings after switching to another dataset',async()=>{
+ let resolve;const h=harness({prepare:()=>new Promise(r=>resolve=r)});
+ h.navigate('ranking');await flush();const n=h.nodes();
+ n['#repertoireSearch'].value='ステーション';n['#repertoireSearch'].oninput();
+ const before=n['#repertoireRows'].innerHTML;
+ h.run('clearRecords()');resolve(new Map([['Station',['ステーション']]]));await flush();
+ assert.equal(n['#repertoireRows'].innerHTML,before);assert.equal(h.app.innerHTML,'');
 });
