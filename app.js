@@ -136,9 +136,10 @@ function detail(){
 // Owner-only inline details reuse the same renderer as the history tab.
 function analysisHistoryRow(r,i,max){
  const id=rankEscape(r.recordId),open=analysisState.record===r.recordId,date=displayDate(r.date)||"日付不明";
- const at=r.sungAt&&r.date?date+" "+new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.sungAt)):date;
  const row="<button type='button' class='detail-record' data-analysis-record='"+id+"' aria-expanded='"+open+"' aria-label='"+rankEscape(date+"、"+(i+1)+"回目、"+fmt(r.score)+"点、採点詳細")+"'><span class='detail-date'>"+rankEscape(date)+"</span><span>"+(i+1)+"回目</span><b"+(r.score===max?" class='analysis-record-best'":"")+">"+fmt(r.score)+"</b><span class='analysis-chevron' aria-hidden='true'>⌄</span></button>";
- return row+(open?"<section class='history-record-detail analysis-song-record-detail'><p class='analysis-record-title'>"+rankEscape(at)+"・採点詳細"+(r.scoringMethod?" ／"+rankEscape(r.scoringMethod):"")+"</p>"+KaraokeAnalysis.recordDetail(r)+"<button type='button' class='analysis-history-close' data-analysis-record-close='"+id+"'><span aria-hidden='true'>⌃</span> 閉じる</button></section>":"");
+ if(!open)return row;
+ const at=r.sungAt&&r.date?date+" "+new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(r.sungAt)):date;
+ return row+"<section class='history-record-detail analysis-song-record-detail'><p class='analysis-record-title'>"+rankEscape(at)+"・採点詳細"+(r.scoringMethod?" ／"+rankEscape(r.scoringMethod):"")+"</p>"+KaraokeAnalysis.recordDetail(r)+"<button type='button' class='analysis-history-close' data-analysis-record-close='"+id+"'><span aria-hidden='true'>⌃</span> 閉じる</button></section>";
 }
 function bindAnalysisRecords(){
  if(guestName!==null||state.page!=="detail"||analysisState.scope!=="song")return;

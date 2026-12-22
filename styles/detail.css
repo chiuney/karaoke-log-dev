@@ -304,7 +304,11 @@
 .detail-list>.detail-record>b{font-size:var(--font-score);font-variant-numeric:tabular-nums}
 .detail-list>.detail-record>.analysis-record-best{color:var(--accent)}
 .detail-list>.detail-record[aria-expanded=true]{background:var(--surface-accent)}
+.detail-list>.detail-record:focus-visible{outline-offset:-2px}
 .detail-list>.analysis-song-record-detail{border-top:0;border-bottom:1px solid var(--line)}
+.detail-list>.analysis-song-record-detail:last-child,.detail-list>.detail-record:last-child{border-bottom:0}
+/* Avoid the list score typography leaking into the reused detail component. */
+.analysis-song-record-detail .analysis-record-values b{font-size:inherit}
 @media(max-width:359px){
   .detail-list>div,.detail-list>.detail-record{grid-template-columns:minmax(0,1fr) 48px 64px 10px;gap:var(--space-1);padding-inline:var(--space-2)}
 }
