@@ -6,4 +6,4 @@ Node回帰、Deno型・Edge実行、隔離PostgreSQL共有/削除、Live API負�
 | [Pages](https://github.com/chiuney/karaoke-log-dev/actions/runs/51010084474) | d2ad8d7 | 成功 |
 | [PR28初稿回帰](https://github.com/chiuney/karaoke-log-dev/actions/runs/51050675027) | 9d26825 | 成功 |
 | [監視](https://github.com/chiuney/karaoke-log-dev/actions/runs/51034683773) | d2ad8d7 | workflow成功、Check servicesスキップ。正常稼働確認ではない |
-独立レビューでは3種類のanalysis.jsの合成songModel比較60件一致。全API同一性の証明ではない。最新iPhone実機結果は未確認。修正コミットのCIは別途PR上で確認する。
+[再レビュー対象コミット84f258aの回帰CI](https://github.com/chiuney/karaoke-log-dev/actions/runs/51054099248)は成功。独立再レビューではNode回帰、Deno型・実行、隔離PostgreSQL、削除排他制御、Live API負のアクセスの成功を確認。独立レビューでは3種類のanalysis.jsの合成songModel比較60件一致。全API同一性の証明ではない。最新iPhone実機結果は未確認。修正コミットのCIは別途PR上で確認する。
