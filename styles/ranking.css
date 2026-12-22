@@ -1,6 +1,15 @@
 /* Repertoire: compact searchable song list with two comparable score columns. */
+/* The sticky block is a sibling of the clipped rows, not a child of them.
+   This keeps the document as the scroll container and the header in normal flow. */
+.ranking-sticky {
+  position:sticky;
+  top:env(safe-area-inset-top, 0px);
+  z-index:5;
+  background:var(--paper);
+  padding-top:var(--space-4)
+}
 .ranking-controls {
-  margin:var(--space-4) 0 var(--space-3);
+  margin:0 0 var(--space-3);
   display:grid;
   gap:var(--space-3)
 }
@@ -86,7 +95,8 @@
 .ranking-table {
   border:1px solid var(--line);
   background:var(--card);
-  border-radius:var(--radius-card);
+  border-top:0;
+  border-radius:0 0 var(--radius-card) var(--radius-card);
   overflow:hidden
 }
 .ranking-head,.ranking-row {
@@ -104,7 +114,8 @@
   color:var(--muted);
   font-size:var(--font-caption);
   font-weight:var(--font-medium);
-  border-bottom:1px solid var(--line);
+  border:1px solid var(--line);
+  border-radius:var(--radius-card) var(--radius-card) 0 0;
   padding-block:var(--space-2)
 }
 .ranking-head>span:nth-child(2),.ranking-head>span:nth-child(3) {
@@ -149,7 +160,7 @@
   font-size:var(--font-score);
   font-weight:var(--font-medium)
 }
-.ranking-table .is-metric {
+.ranking-head .is-metric,.ranking-table .is-metric {
   color:var(--accent);
   font-weight:var(--font-semibold)
 }

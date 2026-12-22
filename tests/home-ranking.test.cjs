@@ -121,3 +121,33 @@ test('guest shortcuts remain limited to public projections without owner-only da
  h.click('openAnalysis',key('A',title));assert.equal(h.run('state.selected.artist'),'A');
  assert.equal(h.run('allRecords.length'),0);
 });
+
+test('repertoire sticky group contains only search, sorting, count and column headings, with rows outside',()=>{
+ const h=harness();
+ const check=()=>{
+  h.nav('ranking');
+  const markup=h.app.innerHTML;
+  const sticky=markup.match(/<div class='ranking-sticky'>([\s\S]*?)<\/div><div class='ranking-table' id='repertoireRows'>/);
+  assert.ok(sticky);
+  for(const token of ['repertoireSearch','data-rank-sort','repertoireCount','repertoireInfo','ranking-head'])assert.ok(sticky[1].includes(token),token);
+  assert.doesNotMatch(sticky[1],/unified-header|data-open-analysis|class='tabs/);
+  assert.match(markup,/<\/header><section class='ranking-repertoire'><div class='ranking-sticky'>/);
+  assert.match(markup,/<div class='ranking-table' id='repertoireRows'><button/);
+  h.nav('home');assert.doesNotMatch(h.app.innerHTML,/ranking-sticky/);
+  h.nav('detail');assert.doesNotMatch(h.app.innerHTML,/ranking-sticky/);
+ };
+ check();
+ h.ctx.payload={displayName:'Guest',dashboard:guestProjection(core.computeRecords(core.adaptRecords(fixture),A))};
+ h.run('setGuestDashboard(payload)');check();
+});
+
+test('repertoire uses document sticky positioning with an opaque safe-area offset below navigation',()=>{
+ const css=fs.readFileSync(require.resolve('../styles/ranking.css'),'utf8');
+ const sticky=css.match(/\.ranking-sticky\s*\{([^}]+)\}/)[1];
+ assert.match(sticky,/position:\s*sticky/);
+ assert.match(sticky,/top:\s*env\(safe-area-inset-top,\s*0px\)/);
+ assert.match(sticky,/background:\s*var\(--paper\)/);
+ assert.doesNotMatch(sticky,/overflow\s*:|position:\s*fixed/);
+ const nav=fs.readFileSync(require.resolve('../styles/layout.css'),'utf8');
+ assert.ok(Number(sticky.match(/z-index:\s*(\d+)/)[1])<Number(nav.match(/\.tabs\s*\{[^}]*z-index:\s*(\d+)/)[1]));
+});
