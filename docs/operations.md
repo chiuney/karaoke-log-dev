@@ -3,3 +3,5 @@ Pagesはmainマージ後の配信結果を確認。Supabase SQL・Edgeは別管�
 監視: health-checkは日次スケジュールのうち3日周期条件でPages・認証を確認、条件外はスキップ。失敗時Issue。import-http-smoke、refactor-regressionは別目的。workflow成功と実サービス確認を区別（testing.md）。
 障害時は対象SHA、Pages/Edge/DBの状態、ログ、認証、キャッシュを切り分け、影響範囲と復旧案を確認し承認後に復旧する。
 取り込みは本人Safari実行。一覧変化・取得エラーで停止し保存を維持、同一条件で再開。ハッシュ照合・送信500件、結果画面は条件付き自動登録20件単位。確認待ちは本人判断、失敗は結果を確認し再試行可否を判断。完全自動取得ではない。JOYSOUND運営回答未確認。
+
+ゲスト公開範囲v0.4の配備順序: 新ブラウザは旧Edgeでも動き、旧ブラウザは新Edgeの空growth配列で動く。検証・承認後に新Edgeとフロントを反映、Edgeのversion:3実HTTPで許可キー/拒否状態/no-storeを確認。未デプロイ時点のテストを実稼働確認と混同しない。

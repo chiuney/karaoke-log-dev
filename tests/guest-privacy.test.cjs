@@ -1,7 +1,20 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {guestProjection}=require('../guest-projection.js');
-test('guest comparison never exposes single-record endpoints or same-day metadata',()=>{
- const make=k=>guestProjection({home:{best:[],all:[],growth:[],stable:[]},artists:[],songs:[{records:[{score:90}],analysisModel:{k,items:[{key:'pitch',now:35,before:34,after:36,delta:2,sameDay:true,referenceComparison:true}]}}]}).songs[0].analysis.items[0];
- const single=make(1);assert.equal(single.before,null);assert.equal(single.after,null);assert.equal(single.delta,null);assert.equal(single.sameDay,false);
- const aggregate=make(2);assert.equal(aggregate.before,34);assert.equal(aggregate.after,36);assert.equal(aggregate.sameDay,false);
+const core=require('../dashboard-core.js'),analysis=require('../guest-analysis.js');
+test('guest projection is an explicit allowlist, including populated and empty datasets',()=>{
+ for(const n of [0,1,2,5,12]){
+  const rows=Array.from({length:n+1},(_,i)=>({id:'PRIVATE-ID-'+i,registration_no:i+1,is_visible:i<n,artist:'Artist',title:i<n?'Song':'PRIVATE-HIDDEN',score:88,date_precision:'date',sung_date:'2026-12-'+String(i+1).padStart(2,'0'),scoring_method:'分析採点マスター',scoring_details:{pitch:35,stability:26,long_tone:9,dynamics:14,technique:4,shakuri_count:55}}));
+  const result=guestProjection(core.computeRecords(core.adaptRecords(rows),analysis));
+  assert.deepEqual(Object.keys(result),['home','songs']);
+  assert.deepEqual(Object.keys(result.home),['all','stable']);
+  for(const x of result.home.all)assert.deepEqual(Object.keys(x),['artist','song','count','max','avg']);
+  for(const x of result.home.stable)assert.deepEqual(Object.keys(x),['artist','song','count','min','max5','recent','range']);
+  for(const x of result.songs){
+   assert.deepEqual(Object.keys(x),['artist','song','count','max','avg','scores','analysis']);
+   assert.deepEqual(Object.keys(x.analysis),['recordCount','label','items']);
+   for(const m of x.analysis.items)assert.deepEqual(Object.keys(m),['key','name','max','now','trend','referenceComparison']);
+  }
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE-|2026-12-|shakuri_count/);
+  assert.equal(result.songs.reduce((sum,s)=>sum+s.count,0),n);
+ }
 });

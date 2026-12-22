@@ -4,3 +4,5 @@ GitHub Pages静的フロント、Supabase Auth/PostgreSQL/Edge Functions。Googl
 取り込み: JOYSOUND本人実行→端末キャッシュ→ハッシュ照合→送信→結果画面→チャンク登録。
 主要ファイル: app.js（画面）、auth.js（認証）、dashboard-core.js（集計）、analysis.js（分析）、analysis-search.js/worker（検索）、owner/guest-projection.js（返却）、server/（Edge）、import-unified.html/import-result.html。eiyomiは同梱。
 SQL履歴はsql/・database-drafts/を参照するが、実環境と完全一致する移行台帳とはみなさない。Edge同梱コードとmainの差異はU02。デプロイ・キャッシュはoperations参照。
+
+変更案: 公開ゲストと本人プレビューは guest-analysis.js（配備済みguest v2の曲別計算を保存）と guest-projection.js を共用。本人プレビューは既に認証済みの本人レコードから可視履歴のみ計算し、外部公開状態を変えない。

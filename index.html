@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケログ</title>
   <link rel="stylesheet" href="styles.css?v=guest-home-v14" />
-  <link rel="stylesheet" href="auth.css?v=settings-ui1" />
+  <link rel="stylesheet" href="auth.css?v=guest-preview-v04" />
 </head>
 <body>
   <main id="gate" class="app-shell">
@@ -51,6 +51,7 @@
  </section>
  <section id="share-settings" hidden>
  <div class="settings-card settings-detail"><label class="settings-switch">公開設定<span class="switch-state"><strong id="share-state"></strong><input id="share-public" type="checkbox" role="switch" aria-label="カラオケログを公開"></span></label><p id="share-help" class="share-help"></p></div>
+ <div class="settings-card settings-detail guest-scope-card"><h3>ゲストへの公開範囲</h3><div><h4>公開時に閲覧できる情報</h4><p class="share-help">表示名、曲名、アーティスト名、得点や回数、得点推移、分析結果など</p></div><div><h4>本人のみ閲覧できる情報</h4><p class="share-help">歌った日時、履歴一覧、しゃくり・ビブラートなどの詳細、練習ポイント</p></div><button id="share-preview" class="auth-action" type="button" disabled>ゲスト表示を確認 <span aria-hidden="true">›</span></button></div>
  <div id="share-link-card" class="settings-card settings-detail" hidden><h3>共有リンク</h3><p id="share-private-note">公開すると共有できます。</p><button id="share-native" type="button" class="auth-primary" hidden>共有する</button><button id="share-copy" type="button" class="auth-action" hidden>リンクをコピー</button><button id="share-rotate" type="button" class="auth-action" hidden>リンクを再発行</button><label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label></div>
  </section>
  <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><p id="invite-issued" hidden>✓ 招待リンクを発行しました</p><p id="invite-terms" class="share-help" hidden>有効期限：発行から7日間／1人のみ登録可能</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
@@ -67,9 +68,11 @@
   <script src="dashboard-core.js?v=20261221-core1"></script>
   <script src="owner-projection.js?v=1"></script>
   <script src="analysis-search.js?v=eiyomi1"></script>
-  <script src="app.js?v=guest-home-close1"></script>
+  <script src="guest-analysis.js?v=guest-v2"></script>
+  <script src="guest-projection.js?v=3"></script>
+  <script src="app.js?v=guest-preview-v04"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=repertoire-v13"></script>
+  <script type="module" src="entry.js?v=guest-preview-v04"></script>
 </body>
 </html>
 

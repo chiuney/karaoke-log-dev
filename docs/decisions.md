@@ -4,8 +4,8 @@ PR4 読み取り専用共有と共通集計、PR11 ローカル検索、PR13–1
 ## 未解決
 | ID | 確認済み | 未確認・解決条件 |
 |---|---|---|
-| U01 | guest-projectionのhome.best/growth返却残存 | 意図したAPI公開範囲を承認し、必要なら別PRで修正・公開範囲テスト |
-| U02 | Edge本体/API/集計/projection一致、analysis.js不一致、主要計算一致。独立レビューの合成songModel60件一致 | 全API同一性未証明。配備方針確定と対象版・出力検証 |
+| U01 | guest-projectionのhome.best/growth返却残存 | 公開範囲v0.4で修正案を実装。実HTTP・回帰検証と配備承認待ち |
+| U02 | Edge本体/API/集計/projection一致、analysis.js不一致、主要計算一致。独立レビューの合成songModel60件一致 | ゲストの配備済みv2 songModelを変更せず独立させ、プレビュー・APIで共通化。配備後の実出力検証待ち |
 | U03 | devテーブル/RPC、旧共有RPC残存、絵文字検証差異（独立レビュー） | 利用状況・互換性・権限を確認し整理方針承認、別途検証 |
 | U04 | 最新実機結果未確認 | 対象SHA・端末・項目別結果を確認 |
 | U05 | 運営回答未確認 | JOYSOUND回答・規約確認、取得方式の判断 |

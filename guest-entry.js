@@ -18,7 +18,7 @@ export async function openGuest(token){
  gate.hidden=false;app.hidden=true;window.KaraokeDashboard.clearRecords();
  try{
   if(!valid.test(token??''))throw Error('UNAVAILABLE');
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({token}),cache:'no-store',referrerPolicy:'no-referrer'});
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({token,projectionVersion:3}),cache:'no-store',referrerPolicy:'no-referrer'});
   if(response.status===403){const error=await response.json();if(error.error==='SHARE_PRIVATE')throw Error('PRIVATE');}
   if(response.status===404){const error=await response.json();if(error.error==='SHARE_EXPIRED')throw Error('EXPIRED');throw Error('UNAVAILABLE');}
   if(response.status===400)throw Error('UNAVAILABLE');
