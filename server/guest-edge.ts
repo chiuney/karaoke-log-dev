@@ -1,4 +1,4 @@
-import "../analysis.js";
+import "../guest-analysis.js";
 import "../dashboard-core.js";
 import "../guest-projection.js";
 import "./guest-api.js";
@@ -8,7 +8,7 @@ const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 if(!url||!secret)throw Error("SERVER_CONFIGURATION");
 const handler=runtime.KaraokeGuestApi.createHandler({
  core:runtime.KaraokeDashboardCore,
- analysis:runtime.KaraokeAnalysis,
+ analysis:runtime.KaraokeGuestAnalysis,
  projection:runtime.KaraokeGuestProjection,
  origin:"https://chiuney.github.io",
  async readInput(token:string){

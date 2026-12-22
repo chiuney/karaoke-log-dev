@@ -8,11 +8,11 @@ function createHandler({readInput,core,analysis,projection,origin}){
  return async request=>{
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(request.method!=="POST")return reply(405,{error:"METHOD_NOT_ALLOWED"});
-  let token;
+  let token,projectionVersion;
   try{const reader=request.body?.getReader();if(!reader)throw Error("EMPTY");
    const bytes=new Uint8Array(256);let offset=0;
    try{while(true){const {done,value}=await reader.read();if(done)break;if(offset+value.length>bytes.length){await reader.cancel();throw Error("TOO_LARGE")}bytes.set(value,offset);offset+=value.length;}}finally{reader.releaseLock()}
-   token=JSON.parse(new TextDecoder().decode(bytes.subarray(0,offset))).token;}catch{return reply(400,{error:"INVALID_INPUT"})}
+   const input=JSON.parse(new TextDecoder().decode(bytes.subarray(0,offset)));token=input.token;projectionVersion=input.projectionVersion;}catch{return reply(400,{error:"INVALID_INPUT"})}
   if(typeof token!=="string"||!uuid.test(token))return reply(400,{error:"INVALID_INPUT"});
   try{
    const input=await readInput(token);
@@ -20,7 +20,10 @@ function createHandler({readInput,core,analysis,projection,origin}){
    if(input.state==="private")return reply(403,{error:"SHARE_PRIVATE"});
    if(typeof input.display_name!=="string"||!Array.isArray(input.records))throw new Error("INVALID_SERVER_INPUT");
    const model=core.computeRecords(core.adaptRecords(input.records),analysis);
-   return reply(200,{displayName:input.display_name,dashboard:projection.guestProjection(model)});
+   const dashboard=projection.guestProjection(model);
+   // Cached clients require growth.map even though they never render this section.
+   if(projectionVersion!==3)dashboard.home.growth=[];
+   return reply(200,{displayName:input.display_name,dashboard});
   }catch{return reply(500,{error:"SERVER_ERROR"})}
  };
 }

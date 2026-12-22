@@ -28,11 +28,13 @@ async function rpc(name,args){
   return data;
 }
 let settingsPage='menu', settingsScroll=0, settingsOpen=false;
+let previewActive=false,previewScroll=0,settingsSession=null;
+if(history.state?.karaokeGuestPreview)history.replaceState(null,'');
 function closeAccount(){
   if(el('settings-confirm').open)el('settings-confirm').close();
   for(const [id,timer] of feedbackTimers){clearTimeout(timer);el(id).textContent=feedbackLabels[id]}feedbackTimers.clear();
   el('invite-issued').hidden=true;el('invite-terms').hidden=true;el('issue').textContent='招待リンクを発行';el('issue').classList.remove('invite-secondary');
-  shareRevision++;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
+  shareRevision++;previewActive=false;settingsSession=null;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
   el('invite-link').value='';el('share-link').value='';el('share-name').value='';
   el('invite-label').hidden=true;el('copy').hidden=true;el('invite-native').hidden=true;
   el('account-status').textContent='';
@@ -125,7 +127,7 @@ async function refresh(session){
   }
 }
 window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
-  if(!ready||!currentUser||loadingUser||visibilityWriting)throw Error('AUTH_REQUIRED');
+  if(!ready||!currentUser||loadingUser||visibilityWriting||previewActive)throw Error('AUTH_REQUIRED');
   const g=generation,uid=currentUser;
   visibilityWriting=true;
   let committed=false;
@@ -169,7 +171,7 @@ function showShare(p){
  el('share-native').hidden=!published||!token||!navigator.share;
  el('share-copy').hidden=!published||!token;el('share-rotate').hidden=!published||!token;
 }
-function controls(){for(const id of ['share-public','share-rotate','share-copy','share-native','share-name'])el(id).disabled=shareBusy||!savedShare;updateShareCount()}
+function controls(){for(const id of ['share-public','share-rotate','share-copy','share-native','share-name','share-preview'])el(id).disabled=shareBusy||!savedShare;updateShareCount()}
 async function loadShare(){
  const rev=++shareRevision,g=generation;savedShare=null;controls();el('settings-retry').hidden=true;
  el('settings-name-state').textContent='確認中…';el('settings-public-state').textContent='確認中…';
@@ -204,11 +206,30 @@ function feedback(id,message,normal){
 }
 function dirtyName(){return settingsPage==='name'&&savedShare&&el('share-name').value.trim()!==(savedShare.display_name??'')}
 function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll);setTimeout(checkDirty,0)}
-window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;settingsScroll=window.scrollY;settingsOpen=true;app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
+window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;settingsScroll=window.scrollY;settingsOpen=true;settingsSession=String(Date.now())+Math.random();app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
 for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&!savedShare)loadShare()};
+function enterPreview(push=true){
+ if(!ready||!currentUser||!settingsOpen||settingsPage!=='share'||!savedShare||previewActive||loadingUser||visibilityWriting||shareBusy||confirmationPending||deletionBusy)return;
+ previewScroll=window.scrollY;
+ app.hidden=false;dialog.hidden=true;
+ try{
+  if(!window.KaraokeDashboard.openGuestPreview(savedShare.display_name,savedShare.is_public===true))throw Error('PREVIEW_UNAVAILABLE');
+  previewActive=true;
+  if(push)history.pushState({karaokeSettings:'share',karaokeGuestPreview:settingsSession},'');
+  app.querySelector?.('.guest-preview-label')?.focus?.({preventScroll:true});
+ }catch{window.KaraokeDashboard.closeGuestPreview?.();previewActive=false;app.hidden=true;dialog.hidden=false;status('ゲスト表示を確認できませんでした。')}
+}
+el('share-preview').onclick=()=>enterPreview();
+window.KaraokeCloseGuestPreview=()=>{if(previewActive)history.back()};
 el('close-account').onclick=()=>{if(!shareBusy&&!deletionBusy&&!confirmationPending)history.back()};
 window.addEventListener('popstate',async event=>{
  if(!settingsOpen)return;
+ const previewTarget=event.state?.karaokeGuestPreview===settingsSession&&!!settingsSession;
+ if(previewTarget){if(!previewActive)enterPreview(false);return}
+ if(previewActive){
+  previewActive=false;app.hidden=true;dialog.hidden=false;window.KaraokeDashboard.closeGuestPreview();
+  if(event.state?.karaokeSettings==='share'){renderSettings('share');el('share-preview').focus?.({preventScroll:true});window.scrollTo(0,previewScroll);return}
+ }
  if(deletionBusy){history.pushState({karaokeSettings:'deletion'},'');return}
  if(shareBusy||confirmationPending){history.pushState({karaokeSettings:settingsPage},'');return}
  if(dirtyName()){

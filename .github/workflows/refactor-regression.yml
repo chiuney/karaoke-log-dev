@@ -48,3 +48,15 @@ jobs:
           wait "$holder"
       - name: Live API negative access smoke test
         run: node tests/live-api-smoke.cjs
+      - name: Install isolated browser test runtime
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Render the guest preview with existing CSS
+        run: node tests/guest-preview-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guest-preview-screenshots
+          path: artifacts/guest-preview
+          if-no-files-found: ignore

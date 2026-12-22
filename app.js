@@ -1,10 +1,10 @@
 const {adaptRecords,computeRecords,homeData,rankStats,rankItems,groupBy,bestDate,hasExactDate,compareRecordDate,averageScore,compareHomeSongNames,analysisKey}=globalThis.KaraokeDashboardCore;
-let guestName=null;
+let guestName=null,previewOwner=null;
 let allRecords=[],records=[],hiddenRecords=[],songs=[],artists=[],dashboardCache=null;const fmt=n=>Number(n).toFixed(3),state={page:"home",selected:null},app=document.querySelector("#app");
 const icons={brand:"<path d='M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4'/>",home:"<path d='m3 10 9-7 9 7v10H3z'/><path d='M9 20v-7h6v7'/>",ranking:"<path d='M4 20V12h4v8M10 20V7h4v13M16 20V3h4v17'/>",detail:"<path d='M3 19h18M4 15l5-6 4 4 7-9'/><path d='M16 4h4v4'/>",history:"<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>"};
 function icon(name){return "<svg class='ui-icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+icons[name]+"</svg>"}
 function displayDate(v){return String(v??"").replace(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/,(_,y,m,d)=>y+"/"+m+(d?"/"+d:""))}
-function header(t){return "<header class='top unified-header'><div class='brand-mark'>"+icon("brand")+"</div><div class='header-text'><div class='eyebrow'>KARAOKE LOG</div><h1>"+(guestName===null?"カラオケログ":rankEscape(guestName)+"のカラオケログ")+"</h1></div><div class='header-actions'><button type='button' class='header-icon' data-targets aria-label='カラオケログを切り替え'><svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 8h16l-4-4M20 16H4l4 4'/></svg></button>"+(guestName!==null?"":"<button type='button' class='header-icon' aria-label='設定' data-account><svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 2h4l.7 3 2 .9 2.7-1.6 2 3.5-2.2 2.1v2.2l2.2 2.1-2 3.5-2.7-1.6-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.6-2-3.5 2.2-2.1V9.9L2.6 7.8l2-3.5 2.7 1.6 2-.9z'/><circle cx='12' cy='11' r='3'/></svg></button>")+"</div></header>"}
+function header(t){return "<header class='top unified-header'><div class='brand-mark'>"+icon("brand")+"</div><div class='header-text'><div class='eyebrow'>KARAOKE LOG</div><h1>"+(guestName===null?"カラオケログ":rankEscape(guestName)+"のカラオケログ")+"</h1></div><div class='header-actions'>"+(previewOwner?"":"<button type='button' class='header-icon' data-targets aria-label='カラオケログを切り替え'><svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 8h16l-4-4M20 16H4l4 4'/></svg></button>")+(guestName!==null?"":"<button type='button' class='header-icon' aria-label='設定' data-account><svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 2h4l.7 3 2 .9 2.7-1.6 2 3.5-2.2 2.1v2.2l2.2 2.1-2 3.5-2.7-1.6-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.6-2-3.5 2.2-2.1V9.9L2.6 7.8l2-3.5 2.7 1.6 2-.9z'/><circle cx='12' cy='11' r='3'/></svg></button>")+"</div></header>"}
 function nav(){return "<nav class='tabs "+(guestName===null?"tabs-four":"tabs-three")+"'>"+[["home","ホーム"],["ranking","レパートリー"],["detail","分析"],["history","履歴"]].filter(x=>guestName===null||x[0]!=="history").map(x=>"<button class='tab "+(state.page===x[0]?"active":"")+"' data-page='"+x[0]+"'>"+icon(x[0])+"<span>"+x[1]+"</span></button>").join("")+"</nav>"}
 function card(l,v){return "<div class='score-card'><span>"+l+"</span><strong>"+fmt(v)+"</strong></div>"}
 
@@ -550,9 +550,18 @@ function renderAtScroll(scroll){
   render();
   window.scrollTo?.(0,Math.max(0,scroll||0));
 }
+function previewBar(){return "<div class='guest-preview-bar'><div class='guest-preview-label' tabindex='-1'><svg viewBox='0 0 24 24' width='20' height='20' stroke='currentColor' fill='none' stroke-width='1.6' aria-hidden='true'><path d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/><circle cx='12' cy='12' r='3'/></svg><div><strong>ゲスト表示中</strong>"+(previewOwner.isPublic?"":"<small>公開した場合の表示</small>")+"</div></div><button class='auth-action' type='button' data-preview-exit>終了</button></div>"}
+let previewObserver=null;
 function render(){
   activeAnalysisPicker=null;
-  app.innerHTML="<div class='content'>"+renderPageContent()+"</div>"+nav();
+  previewObserver?.disconnect();previewObserver=null;
+  app.innerHTML="<div class='content"+(previewOwner?" guest-preview-content":"")+"'>"+(previewOwner?previewBar():"")+renderPageContent()+"</div>"+nav();
+  if(previewOwner){
+    const bar=app.querySelector(".guest-preview-bar"),content=app.querySelector(".guest-preview-content");
+    const measure=()=>{if(bar&&content)content.style.setProperty("--guest-preview-height",bar.getBoundingClientRect().height+"px")};
+    measure();if(bar&&typeof ResizeObserver!=="undefined"){previewObserver=new ResizeObserver(measure);previewObserver.observe(bar)}
+    const exit=app.querySelector("[data-preview-exit]");if(exit)exit.onclick=()=>window.KaraokeCloseGuestPreview?.();
+  }
   bindNavigation();bindAnalysisLinks();
   bindRanking();bindChart();bindHome();bindHistory();bindAnalysis();
 }
@@ -594,6 +603,7 @@ function setRecords(input){
   rebuildDashboard();renderAtScroll(scroll);
 }
 function clearRecords(){
+  previewObserver?.disconnect();previewObserver=null;previewOwner=null;
   guestName=null;
   allRecords=[];records=[];hiddenRecords=[];songs=[];artists=[];dashboardCache=null;state.page="home";state.selected=null;
   homeState.open={};homeState.mode="plays";homeState.artist=null;homeState.guestDetail=false;
@@ -602,13 +612,12 @@ function clearRecords(){
   Object.assign(rankingState,{sort:"max",query:"",info:false,owner:null});
   historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;resetAnalysisDetails();analysisState.record=null;resetHistoryView();app.replaceChildren();window.scrollTo?.(0,0);
 }
-function setGuestDashboard(payload){
-  clearRecords();
+function setGuestDashboard(payload,preview=null){
+  clearRecords();previewOwner=preview;
   guestName=payload.displayName;
   const d=payload.dashboard;
   songs=d.songs.map(s=>({...s,records:s.scores.map(score=>({score})),analysisModel:{...s.analysis,items:s.analysis.items.map(m=>({...KaraokeAnalysis.metrics.find(x=>x.key===m.key),...m}))}}));
-  artists=d.artists;
-  const home={...d.home,growth:d.home.growth.map(s=>({...s,ten:s.scores.map(score=>({score}))}))};
+  const home=d.home;
   const repertoire=repertoireStats(songs),sorted=Object.fromEntries(["max","recent"].map(key=>[key,rankItems(repertoire,key)]));
   const donut={plays:groupHomeArtists(home.all,true),songs:groupHomeArtists(home.all,false)};
   for(const s of songs)s.chartHtml=s.records.length>1?chart(s.records,false,s.avg):"";
@@ -625,5 +634,19 @@ function setOwnerDashboard(payload,uid=null){
   historyState.pending=null;historyState.swiped=null;historyState.detail=null;
   rebuildDashboard(restored.model);renderAtScroll(scroll);
 }
-window.KaraokeDashboard={setRecords,clearRecords,setGuestDashboard,setOwnerDashboard};
+function openGuestPreview(name,isPublic){
+  if(guestName!==null||!dashboardCache||historyState.pending||typeof name!=="string")return false;
+  const model=computeRecords(allRecords.filter(r=>r.isVisible),globalThis.KaraokeGuestAnalysis);
+  const payload={displayName:name,dashboard:globalThis.KaraokeGuestProjection.guestProjection(model)};
+  const snapshot={isPublic,allRecords,records,hiddenRecords,songs,artists,dashboardCache,state:{...state},homeState:{...homeState},pageScroll:{...pageScroll},rankingState:{...rankingState},historyState:{...historyState},analysisState:{...analysisState}};
+  try{setGuestDashboard(payload,snapshot);return true}catch(e){if(previewOwner)closeGuestPreview();throw e}
+}
+function closeGuestPreview(){
+  if(!previewOwner)return false;
+  const s=previewOwner;previewOwner=null;guestName=null;
+  ({allRecords,records,hiddenRecords,songs,artists,dashboardCache}=s);
+  for(const [target,saved] of [[state,s.state],[homeState,s.homeState],[pageScroll,s.pageScroll],[rankingState,s.rankingState],[historyState,s.historyState],[analysisState,s.analysisState]])Object.assign(target,saved);
+  render();return true;
+}
+window.KaraokeDashboard={setRecords,clearRecords,setGuestDashboard,setOwnerDashboard,openGuestPreview,closeGuestPreview};
 
