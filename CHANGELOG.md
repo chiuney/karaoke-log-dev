@@ -8,4 +8,7 @@
 - #23–25 レパートリー、縦軸、追従固定
 - #26–27 ゲストホーム・内訳操作
 
+2026-12-23（PR作成日）
+- #30 UX-01 初回JOYSOUND連携：Safariのブックマーク登録・編集を図解し、初回設定の操作案内を改善。
+
 [PR履歴](https://github.com/chiuney/karaoke-log-dev/pulls?q=is%3Apr+is%3Amerged)
