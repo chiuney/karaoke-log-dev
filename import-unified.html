@@ -18,6 +18,32 @@
 .import-shell .settings-detail>button,.import-shell .settings-detail>a,.import-shell .guide-actions>button{width:100%;display:grid;place-items:center;margin:0;min-height:44px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
 .import-shell .auth-primary,.import-shell .auth-action{font-size:16px}
 .import-shell .guide-list{margin:0;padding-inline-start:1.4em;display:grid;gap:8px;line-height:1.6}
+.import-shell .guide-illustrated{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.import-shell .guide-illustrated>li{display:grid;gap:6px;min-width:0}
+.import-shell .guide-illustrated>li+li{padding-top:12px;border-top:1px solid var(--line)}
+.import-shell .guide-illustrated>li>strong{font-weight:var(--font-semibold)}
+.import-shell .guide-figure{display:grid;gap:6px;margin:0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface-subtle)}
+.import-shell .guide-figure figcaption,.import-shell .guide-figure-label{font-size:var(--font-caption);color:var(--muted)}
+.import-shell .guide-figure-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 8px;border:1px solid var(--line-accent);border-radius:6px;background:var(--card);font-size:14px}
+.import-shell .guide-figure-row>span:not(.guide-figure-action){flex:1;min-width:0;overflow-wrap:anywhere}
+.import-shell .guide-figure-focus{border-color:var(--accent);background:var(--surface-accent);font-weight:var(--font-semibold)}
+.import-shell .guide-figure-action{flex-shrink:0;color:var(--accent);font-size:var(--font-caption)}
+.import-shell .guide-figure-icon{width:18px;height:18px;flex:0 0 18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.import-shell .guide-figure-bar{font-size:13px}
+.import-shell .guide-figure-bar .guide-figure-icon{box-sizing:content-box;padding:4px;border:1px solid var(--accent);border-radius:6px;background:var(--surface-accent);color:var(--accent)}
+.import-shell .guide-figure-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;line-height:1.4}
+.import-shell .guide-figure-save{flex-shrink:0;padding:5px 8px;border:1px solid #7399ce;border-radius:6px;background:#e7effd;color:#16488c;font-weight:var(--font-semibold)}
+.import-shell .guide-figure-fields{display:flex;align-items:center;gap:8px;min-width:0;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.import-shell .guide-figure-fields>.guide-figure-icon{box-sizing:content-box;padding:6px;border-radius:6px;background:var(--surface-accent);color:var(--muted)}
+.import-shell .guide-figure-inputs{flex:1;min-width:0;display:grid;gap:4px}
+.import-shell .guide-figure-input{min-width:0;padding:6px;border:1px solid transparent;border-radius:5px;overflow-wrap:anywhere;font-size:14px}
+.import-shell .guide-figure-input+.guide-figure-input{border-top-color:var(--line)}
+.import-shell .guide-figure-input.guide-figure-focus{border-color:var(--accent);background:var(--surface-accent)}
+.import-shell .guide-figure-arrow{color:var(--accent);font-size:13px;font-weight:var(--font-semibold)}
+.import-shell .guide-figure-note{color:var(--muted);font-size:13px}
+.import-shell .guide-safari-help{border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+.import-shell .guide-safari-help summary{padding:8px 0;color:var(--accent);font-weight:var(--font-semibold);cursor:pointer}
+.import-shell .guide-safari-help p{margin:8px 0}
 .import-shell .guide-help{color:var(--muted);font-size:14px}
 .import-shell .safari-note{background:var(--surface-accent);border-radius:var(--radius-control);padding:10px 12px;color:var(--ink);font-size:14px;line-height:1.5}
 .import-shell .guide-actions{display:grid;gap:8px;margin-top:12px}
@@ -55,7 +81,7 @@
 <section class="settings-card settings-detail">
 <h2>はじめて取り込む方</h2>
 <p class="guide-help">初回の登録や、ブックマークの再設定はこちら。</p>
-<button id="setup" class="auth-action" type="button">ブックマークレットの設定方法</button>
+<button id="setup" class="auth-action" type="button">初回設定をする</button>
 </section>
 </div>
 <div id="guide" hidden>
@@ -68,36 +94,84 @@
 <button id="issue" class="auth-primary" type="button" disabled>発行してコピー</button>
 <button id="copy" class="auth-action" type="button" hidden aria-live="polite">コードをコピー</button>
 <p id="status" class="guide-status" role="status">ログイン状態を確認中…</p>
-<textarea id="code" readonly aria-label="ブックマークレットのコード" hidden></textarea>
+<textarea id="code" readonly aria-label="専用コード" hidden></textarea>
 </section>
 <section class="settings-card settings-detail" data-step="2" hidden aria-labelledby="step2-title">
 <h2 id="step2-title" tabindex="-1">Safariに登録する</h2>
-<ol class="guide-list">
-<li>SafariでWebページを開き、共有ボタンをタップ</li>
-<li>「ブックマークを追加」を選び、名前を「カラオケログ」にして保存</li>
-<li>ブックマーク一覧から保存した項目を編集</li>
-<li>URL欄をコピーしたコードに貼り替えて保存</li>
+<p>SafariでWebページ（例：カラオケログ）を開き、次の順に設定します。</p>
+<ol class="guide-illustrated" role="list">
+<li>
+<strong>1. ブックマークを追加</strong>
+<figure class="guide-figure">
+<figcaption>Safariのメニュー</figcaption>
+<div class="guide-figure-row guide-figure-bar"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>アドレス欄のメニューを開く</span></div>
+<div class="guide-figure-row"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 10v10h14V10"/></svg><span>共有</span></div>
+<div class="guide-figure-row guide-figure-focus"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>ブックマークに追加</span><span class="guide-figure-action">タップ</span></div>
+<div class="guide-figure-row"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1zm0 0v15"/></svg><span>ブックマークの追加先…</span></div>
+</figure>
+<p class="guide-figure-note">別のレイアウトでは「ブックマークを追加」などと表示されます。</p>
+</li>
+<li>
+<strong>2. 名前を「カラオケログ」にして保存</strong>
+<figure class="guide-figure">
+<figcaption>追加時の編集画面</figcaption>
+<div class="guide-figure-heading"><strong>ブックマークを編集</strong><span class="guide-figure-save" aria-label="チェックマーク">✓</span></div>
+<div class="guide-figure-fields"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg><div class="guide-figure-inputs"><div class="guide-figure-input guide-figure-focus">カラオケログ</div><div class="guide-figure-input">https://…</div></div></div>
+<div class="guide-figure-label">フォルダ</div>
+<div class="guide-figure-row"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1zm0 0v15"/></svg><span>ブックマーク</span></div>
+</figure>
+<p class="guide-figure-note">上の欄に名前を入力し、右上の「✓」（または「保存」）をタップ。</p>
+</li>
+<li>
+<strong>3. 保存したブックマークを編集</strong>
+<figure class="guide-figure">
+<figcaption>ブックマーク一覧</figcaption>
+<div class="guide-figure-row guide-figure-bar"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1zm0 0v15"/></svg><span>ブックマークを開く</span></div>
+<div class="guide-figure-row guide-figure-focus"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>カラオケログ</span><span class="guide-figure-action">長押し</span></div>
+<p class="guide-figure-arrow">↓ メニューが表示される</p>
+<div class="guide-figure-row"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></svg><span>コピー</span></div>
+<div class="guide-figure-row guide-figure-focus"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5v15h15v-8M10 14l1-4 8-8 3 3-8 8z"/></svg><span>編集</span><span class="guide-figure-action">タップ</span></div>
+</figure>
+</li>
+<li>
+<strong>4. 元のURLを専用コードに置き換える</strong>
+<figure class="guide-figure">
+<figcaption>編集画面</figcaption>
+<div class="guide-figure-heading"><strong>ブックマークを編集</strong><span class="guide-figure-save">保存</span></div>
+<div class="guide-figure-fields"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg><div class="guide-figure-inputs"><div class="guide-figure-input">カラオケログ</div><div class="guide-figure-input guide-figure-focus">https://…</div></div></div>
+<p class="guide-figure-arrow">↓ 名前の下の欄をすべて消して貼り付け</p>
+<div class="guide-figure-fields"><svg class="guide-figure-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg><div class="guide-figure-inputs"><div class="guide-figure-input">カラオケログ</div><div class="guide-figure-input guide-figure-focus">javascript:…</div></div></div>
+</figure>
+<p class="guide-figure-note">検索欄ではなく名前の下の欄に貼り付け、右上の「保存」（または「✓」）をタップ。</p>
+</li>
 </ol>
 <button id="copy-again" class="auth-action" type="button" hidden aria-live="polite">コードをもう一度コピー</button>
 <p id="copy-status" class="guide-status" role="status"></p>
+<p class="guide-help">コードを紛失した場合は前のステップへ。再設定の場合は、既存のブックマークを編集してください。</p>
+<details class="guide-safari-help">
+<summary>追加・ブックマークの場所が分からない場合</summary>
+<p><b>本のマークがある場合：</b>ブックマークボタンから操作します（追加時は長押し）。</p>
+<p><b>iOS 27・コンパクト：</b>追加はページメニューから。表示はアドレス欄をタップし、画面上部の本のマークを探します。</p>
+<p><b>iOS 26・コンパクト：</b>「…」から追加やブックマーク一覧を開きます。</p>
+</details>
 </section>
 <section class="settings-card settings-detail" data-step="3" hidden aria-labelledby="step3-title">
 <h2 id="step3-title" tabindex="-1">採点履歴を開く</h2>
 <p>Safariでうたスキにログインし、次の順に開いてください。</p>
 <ol class="guide-list"><li>下部の「うたスキ」をタップ</li><li>「分析採点」をタップ</li><li>「結果りれき」を開く</li></ol>
 <p class="safari-note">必ずSafariで開いてください。JOYSOUNDアプリ内では実行できません。</p>
-<p class="guide-help">次のステップで、実行方法を先に確認できます。</p>
-<a class="auth-primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a>
+<p class="guide-help">先に次のステップで実行方法を確認できます。</p>
+<a class="auth-action" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a>
 </section>
 <section class="settings-card settings-detail" data-step="4" hidden aria-labelledby="step4-title">
 <h2 id="step4-title" tabindex="-1">採点履歴を取り込む</h2>
 <ol class="guide-list">
-<li>結果りれきの一覧画面でSafariのブックマークを開く</li>
+<li>「結果りれき」の一覧を表示したまま、Safariのブックマークを開く</li>
 <li>「カラオケログ」をタップ</li>
 <li>新規詳細の取得確認が表示されたら、取得を開始する</li>
 <li>取り込み対象がある場合は、送信を承認する</li>
 </ol>
-<p class="guide-help">取得中は画面を閉じないでください。中断した場合は同じブックマークから再開できます。送信後は取り込み結果画面へ自動で移動します。</p>
+<p class="guide-help">取得中は画面を閉じないでください。中断した場合は、一覧が変わっていなければ同じブックマークから再開できます。送信後は取り込み結果画面へ自動で移動します。</p>
 <a class="auth-primary" href="https://utasuki.joysound.com/utasuki/login/" target="_blank" rel="noopener">Safariでうたスキを開く</a>
 </section>
 <div class="guide-actions">
@@ -139,7 +213,7 @@ function showStep(n,focus=false){
   document.querySelectorAll('#progress span').forEach((x,i)=>x.classList.toggle('active',i<step));
   el('step-label').textContent='STEP '+step+' / 4';
   next.textContent=['次へ','登録できました','実行方法を見る',''][step-1];
-  next.className=step===3?'auth-action':'auth-primary';
+  next.className='auth-primary';
   el('back').textContent=step===1?'通常の取り込み方法を見る':'前のステップ';
   if(step===2)message(el('copy-status'),code.value?'':'コードをコピー済みであれば登録を続けてください。手元にない場合は前のステップで再発行できます。');
   updateControls();saveStep();
