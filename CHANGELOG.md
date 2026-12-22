@@ -8,4 +8,6 @@
 - #23–25 レパートリー、縦軸、追従固定
 - #26–27 ゲストホーム・内訳操作
 
+- #29 本人ゲスト表示プレビュー・共有設定の公開範囲案内
+
 [PR履歴](https://github.com/chiuney/karaoke-log-dev/pulls?q=is%3Apr+is%3Amerged)

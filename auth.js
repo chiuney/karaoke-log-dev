@@ -10,6 +10,7 @@ const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
+let ownerDisplayName=null;
 function invalidateSession(uid){
   sessionRevision++;
   generation++;
@@ -38,7 +39,7 @@ function closeAccount(){
   el('account-status').textContent='';
 }
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
-  ready=false;observedMarker=null;el('onboarding').hidden=true;el('onboarding-name').value='';closeAccount();window.KaraokeDashboard.clearRecords();
+  ready=false;observedMarker=null;ownerDisplayName=null;el('onboarding').hidden=true;el('onboarding-name').value='';closeAccount();window.KaraokeDashboard.clearRecords();
   app.hidden=true;gate.hidden=false;
   const registering=login&&!!sessionStorage.getItem(inviteKey);
   const heading=el('auth-heading');
@@ -97,6 +98,7 @@ async function refresh(session){
       if(g!==generation)return;
       if(sessionStorage.getItem(inviteKey))sessionStorage.removeItem(inviteKey);
       if(!profile?.display_name?.trim()){showOnboarding(newMember);return;}
+      ownerDisplayName=profile.display_name;
     }
     if(g!==generation)return;
     const payload=await loadOwnerDashboard(g);
@@ -125,7 +127,7 @@ async function refresh(session){
   }
 }
 window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
-  if(!ready||!currentUser||loadingUser||visibilityWriting)throw Error('AUTH_REQUIRED');
+  if(!ready||!currentUser||loadingUser||visibilityWriting||window.KaraokeDashboard.isGuestPreview?.())throw Error('AUTH_REQUIRED');
   const g=generation,uid=currentUser;
   visibilityWriting=true;
   let committed=false;
@@ -159,7 +161,7 @@ function updateShareCount(){
  el('share-save').disabled=shareBusy||composing||!savedShare||!!error||n===savedShare.display_name;
 }
 function showShare(p){
- savedShare=p;el('share-name').value=p.display_name??'';updateShareCount();
+ savedShare=p;ownerDisplayName=p.display_name??ownerDisplayName;el('share-name').value=p.display_name??'';updateShareCount();
  const published=p.is_public===true,token=p.share_token;
  el('settings-name-state').textContent=p.display_name||'未設定';el('settings-public-state').textContent=published?'公開中':'非公開';
  el('share-public').checked=published;el('share-state').textContent=published?'公開中':'非公開';
@@ -204,7 +206,12 @@ function feedback(id,message,normal){
 }
 function dirtyName(){return settingsPage==='name'&&savedShare&&el('share-name').value.trim()!==(savedShare.display_name??'')}
 function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll);setTimeout(checkDirty,0)}
-window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;settingsScroll=window.scrollY;settingsOpen=true;app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
+window.KaraokeOpenGuestPreview=()=>{
+  if(!ready||!currentUser||loadingUser||visibilityWriting||settingsOpen)return false;
+  return window.KaraokeDashboard.openGuestPreview(ownerDisplayName);
+};
+window.KaraokeCloseGuestPreview=()=>ready&&!!currentUser&&window.KaraokeDashboard.closeGuestPreview();
+window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen||window.KaraokeDashboard.isGuestPreview?.())return;settingsScroll=window.scrollY;settingsOpen=true;app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
 for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&!savedShare)loadShare()};
 el('close-account').onclick=()=>{if(!shareBusy&&!deletionBusy&&!confirmationPending)history.back()};
 window.addEventListener('popstate',async event=>{

@@ -179,3 +179,22 @@ test('private share hides entire link card',()=>{const h=setup();h.run('showShar
 test('cancel publication never writes settings',async()=>{const h=setup();let calls=0;h.setRpc(async()=>{calls++;return {data:{},error:null}});h.run('ready=true;settingsOpen=true;showShare({display_name:"名前",is_public:false});el("share-public").checked=true');const p=h.run('saveSetting("public")');h.run('el("settings-confirm-cancel").onclick()');await p;assert.equal(calls,0);assert.equal(h.run('el("share-public").checked'),false)});
 test('confirmed publication writes once',async()=>{const h=setup();let calls=0;h.setRpc(async(name,args)=>{calls++;assert.equal(name,'set_my_share_state');assert.equal(args.p,true);return {data:{display_name:"名前",is_public:true,share_token:"token"},error:null}});h.run('ready=true;settingsOpen=true;showShare({display_name:"名前",is_public:false});el("share-public").checked=true');const p=h.run('saveSetting("public")');h.run('el("settings-confirm-ok").onclick()');await p;assert.equal(calls,1);assert.equal(h.run('el("share-link-card").hidden'),false)});
 test('invite success shows terms and close resets state',async()=>{const h=setup();h.setRpc(async()=>({data:'token',error:null}));h.run('ready=true;settingsOpen=true;settingsPage="invite";el("issue").hidden=false');await h.run('el("issue").onclick()');assert.equal(h.run('el("invite-terms").hidden'),false);assert.equal(h.run('el("issue").textContent'),'新しい招待リンクを発行');h.run('closeAccount()');assert.equal(h.run('el("invite-terms").hidden'),true)});
+
+test('owner preview is available without public share state, blocks writes and never calls a share mutation',async()=>{
+ const h=setup();let rpcCalls=[];
+ h.setRpc(async name=>{rpcCalls.push(name);return {data:{display_name:'本人',is_public:false},error:null}});
+ await h.run('refresh({user:{id:"owner"}})');
+ h.run('window.KaraokeDashboard.openGuestPreview=name=>{window.previewName=name;return true};window.KaraokeDashboard.closeGuestPreview=()=>true;window.KaraokeDashboard.isGuestPreview=()=>true');
+ const n=rpcCalls.length;
+ assert.equal(h.run('window.KaraokeOpenGuestPreview()'),true);
+ assert.equal(h.run('window.previewName'),'本人');
+ assert.equal(h.run('window.KaraokeCloseGuestPreview()'),true);
+ await assert.rejects(h.run('window.KaraokeSetRecordVisibility("record",false,1)'),/AUTH_REQUIRED/);
+ h.run('window.KaraokeOpenSettings()');assert.equal(h.run('settingsOpen'),false);
+ assert.equal(rpcCalls.length,n);
+ h.run('visibilityWriting=true');assert.equal(h.run('window.KaraokeOpenGuestPreview()'),false);
+ h.run('visibilityWriting=false;showGate("signed out",{login:true})');
+ assert.equal(h.run('ownerDisplayName'),null);
+ assert.equal(h.run('window.KaraokeOpenGuestPreview()'),false);
+ assert.equal(h.run('window.KaraokeCloseGuestPreview()'),false);
+});
