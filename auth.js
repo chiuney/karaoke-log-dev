@@ -107,7 +107,7 @@ async function refresh(session){
       try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
     }
     if(g!==generation)return;
-    window.KaraokeDashboard.setOwnerDashboard(payload);
+    window.KaraokeDashboard.setOwnerDashboard(payload,uid);
     gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
   }catch(e){
     if(g!==generation)return;

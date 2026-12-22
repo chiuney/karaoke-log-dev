@@ -55,18 +55,17 @@ test('H01: home links use a full artist/title key for new, improved and stable t
  h.click('openAnalysis',key('A',title));assert.equal(h.run('state.selected.artist'),'A');
 });
 
-test('R01: song ranking and expanded artist child open analysis while preserving ranking mode, sort, expansion and scroll',()=>{
+test('R01: repertoire opens analysis while preserving search, sort and scroll',()=>{
  const h=harness();h.nav('ranking');
- h.click('rankSort','avg');h.win.scrollY=221;h.click('openAnalysis',key('A',title));
+ assert.match(h.app.innerHTML,/レパートリー/);
+ h.click('rankSort','recent');assert.equal(h.win.scrollY,0);
+ h.ctx.query=title;h.run('rankingState.query=query;renderAtScroll(0)');
+ h.win.scrollY=221;h.click('openAnalysis',key('A',title));
  assert.equal(h.run('state.selected.artist'),'A');assert.equal(h.win.scrollY,0);
- h.nav('ranking');assert.equal(h.win.scrollY,221);assert.equal(h.run('rankingState.sort.song'),'avg');
- h.click('rankMode','artist');h.click('rankSort','count');h.click('rankArtist',artist);
- assert.equal(h.run('state.page'),'ranking');assert.equal(h.run('rankingState.expanded'),artist);
- h.win.scrollY=402;h.click('openAnalysis',key(artist,title));
- assert.equal(h.run('state.selected.artist'),artist);assert.equal(h.win.scrollY,0);
- h.nav('ranking');assert.equal(h.win.scrollY,402);
- assert.deepEqual(h.value('[rankingState.mode,rankingState.sort.artist,rankingState.expanded]'),['artist','count',artist]);
- h.click('rankArtist',artist);assert.equal(h.run('rankingState.expanded'),null);
+ h.nav('ranking');assert.equal(h.win.scrollY,221);
+ assert.deepEqual(h.value('[rankingState.query,rankingState.sort]'),[title,'recent']);
+ h.click('openAnalysis',key(artist,title));assert.equal(h.run('state.selected.artist'),artist);
+ h.nav('ranking');assert.equal(h.win.scrollY,221);
 });
 
 test('H02/H03: accurate empty messages, existing 0-new-song suppression and condition labels',()=>{
@@ -82,22 +81,26 @@ test('H02/H03: accurate empty messages, existing 0-new-song suppression and cond
  assert.equal((hidden.app.innerHTML.match(/表示できる曲がありません/g)||[]).length,2);
 });
 
-test('R02: displayed date is the date of the highest score, not the last play',()=>{
+test('R02: highest and recent-five mean use visible chronological scores; search does not truncate',()=>{
  const h=harness();h.nav('ranking');
- assert.match(h.app.innerHTML,/<small class='ranking-date-label'>達成日<\/small>/);
- const rendered=h.run('rankingRow(songs.find(s=>s.song==="Earlier best"),0,"song","max")');
- assert.match(rendered,/<small class='ranking-date'>2026\/12\/03<\/small>/);
- assert.doesNotMatch(rendered,/2026\/12\/10/);
- assert.match(rendered,/>97\.000</);
- h.click('rankMode','artist');
- assert.match(h.app.innerHTML,/<small class='ranking-date-label'>達成日<\/small>/);
+ assert.doesNotMatch(h.app.innerHTML,/順位|達成日|アーティスト別|data-rank-mode|data-rank-artist/);
+ assert.match(h.app.innerHTML,/3曲/);
+ const summary=h.value('dashboardCache.repertoire.max.map(s=>[s.artist,s.max,s.recent,s.count])');
+ assert.deepEqual(summary,[['C',97,89.5,2],[artist,95,95,1],['A',89,87,10]]);
+ assert.match(h.app.innerHTML,/>87\.000</);
+ h.click('rankSort','recent');
+ assert.deepEqual(h.value('repertoireItems().map(s=>s.artist)'),[artist,'C','A']);
+ assert.equal(h.run('songs.find(s=>s.artist==="A").avg'),84.5);
+ const many=harness(Array.from({length:58},(_,i)=>row(i+1,'Song '+i,'A',80,1)));
+ many.nav('ranking');assert.equal(many.buttons().filter(b=>b.dataset.openAnalysis).length,58);
 });
 
-test('R03: all-hidden ranking distinguishes songs/artists; zero records retain import onboarding',()=>{
- const h=harness([row(1,'Hidden','A',99,1,false)]);
- h.nav('ranking');assert.match(h.app.innerHTML,/表示できる曲がありません/);
- assert.doesNotMatch(h.app.innerHTML,/data-open-analysis=/);
- h.click('rankMode','artist');assert.match(h.app.innerHTML,/表示できるアーティストがありません/);
+test('R03: no results differ from all-hidden and zero-record onboarding',()=>{
+ const h=harness();h.nav('ranking');h.run('rankingState.query="not found";dashboardCache.repertoireReadingState="ready";renderAtScroll(0)');
+ assert.match(h.app.innerHTML,/0 \/ 3曲/);assert.match(h.app.innerHTML,/該当する曲がありません/);
+ const hidden=harness([row(1,'Hidden','A',99,1,false)]);
+ hidden.nav('ranking');assert.match(hidden.app.innerHTML,/集計対象の曲がありません/);
+ assert.doesNotMatch(hidden.app.innerHTML,/data-open-analysis=/);
  const zero=harness([]);zero.nav('ranking');assert.match(zero.app.innerHTML,/採点履歴を取り込む/);
 });
 
