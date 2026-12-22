@@ -251,7 +251,7 @@
 }
 .detail-list>div {
   display:grid;
-  grid-template-columns:minmax(0,1fr) 65px 76px;
+  grid-template-columns:minmax(0,1fr) 65px 76px 12px;
   align-items:center;
   gap:var(--space-2);
   padding:var(--space-3)
@@ -279,4 +279,32 @@
   font-size:var(--font-caption);
   margin-top:var(--space-1);
   white-space:nowrap
+}
+
+
+/* Song analysis history: preserve columns and use an inline detail disclosure. */
+.detail-list>.detail-record{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 65px 76px 12px;
+  align-items:center;
+  gap:var(--space-2);
+  width:100%;
+  min-height:var(--control-height);
+  padding:var(--space-3);
+  border:0;
+  border-bottom:1px solid var(--line);
+  background:transparent;
+  font:inherit;
+  color:var(--ink);
+  text-align:left;
+  cursor:pointer;
+}
+.detail-list>.detail-record>span{color:var(--muted);font-size:var(--font-caption);font-variant-numeric:tabular-nums}
+.detail-list>.detail-record>:nth-child(n+2){text-align:right;white-space:nowrap}
+.detail-list>.detail-record>b{font-size:var(--font-score);font-variant-numeric:tabular-nums}
+.detail-list>.detail-record>.analysis-record-best{color:var(--accent)}
+.detail-list>.detail-record[aria-expanded=true]{background:var(--surface-accent)}
+.detail-list>.analysis-song-record-detail{border-top:0;border-bottom:1px solid var(--line)}
+@media(max-width:359px){
+  .detail-list>div,.detail-list>.detail-record{grid-template-columns:minmax(0,1fr) 48px 64px 10px;gap:var(--space-1);padding-inline:var(--space-2)}
 }

@@ -54,7 +54,7 @@ assert.doesNotMatch(individual,/ビブラートの特徴|class="analysis-vibrato
 assert.match(individual,/0<small>回/);
 console.log("sparse practice and presentation assertions passed");
 
-// Technique definitions are compact text; the closed-row schematic remains.
+// Technique definitions and illustrative schematics stay in the expanded explanation.
 assert.match(techHTML,/class="analysis-tech-defs"><div><b>こぶし<\/b><span>/);
 assert.doesNotMatch(techHTML,/class="analysis-contrast"|一つの音の中で|一定の間隔にそろえる/);
 assert.match(A.panel(sparse,"song","pitch"),/class="analysis-contrast"><svg class="analysis-diagram"/);
