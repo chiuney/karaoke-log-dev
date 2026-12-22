@@ -33,3 +33,13 @@ test('empty guest summary has no invalid navigation or detail toggle',()=>{
  const run=setup([]),html=run('home()');
  assert.match(html,/—/);assert.doesNotMatch(html,/data-open-analysis|data-guest-detail|NaN|Infinity/);
 });
+
+test('expanded artist list hides only its guest collapse control',()=>{
+ const run=setup(rows);
+ const expr='homeExpandableList("artists",[1,2,3,4],String,"アーティスト")';
+ assert.match(run(expr),/残り1アーティストを表示/);
+ run('homeState.open.artists=true');
+ assert.doesNotMatch(run(expr),/data-hf/);
+ run('guestName=null');
+ assert.match(run(expr),/閉じる/);
+});
