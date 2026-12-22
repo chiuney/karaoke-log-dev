@@ -93,7 +93,13 @@ function bindChart(){
 function analysisSearchMatch(query,labels,readings){return globalThis.KaraokeAnalysisSearch?.matches(query,labels,readings)??labels.join(" ").toLocaleLowerCase("ja").includes(query.trim().toLocaleLowerCase("ja"))}
 function pickerOptions(op,selected,query="",readings,emptyMessage="該当する曲がありません"){let q=query.trim(),rows=op.filter(x=>!q||analysisSearchMatch(q,[x.song,x.artist],readings)),groups=rows.reduce((a,x)=>{(a[x.artist]??=[]).push(x);return a},Object.create(null));return Object.keys(groups).sort((a,b)=>a.localeCompare(b,"ja")).map(a=>"<section class='artist-group'><h3>"+rankEscape(a)+"</h3>"+groups[a].slice().sort((x,y)=>x.song.localeCompare(y.song,"ja")).map(x=>{let yes=selected&&selected.artist===x.artist&&selected.song===x.song;return "<button class='select-option "+(yes?"selected":"")+"' data-song='"+rankEscape(JSON.stringify([x.artist,x.song]))+"'><span class='select-check'>"+(yes?"✓":"")+"</span><span>"+rankEscape(x.song)+"</span></button>"}).join("")+"</section>").join("")||"<p class='picker-empty' role='status'>"+rankEscape(emptyMessage)+"</p>"}
 const analysisScopeFlags={all:false,artist:false,song:true};
-const analysisState={scope:"song",artist:null,expanded:null,record:null};
+const analysisState={scope:"song",artist:null,expanded:null,record:null,explanation:false,quality:false,reason:null};
+function resetAnalysisDetails(){analysisState.expanded=null;analysisState.explanation=false;analysisState.quality=false;analysisState.reason=null}
+function validateAnalysisDetails(model){
+ if(!model.items.some(m=>m.now!==null)||!model.items.some(m=>m.key===analysisState.expanded)){analysisState.expanded=null;analysisState.explanation=false}
+ if(!model.excluded)analysisState.quality=false;
+ if(analysisState.reason!==model.practice?.key)analysisState.reason=null;
+}
 
 function analysisRedraw(){renderAtScroll(window.scrollY)}
 function artistPickerOptions(options,selected,query="",readings,emptyMessage="該当するアーティストがありません"){
@@ -127,7 +133,8 @@ function detail(){
  const unique=one&&scope!=="song"?"<span>曲数 "+selection.unique+"曲</span>":"";
  html+="<section class='detail-summary'><div class='summary-scores"+(one?" analysis-single-score":"")+"'>"+primary+"</div><div class='analysis-summary-meta'><span>歌った回数 "+rows.length+"回</span>"+unique+"</div></section>";
  if(!one)html+="<section class='section'><h2>"+(scope==="song"?"得点推移":"日別平均点")+"</h2>"+(selection.chart||"<p class='analysis-note'>日付のある履歴がありません。</p>")+"</section>";
- html+=KaraokeAnalysis.panel(model,scope,analysisState.expanded,guestName!==null)+(guestName===null?KaraokeAnalysis.practicePanel(model):"");
+ if(scope==="song"&&guestName===null)validateAnalysisDetails(model);
+ html+=KaraokeAnalysis.panel(model,scope,analysisState.expanded,guestName!==null,analysisState)+(guestName===null?KaraokeAnalysis.practicePanel(model,analysisState):"");
  if(scope==="song"&&guestName===null){
   html+="<section class='section'><h2>履歴</h2><div class='detail-list'><div class='detail-list-head'><span>日付</span><span>回数</span><span>得点</span><span aria-hidden='true'></span></div>"+s.detailRows.map(({r,i})=>analysisHistoryRow(r,i,s.max)).join("")+"</div></section>";
  }
@@ -156,8 +163,26 @@ function bindAnalysisRecords(){
  app.querySelectorAll("[data-analysis-record-close]").forEach(b=>b.onclick=()=>change(b.dataset.analysisRecordClose,true));
 }
 function bindSongs(){
- app.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>{const selected=songs.find(s=>analysisKey(s)===b.dataset.song);if(!selected)return;state.selected=selected;analysisState.expanded=null;analysisState.record=null;analysisRedraw();app.querySelector("#songTrigger")?.focus({preventScroll:true})});
- app.querySelectorAll("[data-analysis-artist]").forEach(b=>b.onclick=()=>{analysisState.artist=b.dataset.analysisArtist;analysisState.expanded=null;analysisState.record=null;analysisRedraw();app.querySelector("#songTrigger")?.focus({preventScroll:true})});
+ app.querySelectorAll("[data-song]").forEach(b=>b.onclick=()=>{const selected=songs.find(s=>analysisKey(s)===b.dataset.song);if(!selected)return;state.selected=selected;resetAnalysisDetails();analysisState.record=null;analysisRedraw();app.querySelector("#songTrigger")?.focus({preventScroll:true})});
+ app.querySelectorAll("[data-analysis-artist]").forEach(b=>b.onclick=()=>{analysisState.artist=b.dataset.analysisArtist;resetAnalysisDetails();analysisState.record=null;analysisRedraw();app.querySelector("#songTrigger")?.focus({preventScroll:true})});
+}
+// Track only this owner's current song. Native disclosures do not redraw the
+// page; synchronously recording a summary activation also covers rapid taps
+// before the browser's asynchronous toggle event arrives.
+function bindAnalysisDisclosures(){
+ if(guestName!==null||analysisState.scope!=="song"||state.page!=="detail")return;
+ app.querySelectorAll("[data-analysis-disclosure]").forEach(d=>{
+  const kind=d.dataset.analysisDisclosure;
+  const current=()=>guestName===null&&analysisState.scope==="song"&&state.page==="detail"&&app.querySelector('[data-analysis-disclosure="'+kind+'"]')===d;
+  const remember=()=>{
+   if(!current())return;
+   if(kind==="quality")analysisState.quality=d.open;
+   if(kind==="explanation")analysisState.explanation=!!analysisState.expanded&&d.open;
+   if(kind==="reason")analysisState.reason=d.open?state.selected?.analysisModel?.practice?.key??null:null;
+  };
+  d.querySelector("summary").onclick=e=>{if(!current())return;e.preventDefault();d.open=!d.open;remember()};
+  d.ontoggle=remember;
+ });
 }
 // One current picker controller; redraws and account switches discard the old one.
 let activeAnalysisPicker=null;
@@ -171,7 +196,7 @@ document.addEventListener?.("keydown",event=>{
 });
 function bindAnalysis(){
  if(state.page!=="detail")return;
- app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(!analysisScopeFlags[b.dataset.analysisScope]||analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;analysisState.expanded=null;analysisState.record=null;analysisRedraw()});
+ app.querySelectorAll("[data-analysis-scope]").forEach(b=>b.onclick=()=>{if(!analysisScopeFlags[b.dataset.analysisScope]||analysisState.scope===b.dataset.analysisScope)return;analysisState.scope=b.dataset.analysisScope;resetAnalysisDetails();analysisState.record=null;analysisRedraw()});
  const trigger=app.querySelector("#songTrigger"),search=app.querySelector("#songSearch"),opts=app.querySelector("#songOptions"),clear=app.querySelector("#songSearchClear");
  if(trigger&&search&&opts&&clear){
   const root=trigger.parentElement,menu=app.querySelector("#analysisPickerMenu");
@@ -225,8 +250,8 @@ function bindAnalysis(){
   search.oninput=()=>{prepareReadings();updateOptions();if(menu)menu.scrollTop=0};
   clear.onclick=()=>{resetQuery();search.focus({preventScroll:true})};
  }
- bindSongs();bindAnalysisRecords();
- app.querySelectorAll("[data-analysis-metric]").forEach(b=>b.onclick=()=>{const k=b.dataset.analysisMetric;analysisState.expanded=analysisState.expanded===k?null:k;analysisRedraw();app.querySelector("[data-analysis-metric='"+k+"']")?.focus({preventScroll:true})});
+ bindSongs();bindAnalysisRecords();bindAnalysisDisclosures();
+ app.querySelectorAll("[data-analysis-metric]").forEach(b=>b.onclick=()=>{const k=b.dataset.analysisMetric;if(guestName!==null||state.page!=="detail"||app.querySelector("[data-analysis-metric='"+k+"']")!==b)return;analysisState.expanded=analysisState.expanded===k?null:k;analysisState.explanation=false;analysisRedraw();app.querySelector("[data-analysis-metric='"+k+"']")?.focus({preventScroll:true})});
 }
 
 const historyState={open:null,hiddenOpen:null,hidden:false,swiped:null,detail:null,pending:null,notice:"",error:false};
@@ -396,7 +421,7 @@ function navigateToPage(page){
     return;
   }
   rememberPageScroll();
-  if(state.page==="detail")analysisState.record=null;
+  if(state.page==="detail"){resetAnalysisDetails();analysisState.record=null}
   if(state.page==="history"||target==="history")resetHistoryView();
   state.page=target;
   renderAtScroll(pageScroll[target]);
@@ -420,7 +445,7 @@ function openSongAnalysis(key){
   const selected=dashboardCache?.detailOptions.find(s=>analysisKey(s)===key);
   if(!selected)return;
   state.selected=selected;
-  analysisState.scope="song";analysisState.expanded=null;analysisState.record=null;
+  analysisState.scope="song";resetAnalysisDetails();analysisState.record=null;
   // An explicit song shortcut starts the selected analysis at its top.
   pageScroll.detail=0;
   navigateToPage("detail");
@@ -471,6 +496,7 @@ function rebuildDashboard(serverModel=null){
   if(!analysisArtists.includes(analysisState.artist))analysisState.artist=analysisArtists[0]??null;
   dashboardCache={analysisArtists,getArtistAnalysis,getAllAnalysis,home,bins:buildScoreBins(home.all),donut,donutTotal:{plays:donut.plays.reduce((a,g)=>a+g.v,0),songs:donut.songs.reduce((a,g)=>a+g.v,0)},stableLo:home.stable.length?Math.max(0,Math.floor(Math.min(...home.stable.map(s=>s.min)))-1):0,stableHi:home.stable.length?Math.min(100,Math.ceil(Math.max(...home.stable.map(s=>s.max5)))+1):100,ranks:{song:sorted(songs),artist:sorted(artists)},artistSongs,detailOptions,history:historyData(records),hiddenHistory:historyData(hiddenRecords)};
   state.selected=(previous&&songs.find(x=>x.artist===previous.artist&&x.song===previous.song))||songs.filter(x=>x.records.length>1).slice().sort((a,b)=>b.max-a.max)[0]||songs.slice().sort((a,b)=>b.max-a.max)[0];
+  if(previous?.artist!==state.selected?.artist||previous?.song!==state.selected?.song)resetAnalysisDetails();
   if(!state.selected?.records.some(r=>r.recordId===analysisState.record))analysisState.record=null;
 }
 function setRecords(input){
@@ -488,7 +514,7 @@ function clearRecords(){
   for(const page of Object.keys(pageScroll))pageScroll[page]=0;
   activeAnalysisPicker=null;
   rankingState.mode="song";rankingState.sort={song:"max",artist:"max"};rankingState.expanded=null;
-  historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;analysisState.expanded=null;analysisState.record=null;resetHistoryView();app.replaceChildren();window.scrollTo?.(0,0);
+  historyState.open=null;historyState.hiddenOpen=null;historyState.pending=null;analysisState.scope="song";analysisState.artist=null;resetAnalysisDetails();analysisState.record=null;resetHistoryView();app.replaceChildren();window.scrollTo?.(0,0);
 }
 function setGuestDashboard(payload){
   clearRecords();
