@@ -121,6 +121,20 @@ function diagram(key,contrast=false){
 function techniqueGuide(){
  return '<div class="analysis-tech-defs">'+techniqueExamples.map(t=>'<div><b>'+t.name+'</b><span>'+t.desc+(t.name==="ビブラート"?diagram("technique"):"")+'</span></div>').join("")+'</div>';
 }
+// Compact, fixed category schematics for the owner's song list only. The
+// larger explanatory diagrams (and the guest's attainment bars) stay intact.
+function metricIcon(key){
+ const guide=(d)=>'<path class="analysis-icon-guide" d="'+d+'"/>';
+ const path=(d)=>'<path class="analysis-icon-line" d="'+d+'"/>';
+ const icons={
+  pitch:guide("M3 25H10M12 18H21M23 10H30")+path("M3 25H9Q11 25 12 18H20Q22 18 23 10H27Q29 10 30 18H32"),
+  stability:guide("M3 17H31")+path("M3 18Q7 13 12 17T22 17T31 17"),
+  long_tone:path("M4 17H30")+'<circle class="diagram-endpoint" cx="4" cy="17" r="1.7"/><circle class="diagram-endpoint" cx="30" cy="17" r="1.7"/>',
+  dynamics:path("M3 15V19M7 11V23M11 5V29M15 9V25M19 14V20M23 9V25M27 5V29M31 12V22"),
+  technique:guide("M3 17H31")+path("M3 17H6Q8 17 9 11Q11 5 14 17T20 17T26 17H31")
+ };
+ return '<svg class="analysis-metric-icon" viewBox="0 0 34 34" aria-hidden="true" focusable="false">'+icons[key]+'</svg>';
+}
 const status={up:["↗","上昇"],down:["↘","低下"],flat:["−","横ばい"]};
 // Presentation only: use the existing model's scores and comparison windows.
 function attainmentBar(m){
@@ -147,7 +161,32 @@ function metricComparison(m,model,single,one){
  const context=single?(m.sameDay?"同日の参考比較":m.referenceComparison?"日付のある記録が少ないため参考比較":"日付のある分析対象を比較"):"比較対象 "+m.compareCount+"曲";
  return '<div class="analysis-comparison"><small>'+context+'</small><div><span>'+before+' <b>'+points(m.before)+'点</b></span><span aria-hidden="true">→</span><span>'+after+' <b>'+points(m.after)+'点</b></span><strong>'+signed(m.delta)+'点</strong></div></div>';
 }
-function panel(model,scope,open,readOnly=false){
+function ownerComparison(m,model,one){
+ if(m.delta==null)return one?"":'<p class="analysis-note">比較には日付のある分析対象の記録が2回以上必要です。</p>';
+ const [before,after]=comparisonLabels(model,true);
+ const reference=m.referenceComparison;
+ const context=m.sameDay?"同日の参考比較":reference?"日付のある記録が少ないため参考比較":"日付のある分析対象を比較";
+ return '<div class="analysis-owner-comparison'+(reference?' analysis-reference':'')+'">'+(reference?'<b class="analysis-reference-label">参考比較</b>':'')+'<div class="analysis-comparison-values"><span>'+before+' <b>'+points(m.before)+'点</b></span><span aria-hidden="true">→</span><span>'+after+' <b>'+points(m.after)+'点</b></span><strong>'+signed(m.delta)+'点</strong></div><small>'+context+'</small></div>';
+}
+function disclosure(kind,label,content,open=false){
+ return '<details class="analysis-disclosure'+(kind==="quality"?' analysis-quality':'')+'" data-analysis-disclosure="'+kind+'"'+(open?' open':'')+'><summary><span>'+label+'</span><span class="analysis-chevron" aria-hidden="true">⌄</span></summary><div class="analysis-disclosure-body">'+content+'</div></details>';
+}
+function ownerSongPanel(model,open,disclosures){
+ const one=model.recordCount===1,hasData=model.items.some(m=>m.now!==null);
+ const notice=model.excluded?disclosure("quality","分析対象外 "+model.excluded+"件",'<p>採点方式の違い、データの不整合・不足により除外</p>',disclosures.quality):"";
+ if(!hasData)return '<section class="section analysis-owner"><h2>各項目の分析</h2><div class="analysis-card"><div class="analysis-empty">分析できる採点詳細がありません。</div>'+notice+'</div></section>';
+ const label=one?"達成率":"達成率："+(model.n>=4?model.label+"の平均":model.label||"分析対象1回");
+ return '<section class="section analysis-section analysis-owner"><div class="analysis-heading"><h2>各項目の分析</h2><small>'+esc(label)+'</small></div><div class="analysis-card">'+model.items.map(m=>{
+  const expanded=open===m.key,st=status[m.trend]??["",m.referenceComparison?"参考":"比較なし"];
+  const trend=one?'':(st[0]?'<span aria-hidden="true">'+st[0]+'</span> ':'')+st[1];
+  const row='<button type="button" class="analysis-metric analysis-owner-metric" data-analysis-metric="'+m.key+'" aria-expanded="'+expanded+'"><span class="analysis-metric-name">'+metricIcon(m.key)+'<b>'+m.name+'</b></span><small class="analysis-status '+(m.trend??"")+'">'+trend+'</small><span class="analysis-metric-result"><strong>'+percent(m.now,m.max)+'</strong><small>'+points(m.now)+' / '+m.max+'点</small></span><span class="analysis-chevron" aria-hidden="true">⌄</span></button>';
+  if(!expanded)return row;
+  const explanation='<p>'+m.meaning+'</p>'+(m.key==="technique"?techniqueGuide():'<div class="analysis-contrast">'+diagram(m.key,true)+'<div><small class="analysis-good">実線：'+m.good+'</small><small>破線：'+m.bad+'</small></div></div>');
+  return row+'<div class="analysis-expanded">'+ownerComparison(m,model,one)+'<div class="analysis-tip"><b>練習のコツ</b><p>'+m.tip+'</p></div>'+disclosure("explanation",m.name+"とは",explanation,disclosures.explanation)+'</div>';
+ }).join("")+notice+'</div></section>';
+}
+function panel(model,scope,open,readOnly=false,disclosures={}){
+ if(!readOnly&&scope==="song")return ownerSongPanel(model,open,disclosures);
  if(!model.items.some(m=>m.now!==null))return '<section class="section"><h2>各項目の分析</h2><div class="analysis-card analysis-empty">分析できる採点詳細がありません。'+(!readOnly&&model.excluded?"（対象外 "+model.excluded+"件）":"")+'</div></section>';
  const single=scope==="song",one=model.recordCount===1;
  const currentLabel=model.label||(!readOnly&&single&&model.valid?.length===1?"分析対象1回":"");
@@ -164,7 +203,7 @@ function panel(model,scope,open,readOnly=false){
    (m.key!=="technique"?'<div class="analysis-tip"><b>練習のコツ</b><p>'+m.tip+'</p></div>':"")+'</div>':"");
  }).join("")+notice+'</div></section>';
 }
-function practicePanel(model){
+function practicePanel(model,disclosures={}){
  const m=model.practice;
  if(!m)return "";
  const history=m.basis==="history",single=Array.isArray(model.valid);
@@ -173,6 +212,7 @@ function practicePanel(model){
  const basis=history
   ?(single?'直近'+model.k+'回の平均は'+points(m.now)+'点、項目別上位3回の平均は'+points(m.now+m.gap)+'点。':'上位3回平均との差を算出できる曲の、項目別上位3回平均と直近平均の差を平均。')+'配点の1%以上の差がある項目から、得点差が最も大きい項目を選出。'
   :'達成率は'+percent(m.now,m.max)+'（'+points(m.now)+' / '+m.max+'点）。5項目の達成率の中央値 '+(m.now/(m.max*10)+m.relativeGap).toFixed(1)+'% との差 '+m.relativeGap.toFixed(1)+'ポイント。差が1ポイント以上ある項目のうち、達成率の差×配点が最も大きい項目を選出。';
+ if(single)return '<section class="section"><h2>練習ポイント</h2><div class="analysis-card analysis-practice analysis-practice-owner"><div class="analysis-practice-content"><div class="analysis-practice-top"><strong>'+m.name+'</strong><div><b>'+(history?points(m.gap)+'点':percent(m.now,m.max))+'</b><small>'+(history?'項目別の上位3回平均との差':'達成率')+'</small></div></div><p>'+m.tip+'</p></div>'+disclosure("reason","選出理由",'<p class="analysis-practice-basis">'+basis+'</p>',disclosures.reason===m.key)+'</div></section>';
  return '<section class="section"><h2>練習ポイント</h2><div class="analysis-card analysis-practice"><div class="analysis-practice-top"><strong>'+m.name+'</strong><div><b>'+(history?points(m.gap)+'点':percent(m.now,m.max))+'</b><small>'+(history?'項目別の上位3回平均との差':'達成率と配点から選出')+'</small></div></div><p class="analysis-practice-basis">'+basis+'</p><p>'+m.tip+'</p></div></section>';
 }
 function recordDetail(r){
