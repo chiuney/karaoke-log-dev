@@ -1,4 +1,4 @@
-import {configureTargets} from './target-menu.js?v=log-heading1';
+import {configureTargets} from './target-menu.js?v=guest-preview1';
 const params=new URLSearchParams(location.hash.slice(1));
 let saved=null;try{saved=sessionStorage.getItem('karaokeActiveShareV1')}catch{}
 let deleting=false;try{deleting=!!localStorage.getItem('karaokeAccountDeletionV1')}catch{}
@@ -17,5 +17,5 @@ if(!deleting&&(params.has('share')||(!params.has('invite')&&saved))){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=repertoire-v13');
+ await import('./auth.js?v=guest-preview1');
 }

@@ -51,6 +51,7 @@
  </section>
  <section id="share-settings" hidden>
  <div class="settings-card settings-detail"><label class="settings-switch">公開設定<span class="switch-state"><strong id="share-state"></strong><input id="share-public" type="checkbox" role="switch" aria-label="カラオケログを公開"></span></label><p id="share-help" class="share-help"></p></div>
+ <div class="settings-card settings-detail"><h3>ゲストへの公開範囲</h3><p class="share-help">ゲストには曲や得点、レパートリー、分析結果の一部が表示されます。歌った日時は公開されず、各回の採点詳細や練習ポイントは本人画面でのみ確認できます。</p><p class="share-help">切り替えメニューの「ゲスト表示」で、公開時の画面を確認できます。</p></div>
  <div id="share-link-card" class="settings-card settings-detail" hidden><h3>共有リンク</h3><p id="share-private-note">公開すると共有できます。</p><button id="share-native" type="button" class="auth-primary" hidden>共有する</button><button id="share-copy" type="button" class="auth-action" hidden>リンクをコピー</button><button id="share-rotate" type="button" class="auth-action" hidden>リンクを再発行</button><label id="share-link-label" hidden>共有リンク<input id="share-link" type="text" readonly></label></div>
  </section>
  <section id="settings-invite" class="settings-card settings-detail" hidden><p>新しい利用者をカラオケログに招待できます。</p><p id="invite-issued" hidden>✓ 招待リンクを発行しました</p><p id="invite-terms" class="share-help" hidden>有効期限：発行から7日間／1人のみ登録可能</p><button id="issue" type="button" class="auth-primary" hidden>招待リンクを発行</button><button id="invite-native" type="button" class="auth-primary" hidden>共有する</button><button id="copy" type="button" class="auth-action" hidden>リンクをコピー</button><label id="invite-label" hidden>招待リンク<input id="invite-link" type="text" readonly></label></section>
@@ -66,10 +67,11 @@
   <script src="analysis.js?v=analysis-owner-v11"></script>
   <script src="dashboard-core.js?v=20261221-core1"></script>
   <script src="owner-projection.js?v=1"></script>
+  <script src="guest-projection.js?v=1"></script>
   <script src="analysis-search.js?v=eiyomi1"></script>
-  <script src="app.js?v=guest-home-close1"></script>
+  <script src="app.js?v=guest-preview1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=repertoire-v13"></script>
+  <script type="module" src="entry.js?v=guest-preview1"></script>
 </body>
 </html>
 

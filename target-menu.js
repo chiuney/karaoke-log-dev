@@ -19,9 +19,18 @@ function choice(name,current,privateState,click){
  if(current||privateState){const status=document.createElement('small');status.textContent=current?'閲覧中 ✓':'非公開';button.append(status)}
  if(!current)button.onclick=click;return button;
 }
+function switchPreview(open){
+ try{
+  const changed=open?window.KaraokeOpenGuestPreview?.():window.KaraokeCloseGuestPreview?.();
+  if(changed){dialog.close();return;}
+ }catch{}
+ el('targets-status').textContent='表示を切り替えられませんでした。再試行してください。';
+}
 function render(){
  const list=el('targets-list');list.replaceChildren();
- if(canOwn)list.append(choice('自分のカラオケログ',!guestMode,false,goOwn));
+ const preview=!guestMode&&window.KaraokeDashboard.isGuestPreview?.();
+ if(canOwn)list.append(choice('自分のカラオケログ',!guestMode&&!preview,false,preview?()=>switchPreview(false):goOwn));
+ if(canOwn&&!guestMode&&window.KaraokeOpenGuestPreview)list.append(choice('ゲスト表示（自分のログ）',!!preview,false,()=>switchPreview(true)));
  for(const t of targets.list()){
   const row=document.createElement('div'),open=choice(t.name,guestMode&&active()===t.token&&!t.private,t.private,()=>go(t.token)),remove=document.createElement('button');row.className='target-row';
   remove.type='button';remove.className='target-delete';remove.setAttribute('aria-label',t.name+'を削除');remove.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
