@@ -60,3 +60,11 @@ jobs:
           name: guest-preview-screenshots
           path: artifacts/guest-preview
           if-no-files-found: ignore
+      - name: Verify history import layout and navigation
+        run: node tests/history-import-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-import-screenshots
+          path: artifacts/history-import
+          if-no-files-found: ignore
