@@ -12,5 +12,6 @@
 - #30 UX-01 初回JOYSOUND連携：Safariのブックマーク登録・編集を図解し、初回設定の操作案内を改善。
 
 - #31 ゲスト公開範囲v0.4：公開範囲カード・本人プレビュー・API返却最小化（未配備）。
+- UX-02 採点履歴の取り込み導線：本人の通常履歴画面に既存の取り込み画面へのリンクを追加。
 
 [PR履歴](https://github.com/chiuney/karaoke-log-dev/pulls?q=is%3Apr+is%3Amerged)

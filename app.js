@@ -371,7 +371,8 @@ function historyOpenKey(){return historyState.hidden?"hiddenOpen":"open"}
 function historyPage(){
   const hidden=historyState.hidden,groups=hidden?dashboardCache.hiddenHistory:dashboardCache.history,key=historyOpenKey();
   if(historyState[key]===null&&groups.length)historyState[key]=new Set([groups[0].date]);
-  const action="<div class='history-view-nav'><button type='button' class='account-trigger history-view-trigger' data-history-view>"+(hidden?"‹ 戻る":"非表示の履歴 ›")+"</button></div>";
+  const importLink=guestName===null&&!hidden?"<a class='account-trigger history-import-link' href='import-unified.html?v=8'>採点履歴の取り込み<span aria-hidden='true'>›</span></a>":"";
+  const action="<div class='history-view-nav'>"+importLink+"<button type='button' class='account-trigger history-view-trigger' data-history-view>"+(hidden?"‹ 戻る":"非表示の履歴 ›")+"</button></div>";
   const notice="<p id='history-notice' role='status' class='history-notice"+(historyState.error?" is-error":"")+"'>"+escapeHomeText(historyState.notice)+"</p>";
   return header("カラオケログ")+action+notice+"<section class='history-list'>"+(groups.length?groups.map(g=>{
     const open=historyState[key]?.has(g.date);
