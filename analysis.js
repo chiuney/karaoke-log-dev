@@ -223,7 +223,27 @@ function recordDetail(r){
  '<div class="analysis-record-group"><h3>テクニック内訳</h3><div class="analysis-record-grid">'+counts.map(([key,name])=>'<div><small>'+name+'</small><b>'+(num(d[key])===null?"—":num(d[key])+'<small>回</small>')+'</b></div>').join("")+'</div>'+
  '<p class="analysis-vibrato-summary">ビブラート：'+kinds.map(([key])=>esc(d[key]??"—")).join("・")+'</p></div>';
 }
-const api={metrics,eligibility,songModel,aggregate,daily,trendOf,panel,practicePanel,recordDetail};
+// ANA01: independent all-period reference analysis, no legacy aggregation changes.
+function ownerCrossAnalysis(input){
+ if(!Array.isArray(input))return null;
+ const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ const validNumber=(v,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max&&Math.abs(v*1000-Math.round(v*1000))<1e-8;
+ const ids=new Set(),groups=new Map();let excluded=0,reference=0;
+ for(const r of input){
+  if(!r||!uuid(r.id)||ids.has(r.id.toLowerCase()))return null;
+  ids.add(r.id.toLowerCase());
+  if(r.is_visible!==true)continue;
+  const d=r.scoring_details;
+  if(!uuid(r.song_id)||r.scoring_method!=="分析採点マスター"||r.scoring_version!==null||r.detail_compatibility!==null||!validNumber(r.score,100)||!d||metrics.some(m=>!validNumber(d[m.key],m.max))||metrics.reduce((s,m)=>s+milli(d[m.key]),0)!==milli(r.score)){excluded++;continue}
+  const id=r.song_id.toLowerCase();if(!groups.has(id))groups.set(id,[]);groups.get(id).push(r);reference++;
+ }
+ const songs=[...groups].map(([id,rs])=>{
+  const label=rs.slice().sort((a,b)=>a.id.localeCompare(b.id))[0];
+  return {id,title:typeof label.title==="string"?label.title:"",artist:typeof label.artist==="string"?label.artist:"",count:rs.length,values:metrics.map(m=>mean(rs.map(r=>milli(r.scoring_details[m.key])))/(m.max*10))};
+ });
+ return {reference,excluded,songCount:songs.length,items:metrics.map((m,i)=>({key:m.key,name:m.name,rate:songs.length>=5?mean(songs.map(s=>s.values[i])):null,top:songs.length>=5?songs.filter(s=>s.count>=3).sort((a,b)=>b.values[i]-a.values[i]||b.count-a.count||a.artist.localeCompare(b.artist,"ja")||a.title.localeCompare(b.title,"ja")||a.id.localeCompare(b.id)).slice(0,3).map(s=>({title:s.title,artist:s.artist,count:s.count,rate:s.values[i]})):[]}))};
+}
+const api={ownerCrossAnalysis,metrics,eligibility,songModel,aggregate,daily,trendOf,panel,practicePanel,recordDetail};
 root.KaraokeAnalysis=api;
 if(typeof module!=="undefined")module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
