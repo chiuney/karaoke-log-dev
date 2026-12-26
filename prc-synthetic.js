@@ -8,8 +8,9 @@ const model=Object.freeze({fixtures,valid,active,geometry});
 if(typeof module==='object'&&module.exports){module.exports=model;return;}
 let current=null;
 function close(){const c=current;current=null;if(c)c.dispose();}
-function open(host,allowed){
- if(typeof allowed!=='function'||!allowed()||!host?.isConnected||host.hidden)return false;
+function allowed(host){return host===document.getElementById('app')&&host?.isConnected&&!host.hidden&&root.KaraokeSyntheticOwnerAllowed?.()===true;}
+function open(host){
+ if(arguments.length!==1||!allowed(host))return false;
  close();
  const panel=document.createElement('section');panel.className='prc-synthetic';panel.setAttribute('aria-label','合成音符の練習');
  panel.innerHTML='<h2>音程バー（合成音符・無音）</h2><label>音符セット <select data-prc-source><option>A</option><option>B</option></select></label><svg viewBox="0 0 200 112" role="img" aria-label="合成音程バー"></svg><label>位置 <input data-prc-seek type="range" min="0" max="2000" step="1" value="0"></label><output data-prc-time></output><div><button type="button" data-prc-play>再生</button><button type="button" data-prc-stop>停止</button><button type="button" data-prc-close>閉じる</button></div>';
@@ -18,9 +19,9 @@ function open(host,allowed){
  let notes=fixtures.A,pos=0,end=2000,frame=null,token=0,origin=0;
  const controller=new AbortController(),signal=controller.signal;
  function stop(){token++;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
- function dispose(){stop();controller.abort();panel.remove();for(const [child,was] of hidden)if(child.parentNode===host)child.hidden=was;}
+ function dispose(){stop();clearInterval(watch);controller.abort();panel.remove();for(const [child,was] of hidden)if(child.parentNode===host)child.hidden=was;}
  const instance={dispose};current=instance;
- function live(){return current===instance&&panel.isConnected&&!host.hidden&&allowed();}
+ function live(){return current===instance&&panel.isConnected&&allowed(host);}
  function draw(){if(!live()){close();return;}seek.value=String(pos);out.textContent=Math.round(pos)+' / '+end+' ms';const index=active(notes,pos);svg.replaceChildren();geometry(notes).forEach(([x,w,y],i)=>{const r=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [k,v] of Object.entries({x,y,width:w,height:6,rx:2}))r.setAttribute(k,String(v));r.setAttribute('class',i===index?'prc-note active':'prc-note');svg.append(r);});}
  function play(){if(!live()){close();return;}stop();if(pos>=end)pos=0;origin=performance.now()-pos;const id=token;function tick(now){if(id!==token||current!==instance)return;if(!live()){close();return;}pos=Math.min(end,Math.max(0,now-origin));draw();if(pos<end&&id===token)frame=requestAnimationFrame(tick);else stop();}frame=requestAnimationFrame(tick);}
  function on(el,event,fn){el.addEventListener(event,fn,{signal});}
@@ -28,6 +29,7 @@ function open(host,allowed){
  on(seek,'input',()=>{stop();pos=Math.min(end,Math.max(0,Number(seek.value)));draw();});
  on($('[data-prc-play]'),'click',play);on($('[data-prc-stop]'),'click',()=>{stop();draw();});on($('[data-prc-close]'),'click',close);
  on(root,'pagehide',close);on(document,'visibilitychange',()=>{if(document.hidden)close();});on(root,'popstate',close);
+ const watch=setInterval(()=>{if(!live())close();},250);
  draw();return true;
 }
 root.KaraokeSynthetic=Object.freeze({open,close});
