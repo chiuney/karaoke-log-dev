@@ -9,3 +9,5 @@ test('owner projection preserves full computed model and hidden records without 
  assert.ok(wire.length<JSON.stringify({records,model}).length);
  assert.throws(()=>hydrateOwner({records:[],model:{$record:1}}));
 });
+
+test('additional owner input remains outside legacy records and model',()=>{const input=[{song_id:'synthetic'}],wire=ownerProjection([],{},input);assert.deepEqual(hydrateOwner(wire).ownerInput,input);assert.deepEqual(wire.records,[]);assert.deepEqual(wire.model,{});assert.equal(Object.hasOwn(ownerProjection([],{}),'ownerInput'),false)});
