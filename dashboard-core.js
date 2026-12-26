@@ -35,7 +35,7 @@ const analysisKey=s=>JSON.stringify([s.artist,s.song]);
 // Separate owner-only input; never attach to legacy records or guest models.
 function ownerAnalysisInput(rows){
  const keys=["id","song_id","is_visible","title","artist","score","scoring_method","detail_status","date_precision","sung_at","sung_date","sung_month","source_order","order_confidence","registration_no"];
- return rows.map(r=>({...Object.fromEntries(keys.filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]])),scoring_details:r.scoring_details==null?r.scoring_details:typeof r.scoring_details==="object"&&!Array.isArray(r.scoring_details)?Object.fromEntries(["pitch","stability","long_tone","dynamics","technique"].filter(k=>Object.hasOwn(r.scoring_details,k)).map(k=>[k,r.scoring_details[k]])):r.scoring_details,scoring_version:null,detail_compatibility:null}));
+ return rows.map(r=>({...Object.fromEntries(keys.filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]])),...(Object.hasOwn(r,"scoring_details")?{scoring_details:r.scoring_details==null?r.scoring_details:typeof r.scoring_details==="object"&&!Array.isArray(r.scoring_details)?Object.fromEntries(["pitch","stability","long_tone","dynamics","technique"].filter(k=>Object.hasOwn(r.scoring_details,k)).map(k=>[k,r.scoring_details[k]])):Array.isArray(r.scoring_details)?[]:r.scoring_details}:{}),scoring_version:null,detail_compatibility:null}));
 }
 const api={ownerAnalysisInput,adaptRecords,computeRecords,homeData,rankStats,rankItems,groupBy,bestDate,hasExactDate,compareRecordDate,averageScore,compareHomeSongNames,analysisKey};
 if(typeof module!=="undefined")module.exports=api;else root.KaraokeDashboardCore=api;
