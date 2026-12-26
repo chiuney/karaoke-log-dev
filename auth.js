@@ -10,7 +10,9 @@ const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
+window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden);
 function invalidateSession(uid){
+  window.KaraokeSynthetic?.close();
   sessionRevision++;
   generation++;
   currentUser=uid;
@@ -74,6 +76,7 @@ async function refresh(session){
   if(!uid){showGate('Googleアカウントでログインしてください',{login:true});return}
   const wasReady=ready;
   if(!wasReady)showGate('利用権限を確認中…',{logout:true});
+  window.KaraokeSynthetic?.close();
   loadingUser=uid;
   const marker=dataMarker(uid);
   try{
@@ -123,7 +126,7 @@ async function refresh(session){
       console.error('Dashboard load failed:',e.message);
     }
   }finally{
-    if(g===generation){loadingUser=null;setTimeout(checkDirty,0)}
+    if(g===generation){loadingUser=null;window.KaraokeSyncSyntheticEntry?.();setTimeout(checkDirty,0)}
   }
 }
 window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
@@ -206,7 +209,7 @@ function feedback(id,message,normal){
 }
 function dirtyName(){return settingsPage==='name'&&savedShare&&el('share-name').value.trim()!==(savedShare.display_name??'')}
 function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll);setTimeout(checkDirty,0)}
-window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;settingsScroll=window.scrollY;settingsOpen=true;settingsSession=String(Date.now())+Math.random();app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
+window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;window.KaraokeSynthetic?.close();settingsScroll=window.scrollY;settingsOpen=true;settingsSession=String(Date.now())+Math.random();app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
 for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&!savedShare)loadShare()};
 function enterPreview(push=true){
  if(!ready||!currentUser||!settingsOpen||settingsPage!=='share'||!savedShare||previewActive||loadingUser||visibilityWriting||shareBusy||confirmationPending||deletionBusy)return;
