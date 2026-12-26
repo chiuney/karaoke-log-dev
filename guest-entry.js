@@ -2,7 +2,7 @@ const endpoint='https://hwvjkzxjxkxuyhhetbfl.supabase.co/functions/v1/guest-dash
 const key='sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu';
 const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let requestVersion=0;
-export function clearGuest(){++requestVersion;try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{};window.KaraokeDashboard.clearRecords();document.getElementById('app').hidden=true;document.getElementById('gate').hidden=false;document.getElementById('auth-heading').textContent='カラオケログの共有';document.getElementById('auth-status').textContent='カラオケログを選択してください。';document.getElementById('retry').hidden=true;}
+export function clearGuest(){document.getElementById('auth-service-description').hidden=true;++requestVersion;try{sessionStorage.removeItem('karaokeActiveShareV1')}catch{};window.KaraokeDashboard.clearRecords();document.getElementById('app').hidden=true;document.getElementById('gate').hidden=false;document.getElementById('auth-heading').textContent='カラオケログの共有';document.getElementById('auth-status').textContent='カラオケログを選択してください。';document.getElementById('retry').hidden=true;}
 
 export async function openGuest(token){
  const version=++requestVersion;
@@ -13,6 +13,7 @@ export async function openGuest(token){
  document.getElementById('gate-targets').onclick=()=>window.KaraokeOpenTargets();
  const gate=document.getElementById('gate'),app=document.getElementById('app'),status=document.getElementById('auth-status'),retry=document.getElementById('retry');
  heading.textContent=name?name+'のカラオケログ':'カラオケログの共有';
+ document.getElementById('auth-service-description').hidden=true;
  document.getElementById('login').hidden=true;
  retry.hidden=true;status.textContent='共有データを取得中…';
  gate.hidden=false;app.hidden=true;window.KaraokeDashboard.clearRecords();
