@@ -1,0 +1,2 @@
+# REQ REV-123
+D47/D45: port of req_demo.html to detached UI and pure state module. Import mountSyntheticRequestUI(root) only in an isolated synthetic harness. No automatic mount, product entry, real auth, persistence, network or DB. Guest G/H and epoch are simulated, not security controls. No new preview. Offline user test omitted, not passed. Browser environment blocker not retried. Product integration and actual authorization, data preservation and major operation checks remain separately approved. Base main a4a651eb02a0644f1c660d47e3b6606161eec3ec. No merge or deployment.
