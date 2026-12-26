@@ -234,7 +234,7 @@ function ownerCrossAnalysis(input){
   ids.add(r.id.toLowerCase());
   if(r.is_visible!==true)continue;
   const d=r.scoring_details;
-  if(!uuid(r.song_id)||r.scoring_method!=="分析採点マスター"||r.scoring_version!==null||r.detail_compatibility!==null||!validNumber(r.score,100)||!d||metrics.some(m=>!validNumber(d[m.key],m.max))||metrics.reduce((s,m)=>s+milli(d[m.key]),0)!==milli(r.score)){excluded++;continue}
+  if(!uuid(r.song_id)||r.scoring_method!=="分析採点マスター"||r.scoring_version!==null||r.detail_compatibility!==null||!validNumber(r.score,100)||!d||typeof d!=="object"||Array.isArray(d)||metrics.some(m=>!validNumber(d[m.key],m.max))||metrics.reduce((s,m)=>s+milli(d[m.key]),0)!==milli(r.score)){excluded++;continue}
   const id=r.song_id.toLowerCase();if(!groups.has(id))groups.set(id,[]);groups.get(id).push(r);reference++;
  }
  const songs=[...groups].map(([id,rs])=>{
