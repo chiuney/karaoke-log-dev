@@ -238,7 +238,10 @@ function ownerCrossAnalysis(input){
   const id=r.song_id.toLowerCase();if(!groups.has(id))groups.set(id,[]);groups.get(id).push(r);reference++;
  }
  const songs=[...groups].map(([id,rs])=>{
-  const label=rs.slice().sort((a,b)=>a.id.localeCompare(b.id))[0];
+  const ordered=rs.slice().sort((a,b)=>a.id.localeCompare(b.id));
+  const exact=r=>r.date_precision==="datetime"&&typeof r.sung_at==="string"&&Number.isFinite(Date.parse(r.sung_at));
+  const latest=ordered.every(exact)?ordered.slice().sort((a,b)=>Date.parse(b.sung_at)-Date.parse(a.sung_at)||a.id.localeCompare(b.id)):null;
+  const label=latest&&(latest.length===1||Date.parse(latest[0].sung_at)>Date.parse(latest[1].sung_at))?latest[0]:ordered[0];
   return {id,title:typeof label.title==="string"?label.title:"",artist:typeof label.artist==="string"?label.artist:"",count:rs.length,values:metrics.map(m=>mean(rs.map(r=>milli(r.scoring_details[m.key])))/(m.max*10))};
  });
  return {reference,excluded,songCount:songs.length,items:metrics.map((m,i)=>({key:m.key,name:m.name,rate:songs.length>=5?mean(songs.map(s=>s.values[i])):null,top:songs.length>=5?songs.filter(s=>s.count>=3).sort((a,b)=>b.values[i]-a.values[i]||b.count-a.count||a.artist.localeCompare(b.artist,"ja")||a.title.localeCompare(b.title,"ja")||a.id.localeCompare(b.id)).slice(0,3).map(s=>({title:s.title,artist:s.artist,count:s.count,rate:s.values[i]})):[]}))};
