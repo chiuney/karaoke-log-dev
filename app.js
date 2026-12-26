@@ -204,13 +204,20 @@ function analysisPicker(scope,selected,options){
  const picker=song?pickerOptions(options,selected):artistPickerOptions(options,selected);
  return "<section class='detail-select analysis-select'><label>"+(song?"曲":"アーティスト")+"を選択</label><div class='custom-select'><button type='button' class='select-trigger' id='songTrigger' aria-expanded='false' aria-controls='analysisPickerMenu'><span class='selected-song'><b>"+rankEscape(title)+"</b>"+subtitle+"</span><span class='trigger-chevron'>⌄</span></button><div class='select-menu' id='analysisPickerMenu'><div class='song-search-wrap'><input id='songSearch' type='search' placeholder='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"' aria-label='"+(song?"曲名・アーティストを検索":"アーティストを検索")+"'><button type='button' id='songSearchClear' class='song-search-clear' aria-label='検索文字を消去' hidden>×</button></div><div id='songOptions'>"+picker+"</div></div></div></section>";
 }
+let ownerCrossInput=null;
+function ownerCrossPanel(){
+ if(guestName!==null)return "";
+ const m=KaraokeAnalysis.ownerCrossAnalysis(ownerCrossInput);
+ const body=!m?"<p class='analysis-note'>未評価：新しい本人データの取得が必要です。</p>":"<p class='analysis-note'>参考：採点版・詳細適合性不明。対象 "+m.reference+"件 / "+m.songCount+"曲、対象外 "+m.excluded+"件</p>"+(m.songCount<5?"<p class='analysis-note'>対象曲が5曲未満のため未評価</p>":m.items.map(i=>"<div class='ana01-item'><b>"+rankEscape(i.name)+" "+i.rate.toFixed(1)+"%</b>"+i.top.map(t=>"<p>"+rankEscape(t.title)+" / "+rankEscape(t.artist)+" "+t.rate.toFixed(1)+"%（"+t.count+"回）</p>").join("")+"</div>").join(""));
+ return "<section class='section ana01'><h2>採点項目の横断分析</h2>"+body+"</section>";
+}
 function detail(){
  if(!analysisScopeFlags[analysisState.scope])analysisState.scope="song";
  const scope=analysisState.scope,op=dashboardCache.detailOptions,s=state.selected||op[0],artistOptions=dashboardCache.analysisArtists;
  const chosenArtist=analysisState.artist;
  const enabledModes=[["all","全曲"],["artist","アーティスト別"],["song","曲別"]].filter(([key])=>analysisScopeFlags[key]);
  const modes=enabledModes.length>1?"<div class='analysis-scope'>"+enabledModes.map(([key,label])=>"<button type='button' data-analysis-scope='"+key+"' aria-pressed='"+(scope===key)+"'>"+label+"</button>").join("")+"</div>":"";
- let html=header("分析")+modes;
+ let html=header("分析")+modes+ownerCrossPanel();
  if(!op.length)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
  if(scope==="song")html+=analysisPicker(scope,s,op);
  else if(scope==="artist")html+=analysisPicker(scope,chosenArtist,artistOptions);
@@ -406,6 +413,7 @@ async function changeVisibility(id){
   const r=allRecords.find(x=>x.recordId===id);
   if(!r||!Number.isInteger(r.version))return;
   const pending={recordId:id},snapshot=allRecords,visible=!r.isVisible;
+  ownerCrossInput=null;
   historyState.pending=pending;historyState.notice="";historyState.error=false;
   if(state.page==="history")render();
   try{
@@ -417,6 +425,7 @@ async function changeVisibility(id){
     allRecords=restored?restored.records:allRecords.map(x=>x.recordId===id?{...x,isVisible:visible,version:nextVersion}:x);
     historyState.pending=null;historyState.swiped=null;historyState.detail=null;
     historyState.notice=r.song+"を"+(visible?"再表示":"非表示")+"しました。";
+    ownerCrossInput=rankingState.owner&&Array.isArray(restored?.ownerInput)?restored.ownerInput:null;
     rebuildDashboard(restored?.model);
     const scroll=window.scrollY;
     renderAtScroll(scroll);
@@ -596,6 +605,7 @@ function rebuildDashboard(serverModel=null){
   if(!state.selected?.records.some(r=>r.recordId===analysisState.record))analysisState.record=null;
 }
 function setRecords(input){
+  ownerCrossInput=null;
   if(guestName!==null)clearRecords();
   const scroll=app.hidden?0:currentScroll();
   guestName=null;
@@ -604,6 +614,7 @@ function setRecords(input){
   rebuildDashboard();renderAtScroll(scroll);
 }
 function clearRecords(){
+  ownerCrossInput=null;
   previewObserver?.disconnect();previewObserver=null;previewOwner=null;
   guestName=null;
   allRecords=[];records=[];hiddenRecords=[];songs=[];artists=[];dashboardCache=null;state.page="home";state.selected=null;
@@ -627,11 +638,13 @@ function setGuestDashboard(payload,preview=null){
   renderAtScroll(0);
 }
 function setOwnerDashboard(payload,uid=null){
+  ownerCrossInput=null;
   if(guestName!==null||(rankingState.owner&&uid&&rankingState.owner!==uid))clearRecords();
   if(uid&&rankingState.owner!==uid){rankingState.owner=uid;rankingState.sort=loadRepertoireSort(uid)}
   const scroll=app.hidden?0:currentScroll();
   const restored=globalThis.KaraokeOwnerProjection.hydrateOwner(payload);
   guestName=null;allRecords=restored.records;
+  ownerCrossInput=uid&&Array.isArray(restored.ownerInput)?restored.ownerInput:null;
   historyState.pending=null;historyState.swiped=null;historyState.detail=null;
   rebuildDashboard(restored.model);renderAtScroll(scroll);
 }
