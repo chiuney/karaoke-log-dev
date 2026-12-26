@@ -88,3 +88,7 @@
 .guest-preview-label small { display:block; color:var(--muted); font-size:12px; }
 .guest-preview-bar button { flex:none; min-height:44px; min-width:64px; width:auto; padding:8px 16px; }
 .guest-preview-content .ranking-sticky { top:calc(env(safe-area-inset-top,0px) + var(--guest-preview-height,52px)); }
+
+.history-view-nav.hidden-history-nav{justify-content:space-between;align-items:center;gap:8px}
+.hidden-history-nav .history-view-trigger{margin-left:0}
+.hidden-history-nav .ranking-info{min-height:44px;font-size:var(--font-caption);flex-shrink:0}
