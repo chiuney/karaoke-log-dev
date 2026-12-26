@@ -217,7 +217,7 @@ function detail(){
  const selection=scope==="song"?{model:s.analysisModel,rows:s.records,avg:s.avg,unique:1,chart:s.chartHtml}:scope==="artist"?dashboardCache.getArtistAnalysis(chosenArtist):dashboardCache.getAllAnalysis();
  if(!selection)return html+"<p class='picker-empty'>表示できる履歴がありません</p>";
  const model=selection.model,rows=selection.rows,one=rows.length===1;
- const primary=one?"<div><small>得点</small><strong>"+fmt(rows[0].score)+"</strong></div>":scope==="song"?"<div><small>最高得点</small><strong>"+fmt(s.max)+"</strong></div><div><small>平均点</small><strong>"+fmt(s.avg)+"</strong></div>":"<div><small>平均点</small><strong>"+fmt(selection.avg)+"</strong></div><div><small>曲数</small><strong>"+selection.unique+"<small style='display:inline'> 曲</small></strong></div>";
+ const primary=one?"<div><small>得点</small><strong>"+fmt(rows[0].score)+"</strong></div>":scope==="song"?"<div><small>最高得点</small><strong>"+fmt(s.max)+"</strong></div><div><small>通算平均点</small><strong>"+fmt(s.avg)+"</strong></div>":"<div><small>通算平均点</small><strong>"+fmt(selection.avg)+"</strong></div><div><small>曲数</small><strong>"+selection.unique+"<small style='display:inline'> 曲</small></strong></div>";
  const unique=one&&scope!=="song"?"<span>曲数 "+selection.unique+"曲</span>":"";
  html+="<section class='detail-summary'><div class='summary-scores"+(one?" analysis-single-score":"")+"'>"+primary+"</div><div class='analysis-summary-meta'><span>歌った回数 "+rows.length+"回</span>"+unique+"</div></section>";
  if(!one)html+="<section class='section'><h2>"+(scope==="song"?"得点推移":"日別平均点")+"</h2>"+(selection.chart||"<p class='analysis-note'>日付のある履歴がありません。</p>")+"</section>";
