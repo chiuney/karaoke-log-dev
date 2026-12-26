@@ -1,7 +1,7 @@
 // Encode record references once; preserve the exact computed model on hydration.
 (function(root){
 "use strict";
-function ownerProjection(records,model){
+function ownerProjection(records,model,ownerInput){
  const refs=new Map(records.map(r=>[r,r.id]));
  function encode(value){
   if(refs.has(value))return {$record:refs.get(value)};
@@ -9,7 +9,7 @@ function ownerProjection(records,model){
   if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,encode(v)]));
   return value;
  }
- return {records,model:encode(model)};
+ return {records,model:encode(model),...(Array.isArray(ownerInput)?{ownerInput}:{})};
 }
 function hydrateOwner(payload){
  const refs=new Map(payload.records.map(r=>[r.id,r]));
@@ -24,7 +24,7 @@ function hydrateOwner(payload){
   }
   return value;
  }
- return {records:payload.records,model:decode(payload.model)};
+ return {records:payload.records,model:decode(payload.model),...(Array.isArray(payload.ownerInput)?{ownerInput:payload.ownerInput}:{})};
 }
 const api={ownerProjection,hydrateOwner};
 if(typeof module!=="undefined")module.exports=api;else root.KaraokeOwnerProjection=api;
