@@ -20,7 +20,8 @@ assert.equal(detail.hidden,true);assert.equal(front["aria-expanded"],"false");as
 assert.equal(front.scrolled,true);assert.equal(calls,0);assert.equal(run("records.length"),1);
 fake.querySelectorAll=()=>[];
 (async()=>{
- await run('changeVisibility("test-id")');assert.equal(calls,1);assert.equal(run("hiddenRecords.length"),1);
+ run('ownerCrossInput=[{id:"private"}]');
+ await run('changeVisibility("test-id")');assert.equal(run("ownerCrossInput"),null);assert.equal(calls,1);assert.equal(run("hiddenRecords.length"),1);
  run('historyState.hidden=true;historyState.detail="test-id";render()');
  assert.match(fake.innerHTML,/data-history-action='test-id'[^>]*>再表示/);
  assert.match(fake.innerHTML,/data-detail-close='test-id'.*閉じる/);
