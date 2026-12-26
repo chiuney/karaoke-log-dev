@@ -52,6 +52,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium
+      - name: Verify PRC synthetic pitch browser behavior
+        run: timeout --signal=KILL 60s node tests/prc-synthetic-browser.cjs
       - name: Render the guest preview with existing CSS
         run: node tests/guest-preview-browser.cjs
       - uses: actions/upload-artifact@v4
