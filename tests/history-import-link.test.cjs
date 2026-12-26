@@ -8,12 +8,12 @@ const fixture=[
 const importClass=/\bhistory-import-link\b/;
 const normalLink=/<a class='account-trigger history-import-link' href='import-unified\.html\?v=8'>採点履歴の取り込み<span aria-hidden='true'>›<\/span><\/a>/;
 function harness(rows=fixture){
- let html='',historyView=null;
+ let html='',historyView=null,info=null,explanation=null;
  const app={
   hidden:false,
   get innerHTML(){return html},
-  set innerHTML(value){html=value;historyView=value.includes('data-history-view')?{}:null},
-  querySelector:sel=>sel==='[data-history-view]'?historyView:null,
+  set innerHTML(value){html=value;historyView=value.includes('data-history-view')?{}:null;info=value.includes("id='hiddenHistoryInfo'")?{expanded:'false',getAttribute(){return this.expanded},setAttribute(_k,v){this.expanded=v}}:null;explanation=info?{hidden:true}:null},
+  querySelector:sel=>sel==='[data-history-view]'?historyView:sel==='#hiddenHistoryInfo'?info:sel==='#hiddenHistoryExplanation'?explanation:null,
   querySelectorAll:()=>[],
   replaceChildren(){this.innerHTML=''}
  };
@@ -32,7 +32,7 @@ function harness(rows=fixture){
   run('setGuestDashboard(payload)');
  }
  owner(rows);
- return {run,owner,guest,html:()=>html,navigate:page=>{ctx.page=page;run('navigateToPage(page)')},toggle:()=>historyView.onclick()};
+ return {run,owner,guest,html:()=>html,navigate:page=>{ctx.page=page;run('navigateToPage(page)')},toggle:()=>historyView.onclick(),info:()=>info,explanation:()=>explanation};
 }
 
 test('owner normal history adds exactly one native link before the existing hidden-history control',()=>{
@@ -46,11 +46,15 @@ test('owner normal history adds exactly one native link before the existing hidd
  assert.match(html,/data-history-front='visible'/);
 });
 
-test('hidden history keeps only the original back control and normal history restores the link',()=>{
+test('hidden history keeps back control and toggles explanation; normal history restores the link',()=>{
  const h=harness();h.navigate('history');h.toggle();
  assert.ok(h.run('historyState.hidden'));
  assert.doesNotMatch(h.html(),importClass);
- assert.match(h.html(),/<div class='history-view-nav'><button type='button' class='account-trigger history-view-trigger' data-history-view>‹ 戻る<\/button><\/div>/);
+ assert.match(h.html(),/<div class='history-view-nav hidden-history-nav'><button type='button' class='account-trigger history-view-trigger' data-history-view>‹ 戻る<\/button><button type='button' class='ranking-info' id='hiddenHistoryInfo' aria-expanded='false' aria-controls='hiddenHistoryExplanation'>非表示について/);
+ assert.match(h.html(),/<p class='ranking-explanation' id='hiddenHistoryExplanation' hidden>非表示にした履歴は通常履歴・集計・分析から除外されます。削除ではなく、再表示できます。<\/p>/);
+ assert.equal(h.explanation().hidden,true);
+ h.info().onclick();assert.equal(h.info().expanded,'true');assert.equal(h.explanation().hidden,false);
+ h.info().onclick();assert.equal(h.info().expanded,'false');assert.equal(h.explanation().hidden,true);
  assert.match(h.html(),/data-history-front='hidden'/);
  h.toggle();
  assert.equal(h.run('historyState.hidden'),false);
@@ -113,6 +117,6 @@ test('login gate and existing settings entry remain separate; app and CSS cache 
  assert.match(html,/<main id="app" class="app-shell" hidden><\/main>/);
  assert.match(html,/<main id="account" class="app-shell settings-shell" hidden>/);
  assert.match(html,/<a class="settings-row" href="import-unified\.html\?v=8">採点履歴の取り込み <span>›<\/span><\/a>/);
- assert.match(html,/auth\.css\?v=ux02-history-import1/);
- assert.match(html,/<script src="app\.js\?v=prc-synthetic-v02"><\/script>/);
+ assert.match(html,/auth\.css\?v=ux05-v1/);
+ assert.match(html,/<script src="app\.js\?v=ux05-v1"><\/script>/);
 });

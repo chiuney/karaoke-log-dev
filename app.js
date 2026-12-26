@@ -372,9 +372,9 @@ function historyPage(){
   const hidden=historyState.hidden,groups=hidden?dashboardCache.hiddenHistory:dashboardCache.history,key=historyOpenKey();
   if(historyState[key]===null&&groups.length)historyState[key]=new Set([groups[0].date]);
   const importLink=guestName===null&&!hidden?"<a class='account-trigger history-import-link' href='import-unified.html?v=8'>採点履歴の取り込み<span aria-hidden='true'>›</span></a>":"";
-  const action="<div class='history-view-nav'>"+importLink+"<button type='button' class='account-trigger history-view-trigger' data-history-view>"+(hidden?"‹ 戻る":"非表示の履歴 ›")+"</button></div>";
+  const action="<div class='history-view-nav"+(hidden?" hidden-history-nav":"")+"'>"+importLink+"<button type='button' class='account-trigger history-view-trigger' data-history-view>"+(hidden?"‹ 戻る":"非表示の履歴 ›")+"</button>"+(hidden?"<button type='button' class='ranking-info' id='hiddenHistoryInfo' aria-expanded='false' aria-controls='hiddenHistoryExplanation'>非表示について <span aria-hidden='true'>ⓘ</span></button>":"")+"</div>";
   const notice="<p id='history-notice' role='status' class='history-notice"+(historyState.error?" is-error":"")+"'>"+escapeHomeText(historyState.notice)+"</p>";
-  return header("カラオケログ")+action+notice+"<section class='history-list'>"+(groups.length?groups.map(g=>{
+  return header("カラオケログ")+action+(hidden?"<p class='ranking-explanation' id='hiddenHistoryExplanation' hidden>非表示にした履歴は通常履歴・集計・分析から除外されます。削除ではなく、再表示できます。</p>":"")+notice+"<section class='history-list'>"+(groups.length?groups.map(g=>{
     const open=historyState[key]?.has(g.date);
     return "<article class='history-card'><button type='button' class='history-day' data-history-toggle='"+escapeHomeText(g.date)+"' aria-expanded='"+Boolean(open)+"'><span class='history-day-label'><b>"+(g.date==="unknown"?"日付不明":escapeHomeText(displayDate(g.date)))+"</b><small>"+g.rows.length+"回</small></span><span class='history-day-score'><small>最高得点</small><strong>"+fmt(g.max)+"</strong></span><span class='history-chevron' aria-hidden='true'>⌄</span></button>"+(open?"<div class='history-rows'>"+g.rows.map(r=>{
       const id=escapeHomeText(r.recordId),revealed=historyState.swiped===r.recordId,working=historyState.pending?.recordId===r.recordId,disabled=!!historyState.pending||!revealed;
@@ -471,6 +471,8 @@ function bindHistory(){
     link.onclick=go;
     link.onkeydown=onActivationKey(()=>go());
   }
+  const info=app.querySelector('#hiddenHistoryInfo'),explanation=app.querySelector('#hiddenHistoryExplanation');
+  if(info&&explanation)info.onclick=()=>{const expanded=info.getAttribute('aria-expanded')==='true';info.setAttribute('aria-expanded',String(!expanded));explanation.hidden=expanded};
   const view=app.querySelector("[data-history-view]");
   if(view)view.onclick=()=>{
     if(!historyState.hidden)rememberPageScroll();
