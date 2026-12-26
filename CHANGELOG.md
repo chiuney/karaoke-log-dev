@@ -15,3 +15,7 @@
 - #32 UX-02 採点履歴の取り込み導線：本人の通常履歴画面に既存の取り込み画面へのリンクを追加。
 
 [PR履歴](https://github.com/chiuney/karaoke-log-dev/pulls?q=is%3Apr+is%3Amerged)
+
+
+## ANA01 候補
+未反映候補：ANA01本人専用横断分析（試験未実施、統合・配備未承認）。
