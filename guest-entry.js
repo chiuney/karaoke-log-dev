@@ -34,7 +34,7 @@ export async function openGuest(token){
   window.KaraokeDashboard.clearRecords();
   if(e.message==='EXPIRED'){try{window.KaraokeRemoveTarget?.(token);sessionStorage.removeItem('karaokeActiveShareV1')}catch{}}
   if(e.message==='PRIVATE'){try{window.KaraokeMarkPrivate?.(token)}catch{}}
-  status.textContent=({PRIVATE:name?'現在非公開です。':'このカラオケログは現在非公開です。',EXPIRED:'この共有リンクは無効になりました。',UNAVAILABLE:'この共有リンクは利用できません。'})[e.message]??(name?'読み込めませんでした。':'カラオケログを読み込めませんでした。');
+  status.textContent=({PRIVATE:name?'現在非公開です。公開されるまでお待ちください。':'このカラオケログは現在非公開です。公開されるまでお待ちください。',EXPIRED:'この共有リンクは無効になりました。共有元に新しいリンクをご確認ください。',UNAVAILABLE:'この共有リンクは利用できません。共有元にリンクをご確認ください。'})[e.message]??(name?'読み込めませんでした。再試行してください。':'カラオケログを読み込めませんでした。再試行してください。');
   retry.hidden=['UNAVAILABLE','EXPIRED'].includes(e.message);retry.onclick=()=>openGuest(token);
  }
 }
