@@ -206,7 +206,7 @@ function analysisPicker(scope,selected,options){
 }
 let ownerCrossInput=null;
 function ownerCrossPanel(){
- if(guestName!==null)return "";
+ if(guestName!==null||!rankingState.owner||previewOwner)return "";
  const m=KaraokeAnalysis.ownerCrossAnalysis(ownerCrossInput);
  const body=!m?"<p class='analysis-note'>未評価：新しい本人データの取得が必要です。</p>":"<p class='analysis-note'>参考：採点版・詳細適合性不明。対象 "+m.reference+"件 / "+m.songCount+"曲、対象外 "+m.excluded+"件</p>"+(m.songCount<5?"<p class='analysis-note'>対象曲が5曲未満のため未評価</p>":m.items.map(i=>"<div class='ana01-item'><b>"+rankEscape(i.name)+" "+i.rate.toFixed(1)+"%</b>"+i.top.map(t=>"<p>"+rankEscape(t.title)+" / "+rankEscape(t.artist)+" "+t.rate.toFixed(1)+"%（"+t.count+"回）</p>").join("")+"</div>").join(""));
  return "<section class='section ana01'><h2>採点項目の横断分析</h2>"+body+"</section>";
