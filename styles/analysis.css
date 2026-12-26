@@ -142,3 +142,7 @@
  .analysis-owner .analysis-metric-result{grid-column:2;grid-row:1 / span 2}
  .analysis-owner .analysis-owner-metric>.analysis-chevron{grid-column:3;grid-row:1 / span 2}
 }
+
+/* ANA01 candidate */
+.ana01-item{padding:var(--space-3);border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ana01-item p{margin:var(--space-1) 0;font-size:var(--font-caption)}
