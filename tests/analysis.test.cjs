@@ -68,3 +68,7 @@ assert.deepEqual(A.daily([row(1,"2026-12-01"),row(2,"2026-12-01",[37,26,9,14,4])
 assert.equal(A.songModel([]).recordCount,0);
 assert.equal(A.aggregate([]).validCount,0);
 console.log("additional regression assertions passed");
+
+// ANA01 absent input must not affect existing song analysis.
+assert.equal(A.ownerCrossAnalysis(null),null);
+assert.equal(A.songModel([row(1,"2026-12-01")]).valid.length,1);
