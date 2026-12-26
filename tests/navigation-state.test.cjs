@@ -161,3 +161,5 @@ test('repertoire ignores late readings after switching to another dataset',async
  h.run('clearRecords()');resolve(new Map([['Station',['ステーション']]]));await flush();
  assert.equal(n['#repertoireRows'].innerHTML,before);assert.equal(h.app.innerHTML,'');
 });
+
+test('generic input and clear purge owner cross-analysis input',()=>{const h=harness();h.run('ownerCrossInput=[{id:"private"}];setRecords(fixture)');assert.equal(h.run('ownerCrossInput'),null);h.run('ownerCrossInput=[{id:"private"}];clearRecords()');assert.equal(h.run('ownerCrossInput'),null)});
