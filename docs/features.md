@@ -1,4 +1,5 @@
 # 現行機能仕様
+非表示履歴に除外と再表示の説明を追加。表示判定は変更しない。
 ログイン画面にサービス目的の説明を表示する。認証条件は変更しない。
 基準main d2ad8d7。根拠: dashboard-core.js、app.js、analysis.js、auth.js、import-unified.html、import-result.html、関連SQL・テスト。
 ## 利用者
