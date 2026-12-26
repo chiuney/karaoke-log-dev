@@ -13,7 +13,11 @@ const handler=runtime.KaraokeOwnerApi.createOwnerHandler({
   const response=await fetch(url+"/rest/v1/rpc/list_my_analysis_snapshot",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:authorization},body:"{}",signal:AbortSignal.timeout(20000)});
   if(response.status===401)throw Error("AUTH_REQUIRED");
   if(response.status===403)throw Error("MEMBERSHIP_REQUIRED");
-  const value=await response.json();
+  const reader=response.body?.getReader();
+  if(!reader)throw Error("INVALID_INPUT");
+  const decoder=new TextDecoder("utf-8",{fatal:true});let bytes=0,body="";
+  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>1100000){await reader.cancel();throw Error("SNAPSHOT_TOO_LARGE")}body+=decoder.decode(value,{stream:true})}body+=decoder.decode()}finally{reader.releaseLock()}
+  const value=JSON.parse(body);
   if(!response.ok){if(value.message==="MEMBERSHIP_REQUIRED"||value.message==="AUTH_REQUIRED")throw Error(value.message);throw Error("DATABASE_REQUEST_FAILED")}
   return value;
  },
