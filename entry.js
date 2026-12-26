@@ -5,7 +5,7 @@ let deleting=false;try{deleting=!!localStorage.getItem('karaokeAccountDeletionV1
 if(!deleting&&(params.has('share')||(!params.has('invite')&&saved))){
  const token=params.has('share')?params.get('share'):saved;
  history.replaceState(null,'',location.pathname+location.search);
- const {openGuest,clearGuest}=await import('./guest-entry.js?v=guest-preview-v04');
+ const {openGuest,clearGuest}=await import('./guest-entry.js?v=ux07-v1');
  configureTargets({guestMode:true,canOwn:false,openGuest,clearGuest});
  // Check membership only; do not start the owner's dashboard or fetch owner records.
  try{
