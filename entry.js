@@ -17,5 +17,5 @@ if(!deleting&&(params.has('share')||(!params.has('invite')&&saved))){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=guest-preview-v04');
+ await import('./auth.js?v=prc-synthetic-v01');
 }

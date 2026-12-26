@@ -541,9 +541,19 @@ function openSongAnalysis(key){
 function bindAnalysisLinks(){
   app.querySelectorAll("[data-open-analysis]").forEach(b=>b.onclick=()=>openSongAnalysis(b.dataset.openAnalysis));
 }
+function syntheticOwnerAllowed(){return guestName===null&&!previewOwner&&!!rankingState.owner&&!!window.KaraokeCanOpenSynthetic?.();}
+window.KaraokeSyntheticOwnerAllowed=syntheticOwnerAllowed;
+function syncSyntheticEntry(){
+  app.querySelector('[data-prc-open]')?.remove();
+  if(!syntheticOwnerAllowed())return;
+  const actions=app.querySelector('.header-actions');if(!actions)return;
+  const b=document.createElement('button');b.type='button';b.dataset.prcOpen='';b.className='header-icon';b.textContent='練習';
+  b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.KaraokeSynthetic?.open(app);};actions.prepend(b);
+}
+window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
 function bindNavigation(){
   app.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>navigateToPage(b.dataset.page));
-  const targets=app.querySelector("[data-targets]");if(targets)targets.onclick=()=>window.KaraokeOpenTargets?.();
+  const targets=app.querySelector("[data-targets]");if(targets)targets.onclick=()=>{window.KaraokeSynthetic?.close();window.KaraokeOpenTargets?.();};
   const settings=app.querySelector("[data-account]");
   if(settings)settings.onclick=()=>window.KaraokeOpenSettings?.();
 }
@@ -554,6 +564,7 @@ function renderAtScroll(scroll){
 function previewBar(){return "<div class='guest-preview-bar'><div class='guest-preview-label' tabindex='-1'><svg viewBox='0 0 24 24' width='20' height='20' stroke='currentColor' fill='none' stroke-width='1.6' aria-hidden='true'><path d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/><circle cx='12' cy='12' r='3'/></svg><div><strong>ゲスト表示中</strong>"+(previewOwner.isPublic?"":"<small>公開した場合の表示</small>")+"</div></div><button class='auth-action' type='button' data-preview-exit>終了</button></div>"}
 let previewObserver=null;
 function render(){
+  window.KaraokeSynthetic?.close();
   activeAnalysisPicker=null;
   previewObserver?.disconnect();previewObserver=null;
   app.innerHTML="<div class='content"+(previewOwner?" guest-preview-content":"")+"'>"+(previewOwner?previewBar():"")+renderPageContent()+"</div>"+nav();
@@ -563,7 +574,7 @@ function render(){
     measure();if(bar&&typeof ResizeObserver!=="undefined"){previewObserver=new ResizeObserver(measure);previewObserver.observe(bar)}
     const exit=app.querySelector("[data-preview-exit]");if(exit)exit.onclick=()=>window.KaraokeCloseGuestPreview?.();
   }
-  bindNavigation();bindAnalysisLinks();
+  syncSyntheticEntry();bindNavigation();bindAnalysisLinks();
   bindRanking();bindChart();bindHome();bindHistory();bindAnalysis();
 }
 // The RPC returns registration order (newest-first for the initial import).
@@ -604,6 +615,7 @@ function setRecords(input){
   rebuildDashboard();renderAtScroll(scroll);
 }
 function clearRecords(){
+  window.KaraokeSynthetic?.close();
   previewObserver?.disconnect();previewObserver=null;previewOwner=null;
   guestName=null;
   allRecords=[];records=[];hiddenRecords=[];songs=[];artists=[];dashboardCache=null;state.page="home";state.selected=null;
