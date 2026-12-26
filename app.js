@@ -541,13 +541,14 @@ function openSongAnalysis(key){
 function bindAnalysisLinks(){
   app.querySelectorAll("[data-open-analysis]").forEach(b=>b.onclick=()=>openSongAnalysis(b.dataset.openAnalysis));
 }
+function syntheticOwnerAllowed(){return guestName===null&&!previewOwner&&!!rankingState.owner&&!!window.KaraokeCanOpenSynthetic?.();}
+window.KaraokeSyntheticOwnerAllowed=syntheticOwnerAllowed;
 function syncSyntheticEntry(){
   app.querySelector('[data-prc-open]')?.remove();
-  const allowed=()=>guestName===null&&!previewOwner&&!!rankingState.owner&&!!window.KaraokeCanOpenSynthetic?.();
-  if(!allowed())return;
+  if(!syntheticOwnerAllowed())return;
   const actions=app.querySelector('.header-actions');if(!actions)return;
   const b=document.createElement('button');b.type='button';b.dataset.prcOpen='';b.className='header-icon';b.textContent='練習';
-  b.onclick=()=>{if(b.isConnected&&allowed())window.KaraokeSynthetic?.open(app,allowed);};actions.prepend(b);
+  b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.KaraokeSynthetic?.open(app);};actions.prepend(b);
 }
 window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
 function bindNavigation(){
