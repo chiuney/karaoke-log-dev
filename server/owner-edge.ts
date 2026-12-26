@@ -9,6 +9,14 @@ if(!url||!key)throw Error("SERVER_CONFIGURATION");
 const handler=runtime.KaraokeOwnerApi.createOwnerHandler({
  core:runtime.KaraokeDashboardCore,analysis:runtime.KaraokeAnalysis,projection:runtime.KaraokeOwnerProjection,
  origin:"https://chiuney.github.io",
+ async readSnapshot(authorization:string){
+  const response=await fetch(url+"/rest/v1/rpc/list_my_analysis_snapshot",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:authorization},body:"{}",signal:AbortSignal.timeout(20000)});
+  if(response.status===401)throw Error("AUTH_REQUIRED");
+  if(response.status===403)throw Error("MEMBERSHIP_REQUIRED");
+  const value=await response.json();
+  if(!response.ok){if(value.message==="MEMBERSHIP_REQUIRED"||value.message==="AUTH_REQUIRED")throw Error(value.message);throw Error("DATABASE_REQUEST_FAILED")}
+  return value;
+ },
  async readRecords(authorization:string){
   const rows=[];let after=0;
   const signal=AbortSignal.timeout(20000);
