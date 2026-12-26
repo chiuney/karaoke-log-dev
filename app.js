@@ -208,7 +208,7 @@ let ownerCrossInput=null,ownerCrossAuthorized=false;
 function ownerCrossPanel(){
  if(guestName!==null||!ownerCrossAuthorized||previewOwner)return "";
  const m=KaraokeAnalysis.ownerCrossAnalysis(ownerCrossInput);
- const body=!m?"<p class='analysis-note'>未評価：新しい本人データの取得が必要です。</p>":"<p class='analysis-note'>参考：採点版・詳細適合性不明。対象 "+m.reference+"件 / "+m.songCount+"曲、対象外 "+m.excluded+"件</p>"+(m.songCount<5?"<p class='analysis-note'>対象曲が5曲未満のため未評価</p>":m.items.map(i=>"<div class='ana01-item'><b>"+rankEscape(i.name)+" "+i.rate.toFixed(1)+"%</b>"+i.top.map(t=>"<p>"+rankEscape(t.title)+" / "+rankEscape(t.artist)+" "+t.rate.toFixed(1)+"%（"+t.count+"回）</p>").join("")+"</div>").join(""));
+ const body=!m?"<p class='analysis-note'>未評価：本人データの完全性を確認できていません。</p>":"<p class='analysis-note'>参考：採点版・詳細適合性不明。対象 "+m.reference+"件 / "+m.songCount+"曲、対象外 "+m.excluded+"件</p>"+(m.songCount<5?"<p class='analysis-note'>対象曲が5曲未満のため未評価</p>":m.items.map(i=>"<div class='ana01-item'><b>"+rankEscape(i.name)+" "+i.rate.toFixed(1)+"%</b>"+i.top.map(t=>"<p>"+rankEscape(t.title)+" / "+rankEscape(t.artist)+" "+t.rate.toFixed(1)+"%（"+t.count+"回）</p>").join("")+"</div>").join(""));
  return "<section class='section ana01'><h2>採点項目の横断分析</h2>"+body+"</section>";
 }
 function detail(){
@@ -425,7 +425,7 @@ async function changeVisibility(id){
     allRecords=restored?restored.records:allRecords.map(x=>x.recordId===id?{...x,isVisible:visible,version:nextVersion}:x);
     historyState.pending=null;historyState.swiped=null;historyState.detail=null;
     historyState.notice=r.song+"を"+(visible?"再表示":"非表示")+"しました。";
-    ownerCrossInput=ownerCrossAuthorized&&Array.isArray(restored?.ownerInput)?restored.ownerInput:null;
+    ownerCrossInput=ownerCrossAuthorized&&result.payload?.ownerInputComplete===true&&Array.isArray(restored?.ownerInput)?restored.ownerInput:null;
     rebuildDashboard(restored?.model);
     const scroll=window.scrollY;
     renderAtScroll(scroll);
@@ -645,7 +645,7 @@ function setOwnerDashboard(payload,uid=null){
   const restored=globalThis.KaraokeOwnerProjection.hydrateOwner(payload);
   guestName=null;allRecords=restored.records;
   ownerCrossAuthorized=typeof uid==='string'&&uid.length>0;
-  ownerCrossInput=ownerCrossAuthorized&&Array.isArray(restored.ownerInput)?restored.ownerInput:null;
+  ownerCrossInput=ownerCrossAuthorized&&payload.ownerInputComplete===true&&Array.isArray(restored.ownerInput)?restored.ownerInput:null;
   historyState.pending=null;historyState.swiped=null;historyState.detail=null;
   rebuildDashboard(restored.model);renderAtScroll(scroll);
 }
