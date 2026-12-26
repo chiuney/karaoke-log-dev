@@ -18,3 +18,5 @@ test('guest projection is an explicit allowlist, including populated and empty d
   assert.equal(result.songs.reduce((sum,s)=>sum+s.count,0),n);
  }
 });
+
+test('owner input never enters guest projection',()=>{const rows=[{id:'PRIVATE-ID',song_id:'PRIVATE-SONG',title:'Song',artist:'Artist',score:80,is_visible:true,registration_no:1}];const owner=core.ownerAnalysisInput(rows);assert.equal(owner[0].song_id,'PRIVATE-SONG');const guest=guestProjection(core.computeRecords(core.adaptRecords(rows),analysis));assert.doesNotMatch(JSON.stringify(guest),/PRIVATE-|ownerInput|song_id/)});
