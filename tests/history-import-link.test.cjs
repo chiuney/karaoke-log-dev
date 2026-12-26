@@ -118,5 +118,5 @@ test('login gate and existing settings entry remain separate; app and CSS cache 
  assert.match(html,/<main id="account" class="app-shell settings-shell" hidden>/);
  assert.match(html,/<a class="settings-row" href="import-unified\.html\?v=8">採点履歴の取り込み <span>›<\/span><\/a>/);
  assert.match(html,/auth\.css\?v=ux04-layout-v2/);
- assert.match(html,/<script src="app\.js\?v=ux10-v1"><\/script>/);
+ assert.match(html,/<script src="app\.js\?v=ux10-v2"><\/script>/);
 });
