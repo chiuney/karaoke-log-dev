@@ -12,7 +12,7 @@ function createOwnerHandler({readRecords,core,analysis,projection,origin}){
    const rows=await readRecords(auth);
    if(!Array.isArray(rows))throw Error("INVALID_INPUT");
    const records=core.adaptRecords(rows);
-   return reply(200,projection.ownerProjection(records,core.computeRecords(records,analysis)));
+   return reply(200,projection.ownerProjection(records,core.computeRecords(records,analysis),core.ownerAnalysisInput(rows)));
   }catch(e){
    if(e.message==="AUTH_REQUIRED")return reply(401,{error:"AUTH_REQUIRED"});
    if(e.message==="MEMBERSHIP_REQUIRED")return reply(403,{error:"MEMBERSHIP_REQUIRED"});
