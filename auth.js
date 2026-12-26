@@ -49,6 +49,7 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   if(heading)heading.textContent=registering?'新規登録':'ログイン';
   el('login').textContent=registering?'Googleで登録':'Googleでログイン';
   el('auth-status').textContent=registering&&message==='Googleアカウントでログインしてください'?'Googleアカウントで利用を開始できます。':message;
+  if(login)el('auth-status').textContent+='\nJOYSOUNDの採点履歴を記録・分析する招待制サービスです。';
   el('login').hidden=!login;el('login').disabled=!login;
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
