@@ -1,6 +1,8 @@
 [hidden]{display:none!important}
 .auth-card{margin-top:var(--space-section);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-card);background:var(--card);display:grid;gap:var(--space-2)}
 .auth-card p,#account-status{margin:0;color:var(--muted);font-size:var(--font-body);overflow-wrap:anywhere}
+#gate #auth-service-description{font-size:var(--font-caption);line-height:1.65;margin-top:12px;padding-top:4px}
+#gate .auth-card:has(#login[hidden]) #auth-service-description{display:none}
 .auth-primary,.auth-action,.account-trigger{font:inherit;cursor:pointer;min-height:var(--control-height);border:1px solid var(--line);border-radius:var(--radius-control);padding:8px 12px;background:var(--card);color:var(--accent);text-align:center;text-decoration:none}
 .auth-primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:var(--font-semibold)}
 .auth-primary:disabled,.auth-action:disabled{opacity:.5;cursor:default}

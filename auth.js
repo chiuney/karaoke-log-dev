@@ -49,7 +49,7 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   if(heading)heading.textContent=registering?'新規登録':'ログイン';
   el('login').textContent=registering?'Googleで登録':'Googleでログイン';
   el('auth-status').textContent=registering&&message==='Googleアカウントでログインしてください'?'Googleアカウントで利用を開始できます。':message;
-  if(login)el('auth-status').textContent+='\nJOYSOUNDの採点履歴を記録・分析する招待制サービスです。';
+  el('auth-service-description').hidden=!login;
   el('login').hidden=!login;el('login').disabled=!login;
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
@@ -297,7 +297,7 @@ el('login').onclick=async()=>{
   try{
     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:appUrl}});
     if(error)throw error;
-  }catch(e){el('auth-status').textContent='ログインできませんでした。再試行してください。';el('login').disabled=false}
+  }catch(e){el('auth-service-description').hidden=true;el('auth-status').textContent='ログインできませんでした。再試行してください。';el('login').disabled=false}
 };
 async function logout(){
   const button=ready?el('logout'):el('gate-logout');
@@ -307,7 +307,7 @@ async function logout(){
     if(error)throw error;
     invalidateSession(null);
     showGate('Googleアカウントでログインしてください',{login:true});
-  }catch(e){(ready?el('account-status'):el('auth-status')).textContent='ログアウトできませんでした。再試行してください。'}
+  }catch(e){if(!ready)el('auth-service-description').hidden=true;(ready?el('account-status'):el('auth-status')).textContent='ログアウトできませんでした。再試行してください。'}
   finally{button.disabled=false}
 }
 el('logout').onclick=logout;el('gate-logout').onclick=logout;
@@ -321,7 +321,7 @@ el('redeem').onclick=async()=>{
     if(g!==generation)return;
     sessionStorage.removeItem(inviteKey);
     await resume();
-  }catch(e){if(g===generation)el('auth-status').textContent=e.message==='INVITE_INVALID'?'招待リンクが無効か、有効期限が切れています。':'招待を使用できませんでした。'}
+  }catch(e){if(g===generation){el('auth-service-description').hidden=true;el('auth-status').textContent=e.message==='INVITE_INVALID'?'招待リンクが無効か、有効期限が切れています。':'招待を使用できませんでした。'}}
   finally{el('redeem').disabled=false}
 };
 el('issue').onclick=async()=>{

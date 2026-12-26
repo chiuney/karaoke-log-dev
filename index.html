@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケログ</title>
   <link rel="stylesheet" href="styles.css?v=guest-home-v14" />
-  <link rel="stylesheet" href="auth.css?v=ux05-v1" />
+  <link rel="stylesheet" href="auth.css?v=ux04-layout-v2" />
   <link rel="stylesheet" href="prc-synthetic.css?v=1" />
 </head>
 <body>
@@ -21,6 +21,7 @@
         <p id="auth-status" role="status">ログイン状態を確認中…</p>
         <section id="onboarding" hidden class="settings-detail"><label>表示名<input id="onboarding-name" type="text" placeholder="10文字以内で入力" autocomplete="off"></label><span id="onboarding-count" class="share-count">0/10</span><p id="onboarding-error" role="status"></p><button id="onboarding-save" class="auth-primary" type="button" disabled>はじめる</button><p id="onboarding-private" class="share-help">カラオケログは初期状態では非公開です。</p></section>
         <button id="login" class="auth-primary" type="button" disabled>Googleでログイン</button>
+        <p id="auth-service-description" hidden>JOYSOUNDの採点履歴を記録・分析する招待制サービスです。</p>
         <button id="redeem" class="auth-primary" type="button" hidden>招待を使用する</button>
         <button id="gate-targets" class="auth-action" type="button" hidden>カラオケログを切り替え</button>
         <button id="retry" class="auth-action" type="button" hidden>再試行</button>
@@ -74,7 +75,7 @@
   <script src="prc-synthetic.js?v=2"></script>
   <script src="app.js?v=ux08-v1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=ux07-v1"></script>
+  <script type="module" src="entry.js?v=ux04-layout-v2"></script>
 </body>
 </html>
 
