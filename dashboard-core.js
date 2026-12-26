@@ -32,6 +32,11 @@ function adaptRecords(input){
 function computeRecords(records,analysis){records=records.filter(r=>r.isVisible);const songs=[...groupBy(records,analysisKey).values()].map(rs=>rankStats({artist:rs[0].artist,song:rs[0].song,records:rs,max:Math.max(...rs.map(r=>r.score))}));return {home:homeData(records),songs:songs.map(s=>({...s,analysisModel:analysis.songModel(s.records)})),artists:[...groupBy(records,r=>r.artist).values()].map(rs=>rankStats({artist:rs[0].artist,records:rs,max:Math.max(...rs.map(r=>r.score))}))};}
 const analysisKey=s=>JSON.stringify([s.artist,s.song]);
 
-const api={adaptRecords,computeRecords,homeData,rankStats,rankItems,groupBy,bestDate,hasExactDate,compareRecordDate,averageScore,compareHomeSongNames,analysisKey};
+// Separate owner-only input; never attach to legacy records or guest models.
+function ownerAnalysisInput(rows){
+ const keys=["id","song_id","is_visible","title","artist","score","scoring_method","detail_status","date_precision","sung_at","sung_date","sung_month","source_order","order_confidence","registration_no"];
+ return rows.map(r=>({...Object.fromEntries(keys.map(k=>[k,r[k]??null])),scoring_details:r.scoring_details==null?null:Object.fromEntries(["pitch","stability","long_tone","dynamics","technique"].map(k=>[k,r.scoring_details[k]??null])),scoring_version:null,detail_compatibility:null}));
+}
+const api={ownerAnalysisInput,adaptRecords,computeRecords,homeData,rankStats,rankItems,groupBy,bestDate,hasExactDate,compareRecordDate,averageScore,compareHomeSongNames,analysisKey};
 if(typeof module!=="undefined")module.exports=api;else root.KaraokeDashboardCore=api;
 })(globalThis);
