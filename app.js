@@ -379,7 +379,7 @@ function historyOpenKey(){return historyState.hidden?"hiddenOpen":"open"}
 function historyPage(){
   const hidden=historyState.hidden,groups=hidden?dashboardCache.hiddenHistory:dashboardCache.history,key=historyOpenKey();
   if(historyState[key]===null&&groups.length)historyState[key]=new Set([groups[0].date]);
-  const importLink=guestName===null&&!hidden?"<a class='account-trigger history-import-link' href='import-unified.html?v=8'>採点履歴の取り込み<span aria-hidden='true'>›</span></a>":"";
+  const importLink=guestName===null&&!hidden&&(!window.KaraokeCanUseFeature||window.KaraokeCanUseFeature('score_import'))?"<a class='account-trigger history-import-link' href='import-unified.html?v=8'>採点履歴の取り込み<span aria-hidden='true'>›</span></a>":"";
   const action="<div class='history-view-nav"+(hidden?" hidden-history-nav":"")+"'>"+importLink+"<button type='button' class='account-trigger history-view-trigger' data-history-view>"+(hidden?"‹ 戻る":"非表示の履歴 ›")+"</button>"+(hidden?"<button type='button' class='ranking-info' id='hiddenHistoryInfo' aria-expanded='false' aria-controls='hiddenHistoryExplanation'>非表示について <span aria-hidden='true'>ⓘ</span></button>":"")+"</div>";
   const notice="<p id='history-notice' role='status' class='history-notice"+(historyState.error?" is-error":"")+"'>"+escapeHomeText(historyState.notice)+"</p>";
   return header("カラオケログ")+action+(hidden?"<p class='ranking-explanation' id='hiddenHistoryExplanation' hidden>非表示にした履歴は通常履歴・集計・分析から除外されます。削除ではなく、再表示できます。</p>":"")+notice+"<section class='history-list'>"+(groups.length?groups.map(g=>{

@@ -29,7 +29,7 @@ const root=path.resolve(__dirname,'..'),mime={'.js':'text/javascript','.html':'t
     if(u.origin===base){
      if(u.pathname.startsWith('/fixture-rpc/')){
       const name=u.pathname.split('/').at(-1);requests.push(name);
-      return route.fulfill({json:{data:name==='get_my_features'?['home','repertoire','analysis','history']:{display_name:'テスト'},error:null}});
+      return route.fulfill({json:{data:name==='get_my_features'?['home','repertoire','analysis','history','score_import','guest_share']:{display_name:'テスト'},error:null}});
      }
      return route.continue();
     }
@@ -72,7 +72,7 @@ const root=path.resolve(__dirname,'..'),mime={'.js':'text/javascript','.html':'t
    assert.equal(await page.locator('#repeat').isVisible(),false);
    await page.locator('#back').click();
    await page.locator('#repeat').waitFor({state:'visible'});
-   assert.deepEqual(requests.slice(before),[],'no RPC, import execution or external requests caused by navigation');
+   assert.deepEqual(requests.slice(before),['get_my_features'],'only feature permission lookup caused by navigation');
    assert.deepEqual(errors,[]);
    await context.close();
   }

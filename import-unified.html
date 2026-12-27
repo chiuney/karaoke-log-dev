@@ -67,7 +67,8 @@
 <body>
 <main class="import-shell settings-shell">
 <header class="settings-heading"><a class="header-icon" href="./" aria-label="カラオケログへ戻る">‹</a><h1>採点履歴の取り込み</h1></header>
-<div id="repeat">
+<p id="access-status" role="status">利用権限を確認中…</p>
+<div id="repeat" hidden>
 <section class="settings-card settings-detail" aria-labelledby="repeat-title">
 <h2 id="repeat-title">採点履歴を更新する</h2>
 <ol class="guide-list">
@@ -267,15 +268,17 @@ el('issue-confirm').onclick=async()=>{
   }catch(e){message(status,'コードを発行できませんでした。通信状態を確認して再試行してください。',true)}
   finally{issuing=false;updateControls()}
 };
-if(first)showStep(1);
 try{
   const {data,error}=await s.auth.getSession();
   if(error)throw error;
-  authenticated=Boolean(data.session);
+  if(!data.session)throw Error('LOGIN_REQUIRED');
+  const permission=await s.rpc('get_my_features');
+  if(permission.error||!Array.isArray(permission.data)||!permission.data.includes('score_import'))throw Error('FEATURE_UNAVAILABLE');
+  authenticated=true;el('access-status').hidden=true;el('repeat').hidden=false;
   message(status,authenticated?'':'カラオケログでログインしてください。',!authenticated);
   progressKey='karaokeImportGuide:'+ (data.session?.user.id||'guest');
   if(first){let saved=1;try{saved=Number(sessionStorage.getItem(progressKey))||1}catch{}showStep(saved)}
-}catch{message(status,'ログイン状態を確認できませんでした。画面を再読み込みしてください。',true)}
+}catch{authenticated=false;el('repeat').hidden=true;el('guide').hidden=true;el('access-status').textContent='現在、採点履歴の取り込みは利用できません。';}
 updateControls();
 
 async function transfer(token,url,key){return (async()=>{
