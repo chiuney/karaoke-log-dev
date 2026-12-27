@@ -10,8 +10,10 @@ const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
-window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden);
+let enabledFeatures=new Set();
+window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden&&enabledFeatures.has('singing_practice'));
 function invalidateSession(uid){
+  enabledFeatures.clear();
   window.KaraokeSynthetic?.close();
   sessionRevision++;
   generation++;
@@ -36,6 +38,7 @@ function closeAccount(){
   if(el('settings-confirm').open)el('settings-confirm').close();
   for(const [id,timer] of feedbackTimers){clearTimeout(timer);el(id).textContent=feedbackLabels[id]}feedbackTimers.clear();
   el('invite-issued').hidden=true;el('invite-terms').hidden=true;el('issue').textContent='招待リンクを発行';el('issue').classList.remove('invite-secondary');
+  el('settings-features').hidden=true;el('feature-settings-list').textContent='';
   el('settings-development').hidden=true;el('settings-development').querySelectorAll('details[open]').forEach(d=>d.open=false);
   shareRevision++;previewActive=false;settingsSession=null;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
   el('invite-link').value='';el('share-link').value='';el('share-name').value='';
@@ -43,6 +46,7 @@ function closeAccount(){
   el('account-status').textContent='';
 }
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
+  enabledFeatures.clear();
   ready=false;observedMarker=null;el('onboarding').hidden=true;el('onboarding-name').value='';closeAccount();window.KaraokeDashboard.clearRecords();
   app.hidden=true;gate.hidden=false;
   const registering=login&&!!sessionStorage.getItem(inviteKey);
@@ -114,6 +118,10 @@ async function refresh(session){
       try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
     }
     if(g!==generation)return;
+    let features=[];
+    try{const result=await rpc('get_my_features');if(Array.isArray(result))features=result;}catch{ /* Unavailable feature configuration fails closed. */ }
+    if(g!==generation)return;
+    enabledFeatures=new Set(features);
     window.KaraokeDashboard.setOwnerDashboard(payload,uid);
     gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
   }catch(e){
@@ -188,10 +196,10 @@ async function loadShare(){
 }
 function developmentAllowed(){return Boolean(ready&&currentUser&&settingsOpen&&!loadingUser&&!previewActive&&!dialog.hidden&&!el('issue').hidden)}
 function renderSettings(page){
- if(page==='development'&&!developmentAllowed())page='menu';
- settingsPage=page;el('settings-title').textContent=({menu:'設定',name:'表示名',share:'共有設定',invite:'招待リンクを発行',development:'開発管理',deletion:'アカウント削除'})[page];
- for(const [p,id] of Object.entries({menu:'settings-menu',name:'settings-name',share:'share-settings',invite:'settings-invite',development:'settings-development',deletion:'settings-deletion'}))el(id).hidden=p!==page;
- el('admin-menu').hidden=el('issue').hidden;el('settings-development-entry').hidden=!developmentAllowed();status('');window.scrollTo(0,0);if(page==='deletion')loadDeletion();
+ if((page==='development'||page==='features')&&!developmentAllowed())page='menu';
+ settingsPage=page;el('settings-title').textContent=({menu:'設定',name:'表示名',share:'共有設定',invite:'招待リンクを発行',development:'開発管理',features:'機能公開設定',deletion:'アカウント削除'})[page];
+ for(const [p,id] of Object.entries({menu:'settings-menu',name:'settings-name',share:'share-settings',invite:'settings-invite',development:'settings-development',features:'settings-features',deletion:'settings-deletion'}))el(id).hidden=p!==page;
+ el('admin-menu').hidden=el('issue').hidden;el('settings-development-entry').hidden=!developmentAllowed();el('settings-features-entry').hidden=!developmentAllowed();status('');window.scrollTo(0,0);if(page==='deletion')loadDeletion();if(page==='features')loadFeatureSettings();
 }
 let confirmationPending=false;
 function confirmSetting(title,message,action){
@@ -214,7 +222,7 @@ function feedback(id,message,normal){
 function dirtyName(){return settingsPage==='name'&&savedShare&&el('share-name').value.trim()!==(savedShare.display_name??'')}
 function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll);setTimeout(checkDirty,0)}
 window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;window.KaraokeSynthetic?.close();settingsScroll=window.scrollY;settingsOpen=true;settingsSession=String(Date.now())+Math.random();app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
-for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;if(page==='development'&&!developmentAllowed())return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&page!=='development'&&!savedShare)loadShare()};
+for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;if((page==='development'||page==='features')&&!developmentAllowed())return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&page!=='development'&&!savedShare)loadShare()};
 function enterPreview(push=true){
  if(!ready||!currentUser||!settingsOpen||settingsPage!=='share'||!savedShare||previewActive||loadingUser||visibilityWriting||shareBusy||confirmationPending||deletionBusy)return;
  previewScroll=window.scrollY;
@@ -386,7 +394,7 @@ async function loadDeletion(){
 function openDeletionOnly(){
  generation++;ready=false;window.KaraokeDashboard.clearRecords();app.hidden=true;gate.hidden=true;dialog.hidden=false;settingsOpen=true;
  settingsPage='deletion';el('settings-title').textContent='アカウント削除';
- for(const id of ['settings-menu','settings-name','share-settings','settings-invite','settings-development'])el(id).hidden=true;
+ for(const id of ['settings-menu','settings-name','share-settings','settings-invite','settings-development','settings-features'])el(id).hidden=true;
  el('settings-deletion').hidden=false;status('');
 }
 el('deletion-reauth').onclick=async()=>{
@@ -470,3 +478,53 @@ el('deletion-done').onclick=async()=>{
  if(deletionBusy)return;deletionBusy=true;
  try{const {data}=await client.auth.getSession();if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');const profile=await rpc('get_my_profile');if(typeof profile?.display_name!=='string'||!profile.display_name.trim())throw Error('DISPLAY_NAME_REQUIRED');currentUser=d.uid;savedShare=profile;clearDeletion();await loadDeletion();el('close-account').hidden=false;el('close-account').onclick=()=>location.replace(appUrl)}catch{showRecoveredDeletion();status('ログイン状態を確認できませんでした。再試行してください。')}finally{deletionBusy=false}
 };
+
+const featureLabels={dev:'開発中（管理者のみ）',beta:'限定公開',public:'正式公開',off:'停止中'};
+let featureSettingsRevision=0;
+async function loadFeatureSettings(){
+ const rev=++featureSettingsRevision,uid=currentUser,host=el('feature-settings-list'),msg=el('feature-settings-status');
+ host.replaceChildren();msg.textContent='確認中…';
+ const valid=()=>rev===featureSettingsRevision&&uid===currentUser&&settingsPage==='features'&&developmentAllowed();
+ try{
+  const rows=await rpc('list_feature_flags');
+  if(!valid())return;
+  if(!Array.isArray(rows))throw Error('INVALID_RESPONSE');
+  msg.textContent='';
+  for(const row of rows){
+   const label=document.createElement('label');label.textContent=row.display_name;
+   const select=document.createElement('select');
+   for(const [value,name] of Object.entries(featureLabels)){const opt=document.createElement('option');opt.value=value;opt.textContent=name;select.append(opt);}
+   select.value=row.release_status;label.append(select);host.append(label);
+   const save=document.createElement('button');save.type='button';save.className='auth-action';save.textContent='保存';host.append(save);
+   const grants=document.createElement('div');host.append(grants);
+   const grantTitle=document.createElement('p');grantTitle.textContent='限定公開対象者';grants.append(grantTitle);
+   const target=document.createElement('input');target.type='text';target.placeholder='利用者ID（UUID）';target.setAttribute('aria-label','限定公開する利用者ID');grants.append(target);
+   const add=document.createElement('button');add.type='button';add.className='auth-action';add.textContent='追加';grants.append(add);
+   add.onclick=async()=>{if(!valid()||add.disabled)return;const id=target.value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){msg.textContent='利用者IDを確認してください。';return;}add.disabled=true;try{await rpc('grant_feature_access',{p_key:row.feature_key,p_user:id});if(valid())await loadFeatureSettings();}catch{if(valid())msg.textContent='追加できませんでした。';}finally{add.disabled=false;}};
+   try{
+    const members=await rpc('list_feature_grants',{p_key:row.feature_key});
+    if(!valid())return;
+    for(const member of members){
+     const item=document.createElement('p');item.textContent=member.user_id+' ';
+     const remove=document.createElement('button');remove.type='button';remove.className='auth-action';remove.textContent='解除';item.append(remove);grants.append(item);
+     remove.onclick=async()=>{if(!valid()||remove.disabled)return;remove.disabled=true;try{await rpc('revoke_feature_access',{p_key:row.feature_key,p_user:member.user_id});if(valid())await loadFeatureSettings();}catch{if(valid())msg.textContent='解除できませんでした。';}finally{remove.disabled=false;}};
+    }
+   }catch{if(valid())msg.textContent='限定公開対象者を取得できませんでした。';}
+   save.onclick=async()=>{
+    if(!valid()||save.disabled)return;
+    const next=select.value;if(next===row.release_status)return;
+    save.disabled=true;select.disabled=true;
+    try{
+     if(['public','off'].includes(next)&&!await confirmSetting('公開状態の変更',row.display_name+'を'+featureLabels[next]+'に変更します。','変更する'))return;
+     if(!valid())return;
+     await rpc('set_feature_status',{p_key:row.feature_key,p_status:next});
+     if(!valid())return;
+     enabledFeatures.clear();
+     try{const f=await rpc('get_my_features');if(valid()&&Array.isArray(f))enabledFeatures=new Set(f);}catch{}
+     if(valid())await loadFeatureSettings();
+    }catch{if(valid())msg.textContent='変更できませんでした。再試行してください。';}
+    finally{save.disabled=false;select.disabled=false;}
+   };
+  }
+ }catch{if(valid())msg.textContent='公開設定を取得できませんでした。';}
+}
