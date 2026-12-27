@@ -94,3 +94,37 @@
 .history-view-nav.hidden-history-nav{justify-content:space-between;align-items:center;gap:8px}
 .hidden-history-nav .history-view-trigger{margin-left:0}
 .hidden-history-nav .ranking-info{min-height:44px;font-size:var(--font-caption);flex-shrink:0}
+
+/* Administrator development overview, scoped to its read-only settings page. */
+#settings-development{padding-bottom:16px;overflow-wrap:anywhere}
+#settings-development .dev-updated{color:var(--muted);font-size:12px;margin:14px 0}
+#settings-development .dev-overview{padding:14px}
+#settings-development .dev-overview h2{margin:0 0 12px;font-size:15px;color:var(--ink)}
+#settings-development .dev-cycle{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:3px;align-items:center;text-align:center}
+#settings-development .dev-cycle span{background:var(--surface-accent);color:var(--accent);border-radius:8px;padding:9px 3px;font-size:12px;font-weight:600;min-width:0;line-height:1.35}
+#settings-development .dev-cycle i{color:var(--muted);font-style:normal}
+#settings-development .dev-loop{font-size:12px;text-align:center;color:var(--muted);margin:9px 0 0}
+#settings-development .dev-legend{display:flex;flex-wrap:wrap;gap:6px;margin:13px 0 8px}
+#settings-development .dev-status{font-size:11px;font-weight:600;border-radius:20px;padding:4px 8px;white-space:nowrap;line-height:1.2}
+#settings-development .dev-done{background:#e4f2e9;color:#276049}
+#settings-development .dev-partial{background:#fff0d7;color:#79520c}
+#settings-development .dev-candidate{background:#e6edf7;color:#305983}
+#settings-development .dev-plan{background:#edf0ed;color:#53635c}
+#settings-development .dev-phase h2{font-size:17px;color:var(--ink);margin:18px 0 3px}
+#settings-development .dev-phase-sub{font-size:12px;color:var(--muted);margin:0 0 9px}
+#settings-development .dev-phase .settings-card{margin:0}
+#settings-development .dev-feature+.dev-feature{border-top:1px solid var(--line)}
+#settings-development summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;padding:8px 12px;box-sizing:border-box;cursor:pointer;list-style:none;font-size:15px;font-weight:600}
+#settings-development summary::-webkit-details-marker{display:none}
+#settings-development summary>span:first-child{min-width:0;flex:1}
+#settings-development .dev-chevron{color:var(--muted);font-size:22px;line-height:1;flex:none}
+#settings-development details[open] .dev-chevron{transform:rotate(90deg)}
+#settings-development .dev-detail{padding:0 12px 14px;font-size:13px;line-height:1.65;color:var(--muted)}
+#settings-development .dev-detail p{margin:0 0 9px}
+#settings-development .dev-detail dl{margin:0 0 10px}
+#settings-development .dev-detail dt{font-weight:600;color:var(--ink)}
+#settings-development .dev-detail dd{margin:2px 0}
+#settings-development .dev-mock{border:1px dashed var(--line-accent);border-radius:10px;background:var(--surface-subtle);padding:10px;color:var(--ink)}
+#settings-development .dev-mock-label{font-size:11px;color:var(--muted);margin-bottom:7px}
+#settings-development .dev-mock-row{background:var(--card);border:1px solid var(--line);border-radius:7px;font-size:12px;padding:8px;margin-top:6px}
+#settings-development .dev-arrow{text-align:center;color:var(--muted);margin:8px 0 0;font-size:17px}

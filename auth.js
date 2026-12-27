@@ -36,6 +36,7 @@ function closeAccount(){
   if(el('settings-confirm').open)el('settings-confirm').close();
   for(const [id,timer] of feedbackTimers){clearTimeout(timer);el(id).textContent=feedbackLabels[id]}feedbackTimers.clear();
   el('invite-issued').hidden=true;el('invite-terms').hidden=true;el('issue').textContent='招待リンクを発行';el('issue').classList.remove('invite-secondary');
+  el('settings-development').hidden=true;el('settings-development').querySelectorAll('details[open]').forEach(d=>d.open=false);
   shareRevision++;previewActive=false;settingsSession=null;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
   el('invite-link').value='';el('share-link').value='';el('share-name').value='';
   el('invite-label').hidden=true;el('copy').hidden=true;el('invite-native').hidden=true;
@@ -185,10 +186,12 @@ async function loadShare(){
  catch{if(rev===shareRevision&&g===generation&&settingsOpen){status('設定を取得できませんでした。');el('settings-retry').hidden=false;el('settings-name-state').textContent='取得失敗';el('settings-public-state').textContent='取得失敗';el('share-state').textContent='確認できません'}}
  finally{if(rev===shareRevision&&g===generation)controls()}
 }
+function developmentAllowed(){return Boolean(ready&&currentUser&&settingsOpen&&!loadingUser&&!previewActive&&!dialog.hidden&&!el('issue').hidden)}
 function renderSettings(page){
- settingsPage=page;el('settings-title').textContent=({menu:'設定',name:'表示名',share:'共有設定',invite:'招待リンクを発行',deletion:'アカウント削除'})[page];
- for(const [p,id] of Object.entries({menu:'settings-menu',name:'settings-name',share:'share-settings',invite:'settings-invite',deletion:'settings-deletion'}))el(id).hidden=p!==page;
- el('admin-menu').hidden=el('issue').hidden;status('');window.scrollTo(0,0);if(page==='deletion')loadDeletion();
+ if(page==='development'&&!developmentAllowed())page='menu';
+ settingsPage=page;el('settings-title').textContent=({menu:'設定',name:'表示名',share:'共有設定',invite:'招待リンクを発行',development:'開発管理',deletion:'アカウント削除'})[page];
+ for(const [p,id] of Object.entries({menu:'settings-menu',name:'settings-name',share:'share-settings',invite:'settings-invite',development:'settings-development',deletion:'settings-deletion'}))el(id).hidden=p!==page;
+ el('admin-menu').hidden=el('issue').hidden;el('settings-development-entry').hidden=!developmentAllowed();status('');window.scrollTo(0,0);if(page==='deletion')loadDeletion();
 }
 let confirmationPending=false;
 function confirmSetting(title,message,action){
@@ -211,7 +214,7 @@ function feedback(id,message,normal){
 function dirtyName(){return settingsPage==='name'&&savedShare&&el('share-name').value.trim()!==(savedShare.display_name??'')}
 function leaveSettings(){closeAccount();app.hidden=false;window.scrollTo(0,settingsScroll);setTimeout(checkDirty,0)}
 window.KaraokeOpenSettings=()=>{if(!ready||settingsOpen)return;window.KaraokeSynthetic?.close();settingsScroll=window.scrollY;settingsOpen=true;settingsSession=String(Date.now())+Math.random();app.hidden=true;dialog.hidden=false;renderSettings('menu');history.pushState({karaokeSettings:'menu'},'');loadShare()};
-for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&!savedShare)loadShare()};
+for(const button of dialog.querySelectorAll('[data-settings-page]'))button.onclick=()=>{if(shareBusy||confirmationPending)return;const page=button.dataset.settingsPage;if(page==='invite'&&el('issue').hidden)return;if(page==='development'&&!developmentAllowed())return;renderSettings(page);history.pushState({karaokeSettings:page},'');if(page!=='invite'&&page!=='deletion'&&page!=='development'&&!savedShare)loadShare()};
 function enterPreview(push=true){
  if(!ready||!currentUser||!settingsOpen||settingsPage!=='share'||!savedShare||previewActive||loadingUser||visibilityWriting||shareBusy||confirmationPending||deletionBusy)return;
  previewScroll=window.scrollY;
@@ -383,7 +386,7 @@ async function loadDeletion(){
 function openDeletionOnly(){
  generation++;ready=false;window.KaraokeDashboard.clearRecords();app.hidden=true;gate.hidden=true;dialog.hidden=false;settingsOpen=true;
  settingsPage='deletion';el('settings-title').textContent='アカウント削除';
- for(const id of ['settings-menu','settings-name','share-settings','settings-invite'])el(id).hidden=true;
+ for(const id of ['settings-menu','settings-name','share-settings','settings-invite','settings-development'])el(id).hidden=true;
  el('settings-deletion').hidden=false;status('');
 }
 el('deletion-reauth').onclick=async()=>{
