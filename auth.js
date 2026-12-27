@@ -11,6 +11,7 @@ if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(nul
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
 let enabledFeatures=new Set();
+window.KaraokeCanUseFeature=key=>enabledFeatures.has(key);
 window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden&&enabledFeatures.has('singing_practice'));
 function invalidateSession(uid){
   enabledFeatures.clear();
