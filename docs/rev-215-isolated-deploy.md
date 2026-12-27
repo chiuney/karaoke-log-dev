@@ -6,12 +6,12 @@ From repository root (Node 22+):
 - `node scripts/build-prc-edge.cjs maintenance` emits the upload array for `prc-video-maintenance-test`.
 - Deploy each array with entrypoint `index.ts`, JWT verification enabled, project **mpewcakridmkfwefcilm** exclusively. No API keys are included in source.
 - Set the isolated project's Edge secret `YOUTUBE_API_KEY` (Google Cloud key restricted to YouTube Data API v3) via the secure Supabase dashboard. Never print its value.
-- The maintenance endpoint accepts POST only and requires the isolated project's exact service_role JWT in addition to the gateway check. JSON {"action":"health"} returns only whether the key is configured; {"action":"maintain"} executes the bounded maintenance run and returns aggregate counts. Do not send that credential to browsers.
+- The maintenance endpoint accepts POST only and requires the dedicated `PRC_MAINTENANCE_TOKEN` secret in `X-PRC-Maintenance-Token` in addition to the gateway JWT check. Use the isolated legacy anon JWT for gateway authentication; never put a service role key into the scheduled HTTP request. JSON {"action":"health"} returns only whether the key is configured; {"action":"maintain"} executes the bounded maintenance run and returns aggregate counts. Do not send that credential to browsers.
 - Review the maintenance response: complete=false or HTTP 503 means the bounded run did not finish; retry/investigate on the next scheduled run without treating it as complete. Per-video transient errors are counted as retry and do not extend validity.
 
 ## Daily scheduler (not activated by the code)
 Check the isolated project's Supabase Cron/pg_cron and pg_net availability. Enable them only if permitted and supported without additional costs.
-Create Vault secret `prc_video_maintenance_service_role` via the secure dashboard, containing the same **isolated** legacy service_role JWT, not the production key. Verify the secret by name only.
+Generate a random dedicated token of at least 32 characters through a secure local secret-management workflow. Set it as Edge secret `PRC_MAINTENANCE_TOKEN` and Vault secret `prc_video_maintenance_token`. Add Vault secret `prc_video_maintenance_anon_jwt` containing only the isolated project's legacy anon JWT. Never use a service_role JWT, secret API key, or production credential as a cron header. Verify secret names only; restrict access to pg_net's request queue because it temporarily contains plaintext headers.
 Apply `sql/prc-video-maintenance-schedule-candidate.sql` only to the isolated project after checking prerequisites. It schedules 03:15 JST daily. Verify `cron.job` and `cron.job_run_details` with no secret values, and inspect the endpoint counts. No automatic substitute or re-search.
 A missing Vault credential, unavailable extensions, or scheduler response failure is an unresolved deployment issue.
 
