@@ -29,7 +29,7 @@ const root=path.resolve(__dirname,'..'),mime={'.js':'text/javascript','.html':'t
     if(u.origin===base){
      if(u.pathname.startsWith('/fixture-rpc/')){
       const name=u.pathname.split('/').at(-1);requests.push(name);
-      return route.fulfill({json:{data:{display_name:'テスト'},error:null}});
+      return route.fulfill({json:{data:name==='get_my_features'?['home','repertoire','analysis','history']:{display_name:'テスト'},error:null}});
      }
      return route.continue();
     }
