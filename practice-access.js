@@ -1,8 +1,10 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
+import {connectPracticeVideo} from './practice-video-integration.js';
+let videoController;
 const host=document.getElementById('prc-preview'), gate=document.getElementById('practice-access-status');
 let revision=0;
-function deny(){host.hidden=true;document.getElementById('practice-header').hidden=true;window.KaraokeSynthetic?.close();gate.hidden=false;gate.textContent='この機能は現在利用できません。';}
+function deny(){videoController?.abort();host.hidden=true;document.getElementById('practice-header').hidden=true;window.KaraokeSynthetic?.close();gate.hidden=false;gate.textContent='この機能は現在利用できません。';}
 async function check(){
  const id=++revision;
  deny();
@@ -13,6 +15,13 @@ async function check(){
   if(id!==revision||rpcError||!Array.isArray(features)||!features.includes('singing_practice'))return;
   gate.hidden=true;host.hidden=false;document.getElementById('practice-header').hidden=false;
   window.KaraokeSynthetic.open(host);
+  const recordId=new URLSearchParams(location.hash.slice(1)).get('recordId');
+  // Only enable the candidate against the isolated project, never forward production credentials.
+  const projectOrigin=new URL(client.supabaseUrl).origin;
+  if(recordId&&projectOrigin==='https://mpewcakridmkfwefcilm.supabase.co'){
+   videoController=new AbortController();
+   connectPracticeVideo({client,projectOrigin,host,songId:recordId,allowed:()=>id===revision&&!host.hidden,signal:videoController.signal});
+  }
  }catch{if(id===revision)deny();}
 }
 document.getElementById('preview-open').addEventListener('click',()=>{if(!host.hidden)check();});
