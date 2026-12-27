@@ -17,7 +17,7 @@ test('initial guide has four steps and the verified Safari diagram',()=>{
   assert.match(html,/<section[^>]*data-step="3"[\s\S]*?<a class="auth-action" href="https:\/\/utasuki\.joysound\.com\/utasuki\/login\/"[\s\S]*?<\/section>/);
 });
 
-async function setup({first=false,saved='',authenticated=true,clipboardFails=false}={}){
+async function setup({first=false,saved='',authenticated=true,clipboardFails=false,allowed=true}={}){
   const events=[],elements=new Map(),stored=new Map(saved?[['karaokeImportGuide:test',saved]]:[]);
   const get=id=>{
     if(!elements.has(id))elements.set(id,{id,hidden:false,disabled:false,value:'',textContent:'',dataset:{},className:'',classList:{toggle(){}},focus(){},select(){},setSelectionRange(){},showModal(){this.open=true},close(){this.open=false}});
@@ -27,7 +27,7 @@ async function setup({first=false,saved='',authenticated=true,clipboardFails=fal
   const progress=Array.from({length:4},(_,i)=>get('progress'+i));
   const document={getElementById:get,querySelector:s=>s[0]==='#'?get(s.slice(1)):get(s),querySelectorAll:s=>s==='[data-step]'?steps:progress};
   const session=authenticated?{user:{id:'test'}}:null;
-  const ctx={document,location:{search:first?'?first=1':''},URLSearchParams,window:{scrollTo(){}},sessionStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},navigator:{clipboard:{writeText:async v=>{if(clipboardFails)throw Error('clipboard');events.push(['copy',v.startsWith('javascript:')])}}},setTimeout:()=>1,clearTimeout(){},createClient:()=>({auth:{getSession:async()=>({data:{session}})},rpc:async name=>{events.push(['rpc',name]);return {data:'dummy-test-token'}}})};
+  const ctx={document,location:{search:first?'?first=1':''},URLSearchParams,window:{scrollTo(){}},sessionStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},navigator:{clipboard:{writeText:async v=>{if(clipboardFails)throw Error('clipboard');events.push(['copy',v.startsWith('javascript:')])}}},setTimeout:()=>1,clearTimeout(){},createClient:()=>({auth:{getSession:async()=>({data:{session}})},rpc:async name=>{events.push(['rpc',name]);return {data:name==='get_my_features'?(allowed?['score_import']:[]):'dummy-test-token'}}})};
   get('guide').hidden=true;
   get('repeat').hidden=false;
   await vm.runInNewContext('(async()=>{'+script+'})()',ctx);
@@ -39,24 +39,24 @@ test('normal entry stays separate; issuing requires confirmation; four-step navi
   const {get,steps,events}=h;
   assert.equal(get('guide').hidden,true);
   assert.equal(get('repeat').hidden,false);
-  assert.deepEqual(events,[]);
+  assert.deepEqual(events,[['rpc','get_my_features']]);
   get('setup').onclick();
   assert.equal(get('step-label').textContent,'STEP 1 / 4');
   assert.equal(get('next').hidden,true);
   get('issue').onclick();
   assert.equal(get('import-confirm').open,true);
   get('issue-cancel').onclick();
-  assert.deepEqual(events,[]);
+  assert.deepEqual(events,[['rpc','get_my_features']]);
   get('issue').onclick();
   await get('issue-confirm').onclick();
-  assert.deepEqual(events,[['rpc','issue_import_token'],['copy',true]]);
+  assert.deepEqual(events,[['rpc','get_my_features'],['rpc','issue_import_token'],['copy',true]]);
   assert.equal(get('next').hidden,false);
   get('next').onclick();
   assert.equal(get('step-label').textContent,'STEP 2 / 4');
   assert.equal(get('copy-again').hidden,false);
   assert.deepEqual(steps.map(x=>x.hidden),[true,false,true,true]);
   await get('copy-again').onclick();
-  assert.equal(events.filter(x=>x[0]==='rpc').length,1);
+  assert.equal(events.filter(x=>x[1]==='issue_import_token').length,1);
   get('next').onclick();
   assert.equal(get('next').textContent,'実行方法を見る');
   assert.equal(get('next').className,'auth-primary');
@@ -73,7 +73,7 @@ test('resumed step 2 and clipboard failure retain the existing recovery paths',a
   assert.equal(get('step-label').textContent,'STEP 2 / 4');
   assert.match(get('copy-status').textContent,/前のステップで再発行/);
   assert.equal(get('copy-again').hidden,true);
-  assert.deepEqual(events,[]);
+  assert.deepEqual(events,[['rpc','get_my_features']]);
   const failed=await setup({clipboardFails:true});
   failed.get('setup').onclick();
   failed.get('issue').onclick();
@@ -86,3 +86,5 @@ test('resumed step 2 and clipboard failure retain the existing recovery paths',a
   guest.get('issue').onclick();
   assert.deepEqual(guest.events,[]);
 });
+
+test('denied feature hides import guide',async()=>{const h=await setup({allowed:false,first:true});assert.equal(h.get('repeat').hidden,true);assert.equal(h.get('guide').hidden,true);assert.equal(h.get('issue').disabled,true);});
