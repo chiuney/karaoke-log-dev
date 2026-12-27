@@ -17,5 +17,5 @@ if(!deleting&&(params.has('share')||(!params.has('invite')&&saved))){
  await openGuest(token);
 }else{
  configureTargets({guestMode:false,canOwn:true});
- await import('./auth.js?v=admin-development-v1');
+ await import('./auth.js?v=feature-flags-v1');
 }
