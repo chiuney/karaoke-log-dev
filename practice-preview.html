@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dRLrfsdKICXeTGxBv6bNA1Vch52xMcy6xy+LG5hoRZM=' 'sha256-EdmCtjAjvlIkMsHhIbbMvdmZSHmSptlhSlPr0x1PGWs='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; media-src 'none'; object-src 'none'; font-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"><title>カラオケログ｜歌唱練習 操作確認版</title><style>/* Modern Elegance — shared design tokens. Change this palette to retheme all views. */
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6e59Cyf3es+WgTFZ8MoYXmC6NcwStGtxpNGdBzQyCH0=' 'sha256-EdmCtjAjvlIkMsHhIbbMvdmZSHmSptlhSlPr0x1PGWs='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; media-src 'none'; object-src 'none'; font-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"><title>カラオケログ｜歌唱練習 音程データ入力確認版</title><style>/* Modern Elegance — shared design tokens. Change this palette to retheme all views. */
 :root {
   color-scheme:light;
   --accent:#376e65;
@@ -61,7 +61,7 @@
 
 /* REV168: compact vertical practice controls */
 .prc-synthetic,.prc-synthetic *{box-sizing:border-box}.prc-heading>*{min-width:0}.prc-heading{gap:8px}.prc-song strong{overflow-wrap:anywhere}.prc-synthetic .prc-note{fill:#526f64}.prc-synthetic .prc-note.active{fill:#244b43;stroke:#fff;stroke-width:1}.prc-playhead{stroke:#22312e;stroke-width:2.5}.prc-beat{stroke:#dce2da;stroke-width:.6}.prc-barline{stroke:#a0afa5;stroke-width:1.1}.prc-synthetic svg{margin:4px 0}.prc-card{padding:12px;margin-top:12px}.prc-options{gap:4px;margin:4px 0}.prc-options button{min-width:0;padding:6px 4px;overflow-wrap:anywhere}.prc-synthetic .prc-seek-label{margin:4px 0 0;font-size:var(--font-caption)}.prc-synthetic input[type=range]{display:block;height:44px;margin:0;max-width:100%}.prc-synthetic .prc-inline{min-height:44px;gap:4px;cursor:pointer}.prc-inline input{margin:0;flex-shrink:0}.prc-transport{display:flex;align-items:center;gap:12px;margin:4px 0 8px}.prc-synthetic .prc-transport [data-prc-play]{flex:1;width:auto;min-width:0}.prc-synthetic .prc-transport output{margin:0;white-space:nowrap;font-size:var(--font-caption)}.prc-loop-track{height:7px;margin:0 8px 4px}.prc-synthetic button:disabled{opacity:.55;cursor:default}.prc-synthetic [data-prc-ab]{margin:4px 0;overflow-wrap:anywhere}.prc-synthetic summary{min-height:44px}.prc-synthetic :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-</style></head><body><header><a class="prc-back" href="./">‹ カラオケログへ戻る</a><h1>歌唱練習</h1><p>操作確認版・架空曲のみ。認証やデータ接続なし。</p></header><main id="prc-preview"><button type="button" id="preview-open" class="prc-home-entry">歌唱練習を開く</button></main><script>(function(root){
+.prc-import-label{display:flex;flex-direction:column;gap:8px}.prc-import-label input{max-width:100%;font:inherit}.prc-synthetic [data-prc-import-status]{font-size:var(--font-caption);color:var(--muted)}</style></head><body><header><a class="prc-back" href="./">‹ カラオケログへ戻る</a><h1>歌唱練習</h1><p>音程データ入力確認版・無音。認証や外部接続なし。</p></header><main id="prc-preview"><button type="button" id="preview-open" class="prc-home-entry">歌唱練習を開く</button></main><script>(function(root){
 'use strict';
 const fixtures=Object.freeze({A:Object.freeze([[0,500,60],[500,500,62],[1200,800,64]].map(Object.freeze)),B:Object.freeze([[0,1000,65]].map(Object.freeze))});
 function valid(notes){return Array.isArray(notes)&&notes.length>0&&notes.every(n=>Array.isArray(n)&&n.length===3&&n.every(Number.isFinite)&&n[0]>=0&&n[1]>0&&Number.isFinite(n[0]+n[1])&&Number.isInteger(n[2])&&n[2]>=0&&n[2]<=127);}
@@ -72,12 +72,75 @@ const mockSongs=Object.freeze([
  {id:'B',title:'架空曲 B',group:'未歌唱曲',notes:Array.from({length:40},(_,i)=>[i*500,350,65+[0,3,5,8,5,3][i%6]])}
 ].map(song=>Object.freeze({...song,version:"mock-v1",unit:"ms",coverage:"complete",length:Math.max(...song.notes.map(n=>n[0]+n[1])),notes:Object.freeze(song.notes.map(Object.freeze)),beats:Object.freeze(Array.from({length:Math.ceil(Math.max(...song.notes.map(n=>n[0]+n[1]))/500)},(_,i)=>Object.freeze([i*500,i%4===0])))})));
 function validateInput(song,id,version){
- if(!song||song.id!==id||song.version!==version||typeof id!=='string'||!id||typeof version!=='string'||!version||song.unit!=='ms'||song.coverage!=='complete'||!Number.isSafeInteger(song.length)||song.length<=0||!valid(song.notes)||!Array.isArray(song.beats)||!song.beats.length)return false;
+ if(!song||song.id!==id||song.version!==version||typeof id!=='string'||!id||typeof version!=='string'||!version||song.unit!=='ms'||song.coverage!=='complete'||!Number.isSafeInteger(song.length)||song.length<=0||!valid(song.notes)||!Array.isArray(song.beats)||(!song.beats.length&&version!=='input-v1'))return false;
  let last=0;for(const [s,d,p] of song.notes){if(!Number.isSafeInteger(s)||!Number.isSafeInteger(d)||s<last||s+d>song.length)return false;last=s+d;}
- let prev=-1;for(const beat of song.beats){if(!Array.isArray(beat)||beat.length!==2||!Number.isSafeInteger(beat[0])||beat[0]<=prev||beat[0]>=song.length||typeof beat[1]!=='boolean')return false;prev=beat[0];}return song.beats[0][0]===0&&song.beats[0][1]===true;
+ let prev=-1;for(const beat of song.beats){if(!Array.isArray(beat)||beat.length!==2||!Number.isSafeInteger(beat[0])||beat[0]<=prev||beat[0]>=song.length||typeof beat[1]!=='boolean')return false;prev=beat[0];}return song.beats.length===0?version==='input-v1':song.beats[0][0]===0&&song.beats[0][1]===true;
 }
 function createClock(now){let position=0,anchor=null;return Object.freeze({seek(p){position=p;anchor=null;},play(){if(anchor===null)anchor=now()-position;},pause(){if(anchor!==null){position=Math.max(0,now()-anchor);anchor=null;}},read(){return anchor===null?position:Math.max(0,now()-anchor);},rebase(p){position=p;anchor=now()-p;}});}
-const model=Object.freeze({fixtures,valid,active,geometry,mockSongs,validateInput,createClock});
+
+/*
+ * PRC passive note-data adapter (candidate; no network, storage or playback).
+ * Accepts records supplied by the caller from an authorized source.
+ * Time and pitch units must be declared from a verified source.
+ * Hz uses equal-tempered nearest MIDI note (A4 = 440 Hz).
+ * Returns the existing PRC [startMs, durationMs, midi] tuple format.
+ */
+function normalizeNoteInput(records, contract) {
+  if (!contract || contract.timeUnit !== 'ms' ||
+      !['midi', 'hz'].includes(contract.pitchUnit) ||
+      typeof contract.pitchField !== 'string' || !contract.pitchField ||
+      !Number.isSafeInteger(contract.lengthMs) || contract.lengthMs <= 0) {
+    throw new TypeError('UNVERIFIED_INPUT_CONTRACT');
+  }
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new TypeError('EMPTY_NOTE_DATA');
+  }
+  const notes = [];
+  let previousEnd = 0;
+  for (const record of records) {
+    if (!record || typeof record !== 'object' ||
+        !Object.hasOwn(record, 'start') ||
+        !Object.hasOwn(record, 'duration') ||
+        !Object.hasOwn(record, contract.pitchField)) {
+      throw new TypeError('MISSING_NOTE_FIELD');
+    }
+    const start = record.start;
+    const duration = record.duration;
+    const rawPitch = record[contract.pitchField];
+    if (!Number.isFinite(rawPitch) || (contract.pitchUnit === 'hz' && rawPitch <= 0)) {
+      throw new RangeError('INVALID_NOTE_DATA');
+    }
+    const midi = contract.pitchUnit === 'hz'
+      ? Math.round(69 + 12 * Math.log2(rawPitch / 440))
+      : rawPitch;
+    const end = start + duration;
+    if (!Number.isSafeInteger(start) || start < previousEnd ||
+        !Number.isSafeInteger(duration) || duration <= 0 ||
+        !Number.isSafeInteger(end) || end > contract.lengthMs ||
+        !Number.isInteger(midi) || midi < 0 || midi > 127) {
+      throw new RangeError('INVALID_NOTE_DATA');
+    }
+    notes.push(Object.freeze([start, duration, midi]));
+    previousEnd = end;
+  }
+  return Object.freeze(notes);
+}
+
+
+
+// Local, explicitly supplied data only. No provider calls, URLs, audio, microphone or persistence.
+function importAuthorizedNotes(input){
+ if(!input||input.schema!=='prc-notes-v1'||typeof input.title!=='string'||!input.title.trim()||input.title.length>120||input.coverage!=='complete'||!Number.isSafeInteger(input.lengthMs)||input.lengthMs<1||input.lengthMs>600000||!Array.isArray(input.records)||input.records.length<1||input.records.length>20000)throw TypeError('INVALID_INPUT_FILE');
+ const notes=normalizeNoteInput(input.records,{timeUnit:input.timeUnit,pitchUnit:input.pitchUnit,pitchField:'pitch',lengthMs:input.lengthMs});
+ // No inferred or fabricated beats: missing rhythm data means pitch-only.
+ const rawBeats=input.beats===undefined?[]:input.beats;
+ if(!Array.isArray(rawBeats)||rawBeats.length>20000)throw TypeError('INVALID_BEATS');
+ const beats=Object.freeze(rawBeats.map(beat=>{if(!Array.isArray(beat)||beat.length!==2)throw TypeError('INVALID_BEATS');return Object.freeze([...beat]);}));
+ const song=Object.freeze({id:'local-import',title:input.title.trim(),group:'読み込み',version:'input-v1',unit:'ms',coverage:'complete',length:input.lengthMs,notes,beats});
+ if(!validateInput(song,'local-import','input-v1')) throw TypeError('INVALID_INPUT_FILE');
+ return song;
+}
+const model=Object.freeze({fixtures,valid,active,geometry,mockSongs,validateInput,createClock,importAuthorizedNotes});
 if(typeof module==='object'&&module.exports){module.exports=model;return;}
 let current=null;
 function close(){const c=current;current=null;if(c)c.dispose();}
@@ -87,7 +150,7 @@ function open(host){
  close();
  const opener=host.querySelector('[data-prc-open] button')||document.activeElement;
  const panel=document.createElement('section');panel.className='prc-synthetic';panel.setAttribute('aria-label','合成音符の練習');
- panel.innerHTML=`<div class="prc-heading"><h2>歌唱練習</h2><button type="button" data-prc-close>閉じる</button></div><p class="prc-notice">架空曲・無音の模擬練習</p><div class="prc-card" data-prc-picker><h3 tabindex="-1" data-prc-picker-heading>曲を選択</h3><div class="prc-options"><button type="button" data-group="レパートリー" aria-pressed="true">レパートリー</button><button type="button" data-group="未歌唱曲" aria-pressed="false">未歌唱曲</button></div><div data-prc-songs></div></div><div data-prc-work hidden><div class="prc-heading prc-song"><strong tabindex="-1" data-prc-title></strong><button type="button" data-prc-change>曲を変更</button></div><div class="prc-card"><div class="prc-heading"><h3>音程バー</h3><label class="prc-inline"><input type="checkbox" data-prc-rhythm checked> 拍・小節線</label></div><div class="prc-options" aria-label="表示範囲"><button type="button" data-zoom="4" aria-pressed="false">4秒</button><button type="button" data-zoom="8" aria-pressed="true">8秒</button><button type="button" data-zoom="12" aria-pressed="false">12秒</button></div><svg viewBox="0 0 320 160" role="img" aria-label="模擬音程バー"></svg><label class="prc-seek-label">位置 <input data-prc-seek type="range" min="0" max="16000" step="1" value="0"></label><div class="prc-loop-track" aria-hidden="true"><span data-prc-band></span></div><div class="prc-transport"><button type="button" data-prc-play>再生</button><output data-prc-time></output></div><div class="prc-heading"><h3>区間反復</h3><label class="prc-inline"><input type="checkbox" data-prc-loop disabled> ON</label></div><div class="prc-options"><button type="button" data-prc-a>Aを指定</button><button type="button" data-prc-b disabled>Bを指定</button></div><p data-prc-ab role="status"></p></div><details class="prc-card"><summary>YouTube（未接続）</summary><div class="prc-placeholder">音源未連携・実再生不可</div></details></div>`;
+ panel.innerHTML=`<div class="prc-heading"><h2>歌唱練習</h2><button type="button" data-prc-close>閉じる</button></div><p class="prc-notice">架空曲・無音の模擬練習</p><div class="prc-card" data-prc-picker><h3 tabindex="-1" data-prc-picker-heading>曲を選択</h3><div class="prc-options"><button type="button" data-group="レパートリー" aria-pressed="true">レパートリー</button><button type="button" data-group="未歌唱曲" aria-pressed="false">未歌唱曲</button></div><div data-prc-songs></div><div class="prc-card"><h3>音程データを読み込む</h3><label class="prc-import-label">利用可能なJSONファイル<input type="file" data-prc-import accept="application/json,.json"></label><p data-prc-import-status role="status"></p></div></div><div data-prc-work hidden><div class="prc-heading prc-song"><strong tabindex="-1" data-prc-title></strong><button type="button" data-prc-change>曲を変更</button></div><div class="prc-card"><div class="prc-heading"><h3>音程バー</h3><label class="prc-inline"><input type="checkbox" data-prc-rhythm checked> 拍・小節線</label></div><div class="prc-options" aria-label="表示範囲"><button type="button" data-zoom="4" aria-pressed="false">4秒</button><button type="button" data-zoom="8" aria-pressed="true">8秒</button><button type="button" data-zoom="12" aria-pressed="false">12秒</button></div><svg viewBox="0 0 320 160" role="img" aria-label="模擬音程バー"></svg><label class="prc-seek-label">位置 <input data-prc-seek type="range" min="0" max="16000" step="1" value="0"></label><div class="prc-loop-track" aria-hidden="true"><span data-prc-band></span></div><div class="prc-transport"><button type="button" data-prc-play>再生</button><output data-prc-time></output></div><div class="prc-heading"><h3>区間反復</h3><label class="prc-inline"><input type="checkbox" data-prc-loop disabled> ON</label></div><div class="prc-options"><button type="button" data-prc-a>Aを指定</button><button type="button" data-prc-b disabled>Bを指定</button></div><p data-prc-ab role="status"></p></div><details class="prc-card"><summary>YouTube（未接続）</summary><div class="prc-placeholder">音源未連携・実再生不可</div></details></div>`;
  const hidden=[];for(const child of host.children){hidden.push([child,child.hidden]);child.hidden=true;}host.append(panel);
  const $=s=>panel.querySelector(s),svg=$('svg'),seek=$('[data-prc-seek]'),out=$('[data-prc-time]'),playButton=$('[data-prc-play]'),loop=$('[data-prc-loop]'),rhythm=$('[data-prc-rhythm]');
  let notes=[],pos=0,end=0,frame=null,token=0,zoom=8,lo=0,hi=1,a=null,b=null,selected=null;
@@ -106,8 +169,17 @@ function open(host){
  const ok=a!==null&&b!==null&&a<b;loop.disabled=!ok;if(!ok)loop.checked=false;const band=$('[data-prc-band]');band.style.left=ok?(a/end*100)+'%':'0';band.style.width=ok?((b-a)/end*100)+'%':'0';const bButton=$('[data-prc-b]');bButton.disabled=a===null||pos<=a;const status=$('[data-prc-ab]');const message='A '+(a===null?'未指定':(a/1000).toFixed(1)+'秒')+' ／ B '+(b===null?'未指定':(b/1000).toFixed(1)+'秒')+(a===null?'。先にAを指定':!ok?'。Aより後でBを指定すると反復可能':loop.checked?'。反復ON':'。反復OFF');if(status.textContent!==message)status.textContent=message;}
  function play(){if(!live()){close();return;}if(!selected)return;stop();if(loop.checked&&(pos<a||pos>=b))pos=a;else if(pos>=end)pos=0;clock.seek(pos);clock.play();const id=token;function tick(now){if(id!==token||current!==instance)return;if(!live()){close();return;}let next=clock.read();if(loop.checked&&next>=b){next=a+(next-b)%(b-a);clock.rebase(next);}pos=Math.min(end,next);draw();if(pos<end&&id===token)frame=requestAnimationFrame(tick);else stop();}frame=requestAnimationFrame(tick);playButton.textContent='一時停止';}
  function on(el,event,fn){el.addEventListener(event,(e)=>{if(!live()){close();return;}fn(e);},{signal});}
- function choose(song){stop();selected=null;notes=[];a=b=null;loop.checked=false;pos=end=0;clock.seek(0);if(!validateInput(song,song?.id,"mock-v1")){const notice=panel.querySelector(".prc-notice");notice.textContent="模擬データ未対応・開始不可";return;}panel.querySelector(".prc-notice").textContent="架空曲・無音の模擬練習";selected=song;notes=song.notes;end=song.length;lo=Math.min(...notes.map(n=>n[2]))-1;hi=Math.max(...notes.map(n=>n[2]))+1;pos=0;a=b=null;loop.checked=false;seek.max=String(end);$('[data-prc-title]').textContent=song.title;$('[data-prc-picker]').hidden=true;$('[data-prc-work]').hidden=false;panel.querySelector('details').open=false;draw();$('[data-prc-title]').focus();}
+ function choose(song){stop();selected=null;notes=[];a=b=null;loop.checked=false;pos=end=0;clock.seek(0);if(!song||!["mock-v1","input-v1"].includes(song.version)||!validateInput(song,song.id,song.version)){const notice=panel.querySelector(".prc-notice");notice.textContent="模擬データ未対応・開始不可";return;}panel.querySelector(".prc-notice").textContent=song.version==="input-v1"?"提供データ・無音の音程確認":"架空曲・無音の模擬練習";rhythm.disabled=!song.beats.length;rhythm.checked=!!song.beats.length;selected=song;notes=song.notes;end=song.length;lo=Math.min(...notes.map(n=>n[2]))-1;hi=Math.max(...notes.map(n=>n[2]))+1;pos=0;a=b=null;loop.checked=false;seek.max=String(end);$('[data-prc-title]').textContent=song.title;$('[data-prc-picker]').hidden=true;$('[data-prc-work]').hidden=false;panel.querySelector('details').open=false;draw();$('[data-prc-title]').focus();}
  function list(group){const box=$('[data-prc-songs]');box.replaceChildren();for(const btn of panel.querySelectorAll('[data-group]'))btn.setAttribute('aria-pressed',String(btn.dataset.group===group));for(const song of mockSongs.filter(s=>s.group===group)){const btn=document.createElement('button');btn.type='button';btn.textContent=song.title+' ›';on(btn,'click',()=>choose(song));box.append(btn);}}
+ let importSeq=0;
+ on($('[data-prc-import]'),'change',async(event)=>{
+   const input=event.currentTarget,file=input.files?.[0],seq=++importSeq,status=$('[data-prc-import-status]');
+   input.value=''; if(!file)return;
+   if(file.size>1048576){status.textContent='ファイルは1MB以下にしてください。';return;}
+   try{const contents=await file.text();if(!live()||seq!==importSeq||$('[data-prc-picker]').hidden)return;
+     const song=importAuthorizedNotes(JSON.parse(contents));status.textContent='';choose(song);
+   }catch(_){if(live()&&seq===importSeq)status.textContent='形式や音程データが不正です。練習を開始できません。';}
+ });
  for(const btn of panel.querySelectorAll('[data-group]'))on(btn,'click',()=>list(btn.dataset.group));
  for(const btn of panel.querySelectorAll('[data-zoom]'))on(btn,'click',()=>{zoom=Number(btn.dataset.zoom);for(const el of panel.querySelectorAll('[data-zoom]'))el.setAttribute('aria-pressed',String(el===btn));draw();});
  on($('[data-prc-change]'),'click',()=>{stop();selected=null;notes=[];pos=end=0;clock.seek(0);a=b=null;loop.checked=false;$('[data-prc-work]').hidden=true;$('[data-prc-picker]').hidden=false;list('レパートリー');$('[data-prc-picker-heading]').focus();});
