@@ -21,3 +21,15 @@ test("server checks record ownership and visibility before YouTube access",async
  }
  const {service,calls}=setup();assert.deepEqual(await service.lookup("token",recordId),{kind:"not_found"});assert.deepEqual(calls,["search"]);
 });
+test("isolated RPC server resolves owner context with user JWT and mapping with service role",async()=>{
+ const {createRpcVideoServer}=require("../lib/prc-video-server.cjs");
+ let seen=[],searches=0;
+ const server=createRpcVideoServer({client:{auth:{getUser:async()=>({data:{user:{id:"owner"}}})},rpc:async(name,args)=>{seen.push([name,args.p_action]);return {data:args.p_action==="retired"?false:null};}},featureClient:token=>({rpc:async(name,args)=>{assert.equal(token,"user-token");assert.equal(name,"prc_video_record_context");assert.equal(args.p_record_id,recordId);return {data:{id:songId,title:"曲",artist:"歌手"}};}}),apiKey:"synthetic",fetchImpl:async()=>{searches++;return {ok:true,json:async()=>({items:[]})};}});
+ assert.deepEqual(await server.lookup("user-token",recordId),{kind:"not_found"});
+ assert.deepEqual(seen,[["prc_video_mapping","retired"],["prc_video_mapping","mapping"]]);assert.equal(searches,1);
+});
+test("isolated RPC server denies unavailable owner record without mapping or YouTube access",async()=>{
+ const {createRpcVideoServer}=require("../lib/prc-video-server.cjs");
+ const server=createRpcVideoServer({client:{auth:{getUser:async()=>({data:{user:{id:"owner"}}})},rpc:()=>assert.fail()},featureClient:()=>({rpc:async()=>({error:{code:"P0002"}})}),fetchImpl:()=>assert.fail()});
+ await assert.rejects(server.lookup("user-token",recordId),/song_not_found/);
+});
