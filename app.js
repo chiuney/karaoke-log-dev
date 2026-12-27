@@ -552,11 +552,20 @@ function bindAnalysisLinks(){
 function syntheticOwnerAllowed(){return guestName===null&&!previewOwner&&!!rankingState.owner&&!!window.KaraokeCanOpenSynthetic?.();}
 window.KaraokeSyntheticOwnerAllowed=syntheticOwnerAllowed;
 function syncSyntheticEntry(){
-  app.querySelector('[data-prc-open]')?.remove();
+  app.querySelectorAll('[data-prc-open]').forEach(el=>el.remove());
   if(!syntheticOwnerAllowed())return;
   const actions=app.querySelector('.header-actions');if(!actions)return;
   const b=document.createElement('button');b.type='button';b.dataset.prcOpen='';b.className='header-icon';b.textContent='練習';
   b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};actions.prepend(b);
+  if(state.page!=="home")return;
+  const growth=app.querySelector('[data-home-growth]');
+  const empty=app.querySelector('.content > .first-import');
+  if(!growth&&!empty)return;
+  const section=document.createElement('section');section.dataset.prcOpen='';
+  const entry=document.createElement('button');entry.type='button';entry.className='prc-home-entry';
+  entry.innerHTML='<span><strong>歌唱練習</strong><small>合成音符・無音</small></span><span aria-hidden="true">›</span>';
+  entry.onclick=()=>{if(entry.isConnected&&state.page==="home"&&syntheticOwnerAllowed())window.KaraokeSynthetic?.open(app);};
+  section.append(entry);if(growth)growth.before(section);else empty.after(section);
 }
 window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
 function bindNavigation(){
