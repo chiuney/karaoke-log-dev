@@ -84,3 +84,5 @@
 .home-new .guest-artist-row span:not(:first-child){text-align:right;white-space:nowrap}
 .home-new .guest-close{min-height:44px}
 @container (max-width:240px){.home-new .guest-summary .hg{grid-template-columns:1fr}}
+
+.first-import-icon > .ui-icon{width:36px;height:36px}
