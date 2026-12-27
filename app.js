@@ -550,7 +550,7 @@ function syncSyntheticEntry(){
   if(!syntheticOwnerAllowed())return;
   const actions=app.querySelector('.header-actions');if(!actions)return;
   const b=document.createElement('button');b.type='button';b.dataset.prcOpen='';b.className='header-icon';b.textContent='練習';
-  b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.KaraokeSynthetic?.open(app);};actions.prepend(b);
+  b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};actions.prepend(b);
 }
 window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
 function bindNavigation(){
