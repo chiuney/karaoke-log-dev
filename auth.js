@@ -38,7 +38,7 @@ function closeAccount(){
   if(el('settings-confirm').open)el('settings-confirm').close();
   for(const [id,timer] of feedbackTimers){clearTimeout(timer);el(id).textContent=feedbackLabels[id]}feedbackTimers.clear();
   el('invite-issued').hidden=true;el('invite-terms').hidden=true;el('issue').textContent='招待リンクを発行';el('issue').classList.remove('invite-secondary');
-  el('settings-features').hidden=true;el('feature-settings-list').replaceChildren();
+  el('settings-features').hidden=true;el('feature-settings-list').textContent='';
   el('settings-development').hidden=true;el('settings-development').querySelectorAll('details[open]').forEach(d=>d.open=false);
   shareRevision++;previewActive=false;settingsSession=null;settingsOpen=false;dialog.hidden=true;savedShare=null;composing=false;
   el('invite-link').value='';el('share-link').value='';el('share-name').value='';
