@@ -566,9 +566,6 @@ window.KaraokeSyntheticOwnerAllowed=syntheticOwnerAllowed;
 function syncSyntheticEntry(){
   app.querySelectorAll('[data-prc-open]').forEach(el=>el.remove());
   if(!syntheticOwnerAllowed())return;
-  const actions=app.querySelector('.header-actions');if(!actions)return;
-  const b=document.createElement('button');b.type='button';b.dataset.prcOpen='';b.className='header-icon';b.textContent='練習';
-  b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};actions.prepend(b);
   if(state.page==="detail"&&analysisState.scope==="song"){
     const picker=app.querySelector(".analysis-select"),song=state.selected||dashboardCache?.detailOptions[0];
     if(picker&&song){
@@ -583,11 +580,11 @@ function syncSyntheticEntry(){
   const growth=app.querySelector('[data-home-growth]');
   const empty=app.querySelector('.content > .first-import');
   if(!growth&&!empty)return;
-  const section=document.createElement('section');section.dataset.prcOpen='';
+  const section=document.createElement('section');section.dataset.prcOpen='';section.className='prc-home-section';section.innerHTML='<h2>練習</h2><div class="hc prc-home-card"></div>';
   const entry=document.createElement('button');entry.type='button';entry.className='prc-home-entry';
-  entry.innerHTML='<span><strong>歌唱練習</strong><small>YouTube再生・音程練習</small></span><span aria-hidden="true">›</span>';
+  entry.innerHTML='<span class="prc-home-label"><span aria-hidden="true" class="prc-home-note">♫</span><span><strong>歌唱練習</strong><small>曲を選んで練習する</small></span></span><span aria-hidden="true">›</span>';
   entry.onclick=()=>{if(entry.isConnected&&state.page==="home"&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};
-  section.append(entry);if(growth)growth.before(section);else empty.after(section);
+  section.querySelector('.prc-home-card').append(entry);if(growth)growth.before(section);else empty.after(section);
 }
 window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
 function bindNavigation(){
