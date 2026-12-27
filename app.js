@@ -50,7 +50,7 @@ function guestHomeSelection(d){
   return "<section><h2>選曲の傾向</h2><div class='hc guest-selection'>"+(total?"<button type='button' class='guest-selection-toggle' data-guest-detail aria-expanded='"+open+"' aria-controls='guest-selection-content'><b>"+(open?"アーティスト・曲の割合":"よく歌うアーティスト")+"</b><span>"+(open?"詳細を閉じる ⌃":"内訳を見る ⌄")+"</span></button><div id='guest-selection-content'>"+(open?homeDonutChart(d.all)+"<button type='button' class='hf guest-close' data-guest-detail>詳細を閉じる ⌃</button>":rows)+"</div>":homeSectionHeading("よく歌うアーティスト")+"<div class='zero'>表示できる曲がありません</div>")+"</div></section>";
 }
 function guestHome(){const d=dashboardCache.home,lo=dashboardCache.stableLo,hi=dashboardCache.stableHi;
-return header("カラオケログ")+"<div class='home-new'>"+guestHomeSummary()+guestHomeSelection(d)+"<section><h2>実力</h2><div class='hc stable'>"+homeSectionHeading("安定して歌える曲")+"<p class='home-condition'>5回以上・直近5回の最低点が高い順</p>"+homeExpandableList("stable",d.stable,s=>homeScoreRangeChart(s,lo,hi),"曲","5回以上歌った曲がありません")+"</div><div class='hc'>"+homeSectionHeading("レパートリーの得点分布")+homeDistributionChart(d.all)+"</div></section></div>"}
+return header("カラオケログ")+"<div class='home-new'>"+guestHomeSummary()+guestHomeSelection(d)+"<section><h2>実力</h2>"+(d.stable.length?"<div class='hc stable'>"+homeSectionHeading("安定して歌える曲")+"<p class='home-condition'>5回以上・直近5回の最低点が高い順</p>"+homeExpandableList("stable",d.stable,s=>homeScoreRangeChart(s,lo,hi),"曲","5回以上歌った曲がありません")+"</div>":"")+"<div class='hc'>"+homeSectionHeading("レパートリーの得点分布")+homeDistributionChart(d.all)+"</div></section></div>"}
 function showRecentActivity(d,now=Date.now()){
   if(!d||!(d.plays>0)||historyDate(d.date)==="unknown")return false;
   const today=new Date(now+9*60*60*1000).toISOString().slice(0,10);
@@ -58,7 +58,7 @@ function showRecentActivity(d,now=Date.now()){
   return days>=0&&days<=30;
 }
 function home(){if(guestName!==null)return guestHome();const d=dashboardCache.home,lo=dashboardCache.stableLo,hi=dashboardCache.stableHi;
-return header("カラオケログ")+"<div class='home-new'>"+(!showRecentActivity(d)?"":"<section><h2>最近の活動</h2><div class='hc activity'>"+historyHomeLink(d.date)+homeMetricGrid([["歌った回数",d.plays,"回"],["自己ベスト更新",d.best.length,"曲"],["新しく歌った曲",d.fresh.length,"曲"]])+(d.fresh.length?"<hr style='border:0;border-top:1px solid #e1e7df;margin:16px 0'>"+homeSectionHeading("新しく歌った曲")+homeExpandableList("fresh",d.fresh,s=>"<div class='hr'>"+homeSongLabel(s)+"<strong class='hn big'>"+fmt(s.first.score)+"</strong></div>"):"")+"</div></section>")+"<section data-home-growth><h2>成長</h2><div class='hc'>"+homeSectionHeading("自己ベスト更新")+homeExpandableList("best",d.best,s=>homeSongLabel(s)+"<div class='hr' style='margin-top:8px'><span style='color:#84918a'>"+fmt(s.old)+" → <strong class='hn big'>"+fmt(s.now)+"</strong></span><span class='delta'>+"+fmt(s.delta)+"</span></div>","曲","自己ベスト更新はありません")+"</div>"+(d.growth.length?"<div class='hc'>"+homeSectionHeading("上達した曲")+"<p class='home-condition'>10回以上・直近5回の平均点が前の5回より上昇</p>"+homeExpandableList("growth",d.growth,homeGrowthChart)+"</div>":"")+"</section><section><h2>実力</h2><div class='hc stable'>"+homeSectionHeading("安定して歌える曲")+"<p class='home-condition'>5回以上・直近5回の最低点が高い順</p>"+homeExpandableList("stable",d.stable,s=>homeScoreRangeChart(s,lo,hi),"曲","5回以上歌った曲がありません")+"</div><div class='hc'>"+homeSectionHeading("レパートリーの得点分布")+homeDistributionChart(d.all)+"</div></section><section><h2>選曲の傾向</h2><div class='hc'>"+homeSectionHeading("アーティスト・曲の割合")+homeDonutChart(d.all)+"</div></section></div>"}
+return header("カラオケログ")+"<div class='home-new'>"+(!showRecentActivity(d)?"":"<section><h2>最近の活動</h2><div class='hc activity'>"+historyHomeLink(d.date)+homeMetricGrid([["歌った回数",d.plays,"回"],["自己ベスト更新",d.best.length,"曲"],["新しく歌った曲",d.fresh.length,"曲"]])+(d.fresh.length?"<hr style='border:0;border-top:1px solid #e1e7df;margin:16px 0'>"+homeSectionHeading("新しく歌った曲")+homeExpandableList("fresh",d.fresh,s=>"<div class='hr'>"+homeSongLabel(s)+"<strong class='hn big'>"+fmt(s.first.score)+"</strong></div>"):"")+"</div></section>")+"<section data-home-growth"+(!d.best.length&&!d.growth.length?" hidden":"")+"><h2>成長</h2>"+(d.best.length?"<div class='hc'>"+homeSectionHeading("自己ベスト更新")+homeExpandableList("best",d.best,s=>homeSongLabel(s)+"<div class='hr' style='margin-top:8px'><span style='color:#84918a'>"+fmt(s.old)+" → <strong class='hn big'>"+fmt(s.now)+"</strong></span><span class='delta'>+"+fmt(s.delta)+"</span></div>","曲","自己ベスト更新はありません")+"</div>":"")+(d.growth.length?"<div class='hc'>"+homeSectionHeading("上達した曲")+"<p class='home-condition'>10回以上・直近5回の平均点が前の5回より上昇</p>"+homeExpandableList("growth",d.growth,homeGrowthChart)+"</div>":"")+"</section><section><h2>実力</h2>"+(d.stable.length?"<div class='hc stable'>"+homeSectionHeading("安定して歌える曲")+"<p class='home-condition'>5回以上・直近5回の最低点が高い順</p>"+homeExpandableList("stable",d.stable,s=>homeScoreRangeChart(s,lo,hi),"曲","5回以上歌った曲がありません")+"</div>":"")+"<div class='hc'>"+homeSectionHeading("レパートリーの得点分布")+homeDistributionChart(d.all)+"</div></section><section><h2>選曲の傾向</h2><div class='hc'>"+homeSectionHeading("アーティスト・曲の割合")+homeDonutChart(d.all)+"</div></section></div>"}
 function onActivationKey(action){
   return event=>{
     if(event.key==="Enter"||event.key===" "){
@@ -525,10 +525,19 @@ function navigateToPage(page){
 
 function emptyDashboard(){
   const heading={home:"カラオケログ",ranking:"レパートリー",detail:"分析",history:"履歴"}[state.page]||"分析";
-  return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>♪</div><h2>カラオケの記録を始めよう</h2><p>JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。</p><a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a></section>";
+  const owner=guestName===null,first=owner&&allRecords.length===0;
+  const messages={
+    home:["まだ歌唱記録がありません","歌唱記録が追加されると、カラオケの記録や傾向が表示されます。"],
+    ranking:["まだ表示できる曲がありません","歌唱記録が追加されると、曲ごとの得点が表示されます。"],
+    detail:["まだ分析データがありません","歌唱記録が追加されると、得点の推移や歌唱傾向が表示されます。"],
+    history:["カラオケの記録を始めよう","JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。"]
+  };
+  const [title,description]=messages[state.page]||messages.home;
+  return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>"+icon(state.page==="ranking"?"ranking":state.page==="detail"?"detail":"brand")+"</div><h2>"+(owner&&!first?"表示できる歌唱記録がありません":title)+"</h2><p>"+(owner&&!first?"表示対象の歌唱記録が追加されると、集計結果が表示されます。":description)+"</p>"+(first?"<a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a>":"")+"</section>";
 }
 function renderPageContent(){
   if(guestName===null&&allRecords.length===0)return emptyDashboard();
+  if(state.page!=="history"&&!songs.length)return emptyDashboard();
   switch(state.page){
     case "home":return home();
     case "ranking":return rankings();
