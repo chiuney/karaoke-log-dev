@@ -46,5 +46,5 @@ assert.equal(run('allRecords=adaptRecords(Array.from({length:10},(_,i)=>({...fix
 assert.equal(run('home().includes("上達した曲")'),true);
 
 assert.equal(run('allRecords=[]; rebuildDashboard(); ["home","ranking","detail","history"].every(page=>{state.page=page;return renderPageContent().includes("採点履歴を取り込む")&&renderPageContent().includes("import-unified.html?v=8&amp;first=1")})'),true);
-assert.equal(run('allRecords=adaptRecords([fixture[3]]); rebuildDashboard(); state.page="home"; renderPageContent().includes("first-import")'),false);
+assert.equal(run('allRecords=adaptRecords([fixture[3]]); rebuildDashboard(); state.page="home"; renderPageContent().includes("first-import-action")'),false);
 assert.equal(run('allRecords=adaptRecords(fixture); rebuildDashboard(); state.page="home"; renderPageContent().includes("最近の活動")'),true);
