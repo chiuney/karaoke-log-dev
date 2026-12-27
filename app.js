@@ -557,6 +557,16 @@ function syncSyntheticEntry(){
   const actions=app.querySelector('.header-actions');if(!actions)return;
   const b=document.createElement('button');b.type='button';b.dataset.prcOpen='';b.className='header-icon';b.textContent='練習';
   b.onclick=()=>{if(b.isConnected&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};actions.prepend(b);
+  if(state.page==="detail"&&analysisState.scope==="song"){
+    const picker=app.querySelector(".analysis-select"),song=state.selected||dashboardCache?.detailOptions[0];
+    if(picker&&song){
+      const entry=document.createElement("button");entry.type="button";entry.dataset.prcOpen="";entry.className="prc-home-entry";entry.textContent="この曲を練習する";
+      entry.onclick=()=>{if(entry.isConnected&&syntheticOwnerAllowed()&&state.page==="detail"&&analysisState.scope==="song"){
+        const current=state.selected||dashboardCache?.detailOptions[0];
+        if(current)window.location.assign("practice-preview.html#"+new URLSearchParams({song:current.song,artist:current.artist}));
+      }};picker.after(entry);
+    }
+  }
   if(state.page!=="home")return;
   const growth=app.querySelector('[data-home-growth]');
   const empty=app.querySelector('.content > .first-import');
