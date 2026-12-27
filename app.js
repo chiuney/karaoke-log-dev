@@ -5,7 +5,9 @@ const icons={brand:"<path d='M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4'/>",home:"<p
 function icon(name){return "<svg class='ui-icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+icons[name]+"</svg>"}
 function displayDate(v){return String(v??"").replace(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/,(_,y,m,d)=>y+"/"+m+(d?"/"+d:""))}
 function header(t){return "<header class='top unified-header'><div class='brand-mark'>"+icon("brand")+"</div><div class='header-text'><div class='eyebrow'>KARAOKE LOG</div><h1>"+(guestName===null?"カラオケログ":rankEscape(guestName)+"のカラオケログ")+"</h1></div><div class='header-actions'>"+(previewOwner?"":"<button type='button' class='header-icon' data-targets aria-label='カラオケログを切り替え'><svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 8h16l-4-4M20 16H4l4 4'/></svg><span aria-hidden='true' style='font-size:10px;line-height:1'>切替</span></button>")+(guestName!==null?"":"<button type='button' class='header-icon' aria-label='設定' data-account><svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 2h4l.7 3 2 .9 2.7-1.6 2 3.5-2.2 2.1v2.2l2.2 2.1-2 3.5-2.7-1.6-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.6-2-3.5 2.2-2.1V9.9L2.6 7.8l2-3.5 2.7 1.6 2-.9z'/><circle cx='12' cy='11' r='3'/></svg><span aria-hidden='true' style='font-size:10px;line-height:1'>設定</span></button>")+"</div></header>"}
-function nav(){return "<nav class='tabs "+(guestName===null?"tabs-four":"tabs-three")+"'>"+[["home","ホーム"],["ranking","レパートリー"],["detail","分析"],["history","履歴"]].filter(x=>guestName===null||x[0]!=="history").map(x=>"<button class='tab "+(state.page===x[0]?"active":"")+"' data-page='"+x[0]+"'>"+icon(x[0])+"<span>"+x[1]+"</span></button>").join("")+"</nav>"}
+const featurePages={home:'home',ranking:'repertoire',detail:'analysis',history:'history'};
+function pageAllowed(page){return guestName!==null||!window.KaraokeCanUseFeature||window.KaraokeCanUseFeature(featurePages[page]);}
+function nav(){return "<nav class='tabs "+(guestName===null?"tabs-four":"tabs-three")+"'>"+[["home","ホーム"],["ranking","レパートリー"],["detail","分析"],["history","履歴"]].filter(x=>(guestName===null||x[0]!=="history")&&pageAllowed(x[0])).map(x=>"<button class='tab "+(state.page===x[0]?"active":"")+"' data-page='"+x[0]+"'>"+icon(x[0])+"<span>"+x[1]+"</span></button>").join("")+"</nav>"}
 function card(l,v){return "<div class='score-card'><span>"+l+"</span><strong>"+fmt(v)+"</strong></div>"}
 
 function rankScore(r,showBestDate){let date=showBestDate?bestDate(r):"";return date?"<span class='score home-best-score'>"+fmt(r.max)+"<small>"+displayDate(date)+"</small></span>":"<span class='score'>"+fmt(r.max)+"</span>"}
@@ -507,7 +509,7 @@ function rememberPageScroll(){
 }
 function navigateToPage(page){
   const target=page==="songs"?"ranking":page;
-  if(!Object.hasOwn(pageScroll,target)||(guestName!==null&&target==="history"))return;
+  if(!Object.hasOwn(pageScroll,target)||(guestName!==null&&target==="history")||!pageAllowed(target))return;
   closeAnalysisPicker();
   if(target===state.page){
     if(target==="history"){historyState.swiped=null;historyState.detail=null;renderAtScroll(0)}
@@ -536,6 +538,7 @@ function emptyDashboard(){
   return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>"+icon(state.page==="ranking"?"ranking":state.page==="detail"?"detail":"brand")+"</div><h2>"+(owner&&!first?"表示できる歌唱記録がありません":title)+"</h2><p>"+(owner&&!first?"表示対象の歌唱記録が追加されると、集計結果が表示されます。":description)+"</p>"+(first?"<a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a>":"")+"</section>";
 }
 function renderPageContent(){
+  if(!pageAllowed(state.page))return header("")+"<section class='first-import'>現在利用できる画面がありません。</section>";
   if(guestName===null&&allRecords.length===0)return emptyDashboard();
   if(state.page!=="history"&&!songs.length)return emptyDashboard();
   switch(state.page){
@@ -600,6 +603,7 @@ function renderAtScroll(scroll){
 function previewBar(){return "<div class='guest-preview-bar'><div class='guest-preview-label' tabindex='-1'><svg viewBox='0 0 24 24' width='20' height='20' stroke='currentColor' fill='none' stroke-width='1.6' aria-hidden='true'><path d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/><circle cx='12' cy='12' r='3'/></svg><div><strong>ゲスト表示中</strong>"+(previewOwner.isPublic?"":"<small>公開した場合の表示</small>")+"</div></div><button class='auth-action' type='button' data-preview-exit>終了</button></div>"}
 let previewObserver=null;
 function render(){
+  if(!pageAllowed(state.page)){const next=Object.keys(featurePages).find(pageAllowed);if(next)state.page=next;}
   window.KaraokeSynthetic?.close();
   activeAnalysisPicker=null;
   previewObserver?.disconnect();previewObserver=null;
