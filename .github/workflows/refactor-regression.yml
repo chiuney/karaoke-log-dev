@@ -47,6 +47,10 @@ jobs:
           test "$result" = pending
           wait "$holder"
       - name: Live API negative access smoke test
+        env:
+          PRC_TEST_API_BASE: https://mpewcakridmkfwefcilm.supabase.co/functions/v1/
+          PRC_TEST_PUBLISHABLE_KEY: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/refactor/prc-d69-fixed') || (github.event_name == 'pull_request' && github.head_ref == 'refactor/prc-d69-fixed')) && secrets.PRC_TEST_PUBLISHABLE_KEY || '' }}
+          PRC_TEST_KEY_SHA256: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/refactor/prc-d69-fixed') || (github.event_name == 'pull_request' && github.head_ref == 'refactor/prc-d69-fixed')) && vars.PRC_TEST_KEY_SHA256 || '' }}
         run: node tests/live-api-smoke.cjs
       - name: Install isolated browser test runtime
         run: |
