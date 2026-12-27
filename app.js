@@ -563,8 +563,8 @@ function syncSyntheticEntry(){
   if(!growth&&!empty)return;
   const section=document.createElement('section');section.dataset.prcOpen='';
   const entry=document.createElement('button');entry.type='button';entry.className='prc-home-entry';
-  entry.innerHTML='<span><strong>歌唱練習</strong><small>合成音符・無音</small></span><span aria-hidden="true">›</span>';
-  entry.onclick=()=>{if(entry.isConnected&&state.page==="home"&&syntheticOwnerAllowed())window.KaraokeSynthetic?.open(app);};
+  entry.innerHTML='<span><strong>歌唱練習</strong><small>YouTube再生・音程練習</small></span><span aria-hidden="true">›</span>';
+  entry.onclick=()=>{if(entry.isConnected&&state.page==="home"&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};
   section.append(entry);if(growth)growth.before(section);else empty.after(section);
 }
 window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
