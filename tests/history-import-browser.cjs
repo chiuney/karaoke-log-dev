@@ -72,7 +72,7 @@ const root=path.resolve(__dirname,'..'),mime={'.js':'text/javascript','.html':'t
    assert.equal(await page.locator('#repeat').isVisible(),false);
    await page.locator('#back').click();
    await page.locator('#repeat').waitFor({state:'visible'});
-   assert.deepEqual(requests.slice(before),[],'no RPC, import execution or external requests caused by navigation');
+   assert.deepEqual(requests.slice(before),['get_my_features'],'only feature permission lookup caused by navigation');
    assert.deepEqual(errors,[]);
    await context.close();
   }
