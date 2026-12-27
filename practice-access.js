@@ -17,11 +17,12 @@ async function check(){
   gate.hidden=true;host.hidden=false;document.getElementById('practice-header').hidden=false;
   window.KaraokeSynthetic.open(host);
   const recordId=new URLSearchParams(location.hash.slice(1)).get('recordId');
+  if(isolated&&recordId)document.getElementById('practice-youtube-search')?.remove();
   // Only enable the candidate against the isolated project, never forward production credentials.
   const projectOrigin=new URL(client.supabaseUrl).origin;
   if(recordId&&projectOrigin==='https://mpewcakridmkfwefcilm.supabase.co'){
    videoController=new AbortController();
-   connectPracticeVideo({client,projectOrigin,host,songId:recordId,allowed:()=>id===revision&&!host.hidden,signal:videoController.signal});
+   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden,signal:videoController.signal});
   }
  }catch{if(id===revision)deny();}
 }

@@ -7,9 +7,9 @@ function req(body,token="test-token",o=origin,method="POST"){
 test("dispatches authenticated lookup and confirm without leaking credentials",async()=>{
  const calls=[];
  const handler=createHandler({lookup:async(...args)=>{calls.push(args);return {kind:"registered",videoId:"AbC_123-xYz"};},confirm:async(...args)=>{calls.push(args);return {kind:"registered",videoId:args[2]};}});
- let r=await handler(req({action:"lookup",songId:"song"}));
+ let r=await handler(req({action:"lookup",recordId:"song"}));
  assert.equal(r.status,200);assert.equal(r.headers.get("Cache-Control"),"no-store");assert.equal((await r.json()).videoId,"AbC_123-xYz");
- r=await handler(req({action:"confirm",songId:"song",videoId:"AbC_123-xYz"}));
+ r=await handler(req({action:"confirm",recordId:"song",videoId:"AbC_123-xYz"}));
  assert.equal(r.status,200);assert.deepEqual(calls,[["test-token","song"],["test-token","song","AbC_123-xYz"]]);
 });
 test("rejects missing credentials, foreign origin and invalid actions before dispatch",async()=>{
