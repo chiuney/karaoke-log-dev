@@ -4,7 +4,7 @@ const guard=auth.match(/function developmentAllowed\(\)\{[^\n]+\}/)?.[0],render=
 assert.ok(guard&&render);
 function env(overrides={}){
  const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,textContent:''});return nodes.get(id)};
- el('issue').hidden=false;const button={hidden:true},dialog={hidden:false,querySelector:()=>button};
+ el('issue').hidden=false;const button=el('settings-development-entry'),dialog={hidden:false};
  const ctx={ready:true,currentUser:'fixture',settingsOpen:true,loadingUser:null,previewActive:false,dialog,el,status(){},window:{scrollTo(){}},loadDeletion(){},settingsPage:'menu',...overrides};
  vm.createContext(ctx);vm.runInContext(guard+'\n'+render,ctx);return{ctx,el,button};
 }
@@ -22,7 +22,7 @@ test('unauthenticated, pending, closed or preview contexts are denied',()=>{
  }
 });
 test('static development UI is hidden initially and mocks are noninteractive',()=>{
- assert.match(html,/<button class="settings-row" data-settings-page="development" hidden>/);
+ assert.match(html,/<button id="settings-development-entry" class="settings-row" data-settings-page="development" hidden>/);
  const block=html.split('<section id="settings-development" hidden>')[1].split('<section id="settings-deletion" hidden>')[0];
  for(const s of ['普段','カラオケ前','カラオケ中','カラオケ後','共通基盤','最終更新','完成イメージ（操作不可）'])assert.ok(block.includes(s),s);
  assert.doesNotMatch(block,/<(?:a|button|input|script|iframe|form)\b|https?:\/\//i);

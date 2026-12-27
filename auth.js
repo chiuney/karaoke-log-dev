@@ -191,7 +191,7 @@ function renderSettings(page){
  if(page==='development'&&!developmentAllowed())page='menu';
  settingsPage=page;el('settings-title').textContent=({menu:'設定',name:'表示名',share:'共有設定',invite:'招待リンクを発行',development:'開発管理',deletion:'アカウント削除'})[page];
  for(const [p,id] of Object.entries({menu:'settings-menu',name:'settings-name',share:'share-settings',invite:'settings-invite',development:'settings-development',deletion:'settings-deletion'}))el(id).hidden=p!==page;
- el('admin-menu').hidden=el('issue').hidden;dialog.querySelector('[data-settings-page="development"]').hidden=!developmentAllowed();status('');window.scrollTo(0,0);if(page==='deletion')loadDeletion();
+ el('admin-menu').hidden=el('issue').hidden;el('settings-development-entry').hidden=!developmentAllowed();status('');window.scrollTo(0,0);if(page==='deletion')loadDeletion();
 }
 let confirmationPending=false;
 function confirmSetting(title,message,action){
