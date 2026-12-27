@@ -128,3 +128,15 @@
 #settings-development .dev-mock-label{font-size:11px;color:var(--muted);margin-bottom:7px}
 #settings-development .dev-mock-row{background:var(--card);border:1px solid var(--line);border-radius:7px;font-size:12px;padding:8px;margin-top:6px}
 #settings-development .dev-arrow{text-align:center;color:var(--muted);margin:8px 0 0;font-size:17px}
+
+/* Admin-only scenario map; native radio controls retain keyboard access. */
+#settings-development .cycle-map{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;position:relative}
+#settings-development .cycle-map legend{font-size:12px;color:var(--muted);margin-bottom:6px}
+#settings-development .cycle-map input{position:absolute;width:1px;height:1px;opacity:0}
+#settings-development .cycle-map label{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;font-size:12px;border:1px solid var(--muted);border-radius:8px;cursor:pointer;color:var(--ink)}
+#settings-development .cycle-map input:checked+label{background:var(--surface-accent);border-color:var(--accent);color:var(--accent);font-weight:600}
+#settings-development .cycle-map input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px}
+#settings-development .cycle-panels{grid-column:1/-1;min-width:0}
+#settings-development .cycle-panel{display:none}
+#settings-development .cycle-panel svg{display:block;width:100%;height:auto;max-width:420px;margin:auto}
+#settings-development #cycle-choice-0:checked~.cycle-panels .cycle-panel-0,#settings-development #cycle-choice-1:checked~.cycle-panels .cycle-panel-1,#settings-development #cycle-choice-2:checked~.cycle-panels .cycle-panel-2{display:block}
