@@ -496,6 +496,20 @@ async function loadFeatureSettings(){
    for(const [value,name] of Object.entries(featureLabels)){const opt=document.createElement('option');opt.value=value;opt.textContent=name;select.append(opt);}
    select.value=row.release_status;label.append(select);host.append(label);
    const save=document.createElement('button');save.type='button';save.className='auth-action';save.textContent='保存';host.append(save);
+   const grants=document.createElement('div');host.append(grants);
+   const grantTitle=document.createElement('p');grantTitle.textContent='限定公開対象者';grants.append(grantTitle);
+   const target=document.createElement('input');target.type='text';target.placeholder='利用者ID（UUID）';target.setAttribute('aria-label','限定公開する利用者ID');grants.append(target);
+   const add=document.createElement('button');add.type='button';add.className='auth-action';add.textContent='追加';grants.append(add);
+   add.onclick=async()=>{if(!valid()||add.disabled)return;const id=target.value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){msg.textContent='利用者IDを確認してください。';return;}add.disabled=true;try{await rpc('grant_feature_access',{p_key:row.feature_key,p_user:id});if(valid())await loadFeatureSettings();}catch{if(valid())msg.textContent='追加できませんでした。';}finally{add.disabled=false;}};
+   try{
+    const members=await rpc('list_feature_grants',{p_key:row.feature_key});
+    if(!valid())return;
+    for(const member of members){
+     const item=document.createElement('p');item.textContent=member.user_id+' ';
+     const remove=document.createElement('button');remove.type='button';remove.className='auth-action';remove.textContent='解除';item.append(remove);grants.append(item);
+     remove.onclick=async()=>{if(!valid()||remove.disabled)return;remove.disabled=true;try{await rpc('revoke_feature_access',{p_key:row.feature_key,p_user:member.user_id});if(valid())await loadFeatureSettings();}catch{if(valid())msg.textContent='解除できませんでした。';}finally{remove.disabled=false;}};
+    }
+   }catch{if(valid())msg.textContent='限定公開対象者を取得できませんでした。';}
    save.onclick=async()=>{
     if(!valid()||save.disabled)return;
     const next=select.value;if(next===row.release_status)return;
