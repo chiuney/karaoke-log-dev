@@ -1,0 +1,1 @@
+insert into karaoke_v13.feature_flags(feature_key,display_name,release_status) values ('home','ホーム','public'),('repertoire','レパートリー','public'),('analysis','分析','public'),('history','履歴','public') on conflict(feature_key) do nothing;

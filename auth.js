@@ -11,6 +11,7 @@ if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(nul
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
 let enabledFeatures=new Set();
+window.KaraokeCanUseFeature=key=>enabledFeatures.has(key);
 window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden&&enabledFeatures.has('singing_practice'));
 function invalidateSession(uid){
   enabledFeatures.clear();
@@ -236,7 +237,7 @@ function enterPreview(push=true){
 }
 el('share-preview').onclick=()=>enterPreview();
 window.KaraokeCloseGuestPreview=()=>{if(previewActive)history.back()};
-el('close-account').onclick=()=>{if(!shareBusy&&!deletionBusy&&!confirmationPending)history.back()};
+el('close-account').onclick=()=>{if(!shareBusy&&!deletionBusy&&!confirmationPending){if(settingsPage==='features'&&featureBack){featureBack();return}history.back()}};
 window.addEventListener('popstate',async event=>{
  if(!settingsOpen)return;
  const previewTarget=event.state?.karaokeGuestPreview===settingsSession&&!!settingsSession;
@@ -479,52 +480,58 @@ el('deletion-done').onclick=async()=>{
  try{const {data}=await client.auth.getSession();if(data.session?.user?.id!==d.uid)throw Error('SESSION_CHANGED');const profile=await rpc('get_my_profile');if(typeof profile?.display_name!=='string'||!profile.display_name.trim())throw Error('DISPLAY_NAME_REQUIRED');currentUser=d.uid;savedShare=profile;clearDeletion();await loadDeletion();el('close-account').hidden=false;el('close-account').onclick=()=>location.replace(appUrl)}catch{showRecoveredDeletion();status('ログイン状態を確認できませんでした。再試行してください。')}finally{deletionBusy=false}
 };
 
-const featureLabels={dev:'開発中（管理者のみ）',beta:'限定公開',public:'正式公開',off:'停止中'};
-let featureSettingsRevision=0;
+const featureLabels={dev:'開発中',beta:'限定公開',public:'正式公開',off:'停止中'};
+const featureDescriptions={dev:'管理者のみ利用可能',beta:'管理者と指定した会員が利用可能',public:'すべての有効会員が利用可能',off:'管理者を含め、誰も利用できない'};
+let featureSettingsRevision=0,featureBack=null;
 async function loadFeatureSettings(){
  const rev=++featureSettingsRevision,uid=currentUser,host=el('feature-settings-list'),msg=el('feature-settings-status');
- host.replaceChildren();msg.textContent='確認中…';
  const valid=()=>rev===featureSettingsRevision&&uid===currentUser&&settingsPage==='features'&&developmentAllowed();
+ const node=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+ const button=(text,fn,cls='settings-row')=>{const b=node('button',text,cls);b.type='button';b.onclick=fn;return b};
+ const title=t=>{el('settings-title').textContent=t};
+ featureBack=null;host.replaceChildren();msg.textContent='確認中…';title('機能公開設定');
  try{
   const rows=await rpc('list_feature_flags');
   if(!valid())return;
   if(!Array.isArray(rows))throw Error('INVALID_RESPONSE');
   msg.textContent='';
-  for(const row of rows){
-   const label=document.createElement('label');label.textContent=row.display_name;
-   const select=document.createElement('select');
-   for(const [value,name] of Object.entries(featureLabels)){const opt=document.createElement('option');opt.value=value;opt.textContent=name;select.append(opt);}
-   select.value=row.release_status;label.append(select);host.append(label);
-   const save=document.createElement('button');save.type='button';save.className='auth-action';save.textContent='保存';host.append(save);
-   const grants=document.createElement('div');host.append(grants);
-   const grantTitle=document.createElement('p');grantTitle.textContent='限定公開対象者';grants.append(grantTitle);
-   const target=document.createElement('input');target.type='text';target.placeholder='利用者ID（UUID）';target.setAttribute('aria-label','限定公開する利用者ID');grants.append(target);
-   const add=document.createElement('button');add.type='button';add.className='auth-action';add.textContent='追加';grants.append(add);
-   add.onclick=async()=>{if(!valid()||add.disabled)return;const id=target.value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){msg.textContent='利用者IDを確認してください。';return;}add.disabled=true;try{await rpc('grant_feature_access',{p_key:row.feature_key,p_user:id});if(valid())await loadFeatureSettings();}catch{if(valid())msg.textContent='追加できませんでした。';}finally{add.disabled=false;}};
+  const list=()=>{if(!valid())return;featureBack=null;title('機能公開設定');host.replaceChildren();for(const row of rows){const b=button(row.display_name,()=>detail(row));b.append(node('span',featureLabels[row.release_status]),node('span','›'));host.append(b)}};
+  async function detail(row){
+   if(!valid())return;
+   featureBack=list;title(row.display_name);host.replaceChildren();msg.textContent='確認中…';
+   let next=row.release_status, selected=new Set(), original=new Set(), members=[];
    try{
-    const members=await rpc('list_feature_grants',{p_key:row.feature_key});
+    const [grants,available]=await Promise.all([rpc('list_feature_grants',{p_key:row.feature_key}),rpc('list_feature_members')]);
     if(!valid())return;
-    for(const member of members){
-     const item=document.createElement('p');item.textContent=member.user_id+' ';
-     const remove=document.createElement('button');remove.type='button';remove.className='auth-action';remove.textContent='解除';item.append(remove);grants.append(item);
-     remove.onclick=async()=>{if(!valid()||remove.disabled)return;remove.disabled=true;try{await rpc('revoke_feature_access',{p_key:row.feature_key,p_user:member.user_id});if(valid())await loadFeatureSettings();}catch{if(valid())msg.textContent='解除できませんでした。';}finally{remove.disabled=false;}};
+    original=new Set(grants.map(g=>g.user_id));selected=new Set(original);members=available;
+   }catch{if(valid()){msg.textContent='対象者を取得できませんでした。';host.append(button('一覧に戻る',list))}return}
+   const changed=()=>next!==row.release_status||selected.size!==original.size||[...selected].some(x=>!original.has(x));
+   const render=()=>{
+    if(!valid())return;featureBack=async()=>{if(!changed()||await confirmSetting('変更を破棄しますか？','保存していない変更は失われます。','破棄する'))list()};title(row.display_name);host.replaceChildren();msg.textContent='';
+    host.append(node('h2','公開状態'));
+    for(const [key,label] of Object.entries(featureLabels)){
+     const b=button(label,()=>{next=key;render()});b.setAttribute('aria-pressed',String(next===key));b.append(node('span',featureDescriptions[key]),node('span',next===key?'✓':''));host.append(b)
     }
-   }catch{if(valid())msg.textContent='限定公開対象者を取得できませんでした。';}
-   save.onclick=async()=>{
-    if(!valid()||save.disabled)return;
-    const next=select.value;if(next===row.release_status)return;
-    save.disabled=true;select.disabled=true;
-    try{
-     if(['public','off'].includes(next)&&!await confirmSetting('公開状態の変更',row.display_name+'を'+featureLabels[next]+'に変更します。','変更する'))return;
-     if(!valid())return;
-     await rpc('set_feature_status',{p_key:row.feature_key,p_status:next});
-     if(!valid())return;
-     enabledFeatures.clear();
-     try{const f=await rpc('get_my_features');if(valid()&&Array.isArray(f))enabledFeatures=new Set(f);}catch{}
-     if(valid())await loadFeatureSettings();
-    }catch{if(valid())msg.textContent='変更できませんでした。再試行してください。';}
-    finally{save.disabled=false;select.disabled=false;}
+    if(next==='beta'){host.append(node('h2','限定公開対象者'));const b=button('ユーザーを選択',choose);b.append(node('span',selected.size+'人'),node('span','›'));host.append(b)}
+    const save=button('保存',async()=>{
+     if(!valid()||save.disabled)return;save.disabled=true;
+     try{
+      if(next!==row.release_status&&['public','off'].includes(next)&&!await confirmSetting('公開状態の変更',row.display_name+'を'+featureLabels[next]+'に変更します。','変更する'))return;
+      if(!valid())return;
+      await rpc('save_feature_settings',{p_key:row.feature_key,p_status:next,p_users:[...selected]});
+      if(!valid())return;
+      enabledFeatures.clear();try{const f=await rpc('get_my_features');if(valid()&&Array.isArray(f))enabledFeatures=new Set(f)}catch{}
+      if(valid())await loadFeatureSettings();
+     }catch{if(valid())msg.textContent='変更できませんでした。再試行してください。'}finally{save.disabled=!changed()}
+    },'auth-action');save.disabled=!changed();host.append(save)
    };
+   function choose(){
+    if(!valid())return;featureBack=render;title('限定公開対象者');host.replaceChildren();
+    for(const member of members){const label=node('label','','settings-row');const check=node('input','');check.type='checkbox';check.checked=selected.has(member.user_id);check.onchange=()=>{if(check.checked)selected.add(member.user_id);else selected.delete(member.user_id)};label.append(node('span',member.display_name),check);host.append(label)}
+    host.append(button('選択完了',render,'auth-action'))
+   }
+   render()
   }
- }catch{if(valid())msg.textContent='公開設定を取得できませんでした。';}
+  list();
+ }catch{if(valid())msg.textContent='公開設定を取得できませんでした。'}
 }
