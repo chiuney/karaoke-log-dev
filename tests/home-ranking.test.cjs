@@ -70,15 +70,17 @@ test('R01: repertoire opens analysis while preserving search, sort and scroll',(
 
 test('H02/H03: accurate empty messages, existing 0-new-song suppression and condition labels',()=>{
  const h=harness([row(1,'Only song','A',80,1),row(2,'Only song','A',79,2)]);
- assert.match(h.app.innerHTML,/自己ベスト更新はありません/);
- assert.match(h.app.innerHTML,/5回以上歌った曲がありません/);
+ assert.match(h.app.innerHTML,/<section data-home-growth hidden>/);
+ assert.doesNotMatch(h.app.innerHTML,/自己ベスト更新はありません/);
+ assert.doesNotMatch(h.app.innerHTML,/5回以上歌った曲がありません|<h3>安定して歌える曲<\/h3>/);
  assert.doesNotMatch(h.app.innerHTML,/<h3>新しく歌った曲<\/h3>|<h3>上達した曲<\/h3>/);
  const growth=harness();
  assert.match(growth.app.innerHTML,/10回以上・直近5回の平均点が前の5回より上昇/);
  assert.match(growth.app.innerHTML,/5回以上・直近5回の最低点が高い順/);
  assert.equal(growth.run('dashboardCache.home.stable.length'),1);
  const hidden=harness([row(3,'Hidden','B',99,3,false)]);
- assert.equal((hidden.app.innerHTML.match(/表示できる曲がありません/g)||[]).length,2);
+ assert.match(hidden.app.innerHTML,/表示できる歌唱記録がありません/);
+ assert.doesNotMatch(hidden.app.innerHTML,/first-import-action|data-open-analysis=/);
 });
 
 test('R02: highest and recent-five mean use visible chronological scores; search does not truncate',()=>{
@@ -99,7 +101,8 @@ test('R03: no results differ from all-hidden and zero-record onboarding',()=>{
  const h=harness();h.nav('ranking');h.run('rankingState.query="not found";dashboardCache.repertoireReadingState="ready";renderAtScroll(0)');
  assert.match(h.app.innerHTML,/0 \/ 3曲/);assert.match(h.app.innerHTML,/該当する曲がありません/);
  const hidden=harness([row(1,'Hidden','A',99,1,false)]);
- hidden.nav('ranking');assert.match(hidden.app.innerHTML,/集計対象の曲がありません/);
+ hidden.nav('ranking');assert.match(hidden.app.innerHTML,/表示できる歌唱記録がありません/);
+ assert.doesNotMatch(hidden.app.innerHTML,/first-import-action/);
  assert.doesNotMatch(hidden.app.innerHTML,/data-open-analysis=/);
  const zero=harness([]);zero.nav('ranking');assert.match(zero.app.innerHTML,/採点履歴を取り込む/);
 });
