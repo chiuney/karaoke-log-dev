@@ -525,10 +525,19 @@ function navigateToPage(page){
 
 function emptyDashboard(){
   const heading={home:"カラオケログ",ranking:"レパートリー",detail:"分析",history:"履歴"}[state.page]||"分析";
-  return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>♪</div><h2>カラオケの記録を始めよう</h2><p>JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。</p><a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a></section>";
+  const owner=guestName===null,first=owner&&allRecords.length===0;
+  const messages={
+    home:["まだ歌唱記録がありません","歌唱記録が追加されると、カラオケの記録や傾向が表示されます。"],
+    ranking:["まだ表示できる曲がありません","歌唱記録が追加されると、曲ごとの得点が表示されます。"],
+    detail:["まだ分析データがありません","歌唱記録が追加されると、得点の推移や歌唱傾向が表示されます。"],
+    history:["カラオケの記録を始めよう","JOYSOUNDの採点履歴を取り込んで、得点の推移や歌の上達を確認しましょう。"]
+  };
+  const [title,description]=messages[state.page]||messages.home;
+  return header(heading)+"<section class='first-import'><div class='first-import-icon' aria-hidden='true'>"+icon(state.page==="ranking"?"ranking":state.page==="detail"?"detail":"brand")+"</div><h2>"+(owner&&!first?"表示できる歌唱記録がありません":title)+"</h2><p>"+(owner&&!first?"表示対象の歌唱記録が追加されると、集計結果が表示されます。":description)+"</p>"+(first?"<a class='first-import-action' href='import-unified.html?v=8&amp;first=1'>採点履歴を取り込む</a>":"")+"</section>";
 }
 function renderPageContent(){
   if(guestName===null&&allRecords.length===0)return emptyDashboard();
+  if(state.page!=="history"&&!songs.length)return emptyDashboard();
   switch(state.page){
     case "home":return home();
     case "ranking":return rankings();
