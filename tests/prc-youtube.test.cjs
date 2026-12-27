@@ -17,10 +17,11 @@ test('direct remote iframe retains native controls, no autoplay or app-origin sc
  assert.doesNotMatch(html,/<script[^>]+src="https?:/);
  for(const script of scripts){const hash=crypto.createHash('sha256').update(script).digest('base64');assert.ok(html.includes("'sha256-"+hash+"'"));}
 });
-test('home uses existing owner-guarded route and retains current header route',()=>{
+test('home uses owner-guarded card and removes header shortcut',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
  assert.match(app,/if\(entry\.isConnected&&state\.page==="home"&&syntheticOwnerAllowed\(\)\)window\.location\.assign\('practice-preview\.html'\)/);
- assert.match(app,/if\(b\.isConnected&&syntheticOwnerAllowed\(\)\)window\.location\.assign\('practice-preview\.html'\)/);
+ assert.doesNotMatch(app,/if\(b\.isConnected&&syntheticOwnerAllowed\(\)\)window\.location\.assign\('practice-preview\.html'\)/);
+ assert.match(app,/prc-home-card/);assert.match(app,/曲を選んで練習する/);
  assert.match(app,/guestName===null&&!previewOwner&&!!rankingState\.owner&&!!window\.KaraokeCanOpenSynthetic/);
 });
 
