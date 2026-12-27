@@ -1,9 +1,18 @@
-// Caller supplies the authenticated client and explicit matching isolated endpoint.
+// Production activation is intentionally a separate, reviewed release change.
+// Keep false until production RPCs, Edge API and maintenance are ready.
+const PRODUCTION_SHARED_VIDEO_ENABLED=false;
+const ISOLATED_ORIGIN="https://mpewcakridmkfwefcilm.supabase.co";
+const PRODUCTION_ORIGIN="https://hwvjkzxjxkxuyhhetbfl.supabase.co";
+export function getPracticeVideoEndpoint(projectOrigin){
+ if(projectOrigin===ISOLATED_ORIGIN)return ISOLATED_ORIGIN+"/functions/v1/prc-shared-video-test";
+ if(PRODUCTION_SHARED_VIDEO_ENABLED&&projectOrigin===PRODUCTION_ORIGIN)return PRODUCTION_ORIGIN+"/functions/v1/prc-shared-video";
+ return null;
+}
 const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{11}$/.test(id);
 export function createPracticeVideoClient(client,endpoint,projectOrigin){
  const url=new URL(endpoint);
  if(url.protocol!=="https:"||url.origin!==projectOrigin||new URL(client.supabaseUrl).origin!==projectOrigin||
-    projectOrigin!=="https://mpewcakridmkfwefcilm.supabase.co"||url.pathname!=="/functions/v1/prc-shared-video-test"||url.search||url.hash)throw Error("invalid_endpoint");
+    url.href!==getPracticeVideoEndpoint(projectOrigin)||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
  async function call(action,recordId,videoId){
   if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
   if(action==="confirm"&&!validId(videoId))throw Error("invalid_video");

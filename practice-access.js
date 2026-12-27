@@ -2,6 +2,7 @@ import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const client=createClient(isolated?'https://mpewcakridmkfwefcilm.supabase.co':'https://hwvjkzxjxkxuyhhetbfl.supabase.co',isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
 import {connectPracticeVideo} from './practice-video-integration.js';
+import {getPracticeVideoEndpoint} from './prc-video-client.js';
 let videoController;
 const host=document.getElementById('prc-preview'), gate=document.getElementById('practice-access-status');
 let revision=0;
@@ -17,10 +18,10 @@ async function check(){
   gate.hidden=true;host.hidden=false;document.getElementById('practice-header').hidden=false;
   window.KaraokeSynthetic.open(host);
   const recordId=new URLSearchParams(location.hash.slice(1)).get('recordId');
-  if(isolated&&recordId)document.getElementById('practice-youtube-search')?.remove();
-  // Only enable the candidate against the isolated project, never forward production credentials.
+  // Only an explicitly enabled, project-bound endpoint can change the player UI.
   const projectOrigin=new URL(client.supabaseUrl).origin;
-  if(recordId&&projectOrigin==='https://mpewcakridmkfwefcilm.supabase.co'){
+  if(recordId&&getPracticeVideoEndpoint(projectOrigin)){
+   document.getElementById('practice-youtube-search')?.remove();
    videoController=new AbortController();
    connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden,signal:videoController.signal});
   }

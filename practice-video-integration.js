@@ -1,11 +1,12 @@
-import {createPracticeVideoClient} from "./prc-video-client.js";
+import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
 import {mountVideoPicker} from "./prc-video-picker.js";
 export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal}){
- if(!allowed()||signal.aborted||!recordId)return;
+ const endpoint=getPracticeVideoEndpoint(projectOrigin);
+ if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const input=host.querySelector("[data-yt-id]"),open=host.querySelector("[data-yt-open]"),rights=host.querySelector("[data-yt-rights]"),preview=host.querySelector("[data-yt-direct]"),close=host.querySelector("[data-yt-close]");
  const card=input?.closest(".prc-card");
  if(!card||!open||!rights||!preview||!close)throw Error("player_unavailable");
- const api=createPracticeVideoClient(client,projectOrigin+"/functions/v1/prc-shared-video-test",projectOrigin);
+ const api=createPracticeVideoClient(client,endpoint,projectOrigin);
  // The supplied ID is read-only; the current candidate is the only one the
  // existing player may render for this shared-registration flow.
  input.readOnly=true;input.closest("label").hidden=true;open.disabled=true;
