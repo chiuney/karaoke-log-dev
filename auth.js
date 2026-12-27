@@ -237,7 +237,7 @@ function enterPreview(push=true){
 }
 el('share-preview').onclick=()=>enterPreview();
 window.KaraokeCloseGuestPreview=()=>{if(previewActive)history.back()};
-el('close-account').onclick=()=>{if(!shareBusy&&!deletionBusy&&!confirmationPending)history.back()};
+el('close-account').onclick=()=>{if(!shareBusy&&!deletionBusy&&!confirmationPending){if(settingsPage==='features'&&featureBack){featureBack();return}history.back()}};
 window.addEventListener('popstate',async event=>{
  if(!settingsOpen)return;
  const previewTarget=event.state?.karaokeGuestPreview===settingsSession&&!!settingsSession;
@@ -482,23 +482,23 @@ el('deletion-done').onclick=async()=>{
 
 const featureLabels={dev:'開発中',beta:'限定公開',public:'正式公開',off:'停止中'};
 const featureDescriptions={dev:'管理者のみ利用可能',beta:'管理者と指定した会員が利用可能',public:'すべての有効会員が利用可能',off:'管理者を含め、誰も利用できない'};
-let featureSettingsRevision=0;
+let featureSettingsRevision=0,featureBack=null;
 async function loadFeatureSettings(){
  const rev=++featureSettingsRevision,uid=currentUser,host=el('feature-settings-list'),msg=el('feature-settings-status');
  const valid=()=>rev===featureSettingsRevision&&uid===currentUser&&settingsPage==='features'&&developmentAllowed();
  const node=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
  const button=(text,fn,cls='settings-row')=>{const b=node('button',text,cls);b.type='button';b.onclick=fn;return b};
  const title=t=>{el('settings-title').textContent=t};
- host.replaceChildren();msg.textContent='確認中…';title('機能公開設定');
+ featureBack=null;host.replaceChildren();msg.textContent='確認中…';title('機能公開設定');
  try{
   const rows=await rpc('list_feature_flags');
   if(!valid())return;
   if(!Array.isArray(rows))throw Error('INVALID_RESPONSE');
   msg.textContent='';
-  const list=()=>{if(!valid())return;title('機能公開設定');host.replaceChildren();for(const row of rows){const b=button(row.display_name,()=>detail(row));b.append(node('span',featureLabels[row.release_status]),node('span','›'));host.append(b)}};
+  const list=()=>{if(!valid())return;featureBack=null;title('機能公開設定');host.replaceChildren();for(const row of rows){const b=button(row.display_name,()=>detail(row));b.append(node('span',featureLabels[row.release_status]),node('span','›'));host.append(b)}};
   async function detail(row){
    if(!valid())return;
-   title(row.display_name);host.replaceChildren();msg.textContent='確認中…';
+   featureBack=list;title(row.display_name);host.replaceChildren();msg.textContent='確認中…';
    let next=row.release_status, selected=new Set(), original=new Set(), members=[];
    try{
     const [grants,available]=await Promise.all([rpc('list_feature_grants',{p_key:row.feature_key}),rpc('list_feature_members')]);
@@ -507,8 +507,8 @@ async function loadFeatureSettings(){
    }catch{if(valid()){msg.textContent='対象者を取得できませんでした。';host.append(button('一覧に戻る',list))}return}
    const changed=()=>next!==row.release_status||selected.size!==original.size||[...selected].some(x=>!original.has(x));
    const render=()=>{
-    if(!valid())return;title(row.display_name);host.replaceChildren();msg.textContent='';
-    host.append(button('‹ 機能一覧',list),node('h2','公開状態'));
+    if(!valid())return;featureBack=async()=>{if(!changed()||await confirmSetting('変更を破棄しますか？','保存していない変更は失われます。','破棄する'))list()};title(row.display_name);host.replaceChildren();msg.textContent='';
+    host.append(node('h2','公開状態'));
     for(const [key,label] of Object.entries(featureLabels)){
      const b=button(label,()=>{next=key;render()});b.setAttribute('aria-pressed',String(next===key));b.append(node('span',featureDescriptions[key]),node('span',next===key?'✓':''));host.append(b)
     }
@@ -526,7 +526,7 @@ async function loadFeatureSettings(){
     },'auth-action');save.disabled=!changed();host.append(save)
    };
    function choose(){
-    if(!valid())return;title('限定公開対象者');host.replaceChildren();
+    if(!valid())return;featureBack=render;title('限定公開対象者');host.replaceChildren();
     for(const member of members){const label=node('label','','settings-row');const check=node('input','');check.type='checkbox';check.checked=selected.has(member.user_id);check.onchange=()=>{if(check.checked)selected.add(member.user_id);else selected.delete(member.user_id)};label.append(node('span',member.display_name),check);host.append(label)}
     host.append(button('選択完了',render,'auth-action'))
    }
