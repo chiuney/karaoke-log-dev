@@ -10,8 +10,10 @@ const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
-window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden);
+let enabledFeatures=new Set();
+window.KaraokeCanOpenSynthetic=()=>Boolean(ready&&currentUser&&!loadingUser&&!previewActive&&!settingsOpen&&!app.hidden&&enabledFeatures.has('singing_practice'));
 function invalidateSession(uid){
+  enabledFeatures.clear();
   window.KaraokeSynthetic?.close();
   sessionRevision++;
   generation++;
@@ -43,6 +45,7 @@ function closeAccount(){
   el('account-status').textContent='';
 }
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
+  enabledFeatures.clear();
   ready=false;observedMarker=null;el('onboarding').hidden=true;el('onboarding-name').value='';closeAccount();window.KaraokeDashboard.clearRecords();
   app.hidden=true;gate.hidden=false;
   const registering=login&&!!sessionStorage.getItem(inviteKey);
@@ -114,6 +117,10 @@ async function refresh(session){
       try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
     }
     if(g!==generation)return;
+    let features=[];
+    try{const result=await rpc('get_my_features');if(Array.isArray(result))features=result;}catch{ /* Unavailable feature configuration fails closed. */ }
+    if(g!==generation)return;
+    enabledFeatures=new Set(features);
     window.KaraokeDashboard.setOwnerDashboard(payload,uid);
     gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
   }catch(e){
