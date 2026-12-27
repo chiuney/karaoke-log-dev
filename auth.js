@@ -183,9 +183,9 @@ function showShare(p){
  el('share-link').value=token?appUrl+'#share='+encodeURIComponent(token):'';
  el('share-link-card').hidden=!published;el('share-link-label').hidden=true;el('share-private-note').hidden=true;
  el('share-native').hidden=!published||!token||!navigator.share;
- el('share-copy').hidden=!published||!token;el('share-rotate').hidden=!published||!token;
+ el('share-copy').hidden=!published||!token;el('share-rotate').hidden=!published||!token||!enabledFeatures.has('guest_share');
 }
-function controls(){for(const id of ['share-public','share-rotate','share-copy','share-native','share-name','share-preview'])el(id).disabled=shareBusy||!savedShare;updateShareCount()}
+function controls(){for(const id of ['share-public','share-rotate','share-copy','share-native','share-name','share-preview'])el(id).disabled=shareBusy||!savedShare;el('share-public').disabled=shareBusy||!savedShare||(!enabledFeatures.has('guest_share')&&!savedShare.is_public);el('share-rotate').disabled=shareBusy||!savedShare||!enabledFeatures.has('guest_share');updateShareCount()}
 async function loadShare(){
  const rev=++shareRevision,g=generation;savedShare=null;controls();el('settings-retry').hidden=true;
  el('settings-name-state').textContent='確認中…';el('settings-public-state').textContent='確認中…';
