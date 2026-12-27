@@ -563,7 +563,7 @@ function syncSyntheticEntry(){
       const entry=document.createElement("button");entry.type="button";entry.dataset.prcOpen="";entry.className="prc-home-entry";entry.textContent="この曲を練習する";
       entry.onclick=()=>{if(entry.isConnected&&syntheticOwnerAllowed()&&state.page==="detail"&&analysisState.scope==="song"){
         const current=state.selected||dashboardCache?.detailOptions[0];
-        if(current)window.location.assign("practice-preview.html#"+new URLSearchParams({song:current.song,artist:current.artist}));
+        if(current)window.location.assign("practice-preview.html#"+new URLSearchParams({song:current.song,artist:current.artist,recordId:current.records.find(r=>r.recordId&&r.isVisible!==false)?.recordId||""}));
       }};picker.after(entry);
     }
   }
