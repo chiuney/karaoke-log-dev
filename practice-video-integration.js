@@ -1,5 +1,6 @@
 import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
 import {mountVideoPicker} from "./prc-video-picker.js?v=rev215-practice-ui-v2";
+import {preparePracticePitch,mountPracticePitch} from "./prc-practice-pitch.js?v=prc-pitch-v1";
 
 export function installPracticeVideoStyles(doc=document){
  if(doc.getElementById("prc-simple-styles"))return;
@@ -18,6 +19,9 @@ export function installPracticeVideoStyles(doc=document){
  .prc-simple-actions button[data-video-confirm]{background:var(--accent,#376e65);color:var(--on-accent,#fff);border-color:var(--accent,#376e65)}
  .prc-simple-actions button:disabled{opacity:.55;cursor:default}
  .prc-simple-actions button:focus-visible{outline:2px solid var(--accent,#376e65);outline-offset:2px}
+ .prc-simple-pitch{display:block;width:100%;background:var(--surface-accent,#eef2ef);border-radius:var(--radius-control,8px);margin-bottom:12px;overflow:hidden}
+ .prc-simple-pitch .prc-note{fill:#526f64}
+ .prc-simple-pitch .prc-note.active{fill:#244b43;stroke:#fff;stroke-width:1}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
@@ -25,7 +29,7 @@ export function installPracticeVideoStyles(doc=document){
 
 // Same fixed cross-origin player and permissions as the previous preview.
 // A standard embed is displayed automatically but never starts playback.
-export function createPracticeVideoFrame(doc,id){
+export function createPracticeVideoFrame(doc,id,pitch=null){
  if(typeof id!=="string"||!/^[A-Za-z0-9_-]{11}$/.test(id))throw Error("invalid_video");
  const frame=doc.createElement("iframe");
  frame.title="YouTube公式プレイヤー";
@@ -33,11 +37,15 @@ export function createPracticeVideoFrame(doc,id){
  frame.setAttribute("sandbox","allow-scripts allow-same-origin");
  frame.setAttribute("allow","encrypted-media; picture-in-picture; fullscreen");
  frame.allowFullscreen=true;
- frame.src="https://www.youtube.com/embed/"+id+"?autoplay=0&controls=1&playsinline=1";
+ const url=new URL("https://www.youtube.com/embed/"+id+"?autoplay=0&controls=1&playsinline=1");
+ if(pitch){if(pitch.origin!=="https://chiuney.github.io"||!Number.isSafeInteger(pitch.widgetId)||pitch.widgetId<1)throw Error("invalid_sync");
+  url.searchParams.set("enablejsapi","1");url.searchParams.set("origin",pitch.origin);url.searchParams.set("widgetid",String(pitch.widgetId));
+ }
+ frame.src=url.href;
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -51,7 +59,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  preview.className="prc-simple-player";
  preview.hidden=true;
  card.append(preview);section.append(card);host.append(section);
- let selected=null,loadedFrame=null;
+ let selected=null,loadedFrame=null,disposePitch=null;
  const active=()=>allowed()&&!signal.aborted&&card.isConnected;
  const canConfirm=id=>{
   if(!id||!active()||preview.hidden||selected!==id)return false;
@@ -59,10 +67,12 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(!frame||!frame.isConnected||loadedFrame!==frame)return false;
   try{const url=new URL(frame.src);return url.origin==="https://www.youtube.com"&&url.pathname==="/embed/"+id&&url.searchParams.get("autoplay")==="0";}catch{return false;}
  };
- signal.addEventListener("abort",()=>{selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
+ signal.addEventListener("abort",()=>{disposePitch?.();disposePitch=null;selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
  return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo(id){
   if(!active())throw Error("forbidden");
-  const frame=createPracticeVideoFrame(doc,id);
+  disposePitch?.();disposePitch=null;
+  const pitch=preparePracticePitch(doc,id,pitchLookup);
+  const frame=createPracticeVideoFrame(doc,id,pitch);
   selected=id;loadedFrame=null;
   frame.addEventListener("load",()=>{
    if(active()&&frame===preview.querySelector("iframe")&&selected===id){
@@ -71,6 +81,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    }
   },{signal});
   preview.hidden=false;
+  if(pitch)disposePitch=mountPracticePitch({doc,card,frame,videoId:id,pitch,allowed:()=>active()&&selected===id&&preview.querySelector("iframe")===frame});
   preview.replaceChildren(frame);
  }});
 }

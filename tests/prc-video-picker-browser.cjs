@@ -3,8 +3,9 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
 const toData=x=>"data:text/javascript;base64,"+Buffer.from(x).toString("base64");
 const clientModule=toData(fs.readFileSync("prc-video-client.js","utf8"));
 const picker=toData(fs.readFileSync("prc-video-picker.js","utf8"));
-const integration=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=rev215-practice-ui-v2",picker));
-const access=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=rev215-practice-ui-v2",integration).replace("./prc-video-client.js",clientModule));
+const pitchModule=toData(fs.readFileSync("prc-practice-pitch.js","utf8"));
+const integration=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=rev215-practice-ui-v2",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchModule));
+const access=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-pitch-v1",integration).replace("./prc-video-client.js",clientModule));
 const recordId="12345678-1234-1234-1234-123456789abc",origin="https://mpewcakridmkfwefcilm.supabase.co";
 const first="aaaaaaaaaaa",second="bbbbbbbbbbb",winner="ccccccccccc";
 // Use the deployed HTML shell and actual theme, omitting scripts/CSP only in
@@ -89,6 +90,7 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
    }else if(variant==="registered"){
     await p.getByText("登録済みの動画",{exact:true}).waitFor();
     assert.equal(await p.locator("iframe").count(),1);
+    assert.equal(await p.locator("[data-prc-pitch]").count(),0);
     assert.equal(await p.locator("iframe").getAttribute("src"),"https://www.youtube.com/embed/"+first+"?autoplay=0&controls=1&playsinline=1");
     assert.equal(await p.getByRole("button",{name:"この動画を登録する"}).isVisible(),false);
     assert.equal(await p.getByRole("checkbox").count(),0);
@@ -120,6 +122,53 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
    }
    await p.close();
   }
-  console.log("PRC simplified browser UI, authorization, candidate switching, race and registered reuse: passed");
+  // Inject only original synthetic note data, using the actual legacy model
+  // and exact production origin in the intercepted (offline) fixture.
+  const p=await browser.newPage({viewport:{width:375,height:812}});
+  await p.route("https://chiuney.github.io/**",r=>r.fulfill({body:fixtureHtml,contentType:"text/html"}));
+  await p.route("https://www.youtube.com/**",r=>r.fulfill({body:"<html><body>synthetic player</body></html>",contentType:"text/html"}));
+  await p.goto("https://chiuney.github.io/karaoke-log-dev/practice-preview.html");
+  await p.addScriptTag({content:rawHtml.match(/<script>([\s\S]*?)<\/script>/)[1]});
+  await p.evaluate(async ({url,origin,recordId,first,second,winner})=>{
+   window.fetch=async(_,opts)=>({ok:true,json:async()=>JSON.parse(opts.body).action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}});
+   const client={supabaseUrl:origin,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}})}};
+   const host=document.getElementById("prc-preview");host.hidden=false;window.controller=new AbortController();
+   const {connectPracticeVideo}=await import(url);
+   const notes={schema:"prc-notes-v1",title:"試験曲",coverage:"complete",videoId:first,lengthMs:4000,timeUnit:"ms",pitchUnit:"midi",records:[{start:0,duration:500,pitch:60},{start:1000,duration:500,pitch:62}]};
+   const pair={videoId:first,lengthMs:4000,rightsVerified:true,alignmentVerified:true,publicationVerified:true,notes};
+   window.emit=(info,variant="valid")=>{
+    const f=document.querySelector("iframe"),widgetId=new URL(f.src).searchParams.get("widgetid");
+    window.dispatchEvent(new MessageEvent("message",{source:variant==="source"?window:f.contentWindow,origin:variant==="origin"?"https://evil.example":"https://www.youtube.com",data:JSON.stringify({channel:"widget",id:variant==="widget"?"99999":widgetId,event:"infoDelivery",info})}));
+   };
+   connectPracticeVideo({client,projectOrigin:origin,host,recordId,allowed:()=>!host.hidden,signal:window.controller.signal,pitchLookup:id=>id===first?pair:null});
+  },{url:integration,origin,recordId,first,second,winner});
+  const bar=p.locator("[data-prc-pitch]"),pf=p.locator("iframe");
+  await pf.waitFor();
+  await p.waitForFunction(()=>!document.querySelector("[data-video-confirm]").disabled);
+  assert.equal(await bar.isVisible(),false);
+  const u=new URL(await pf.getAttribute("src"));
+  assert.equal(u.searchParams.get("enablejsapi"),"1");assert.equal(u.searchParams.get("origin"),"https://chiuney.github.io");assert.equal(u.searchParams.get("autoplay"),"0");
+  const info={videoData:{video_id:first},duration:4,currentTime:.25,playerState:1};
+  for(const variant of ["source","origin","widget"]){await p.evaluate(([i,v])=>window.emit(i,v),[info,variant]);assert.equal(await bar.isVisible(),false);}
+  await p.evaluate(i=>window.emit({...i,duration:20}),info);assert.equal(await bar.isVisible(),false);
+  await p.evaluate(i=>window.emit(i),info);assert.equal(await bar.isVisible(),true);
+  assert.equal(await bar.locator("rect.active").count(),1);
+  await p.screenshot({path:"artifacts/prc-video-ui/pitch-mobile.png",fullPage:true});
+  await p.evaluate(i=>window.emit({...i,currentTime:1.25,playerState:2}),info);
+  assert.equal(await bar.locator("rect.active").count(),1);
+  await p.evaluate(i=>window.emit({...i,videoData:{video_id:"zzzzzzzzzzz"}}),info);assert.equal(await bar.isVisible(),false);
+  await p.evaluate(i=>window.emit(i),info);assert.equal(await bar.isVisible(),true);
+  await p.waitForFunction(()=>document.querySelector("[data-prc-pitch]").hasAttribute("hidden"),{},{timeout:6000});
+  await p.getByRole("button",{name:"別の候補"}).click();
+  assert.equal(await bar.count(),0);
+  assert.equal(await pf.getAttribute("src"),"https://www.youtube.com/embed/"+second+"?autoplay=0&controls=1&playsinline=1");
+  await p.getByRole("button",{name:"別の候補"}).click();
+  await p.waitForFunction(()=>!document.querySelector("[data-video-confirm]").disabled);
+  await p.getByRole("button",{name:"この動画を登録する"}).click();
+  await p.getByText("先に登録された共通動画を表示しました。").waitFor();
+  assert.equal(await bar.count(),0);
+  assert.equal(await pf.getAttribute("src"),"https://www.youtube.com/embed/"+winner+"?autoplay=0&controls=1&playsinline=1");
+  await p.evaluate(()=>window.controller.abort());assert.equal(await pf.count(),0);assert.equal(await bar.count(),0);await p.close();
+  console.log("PRC video and conditional pitch UI: passed");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
