@@ -1,34 +1,75 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=rev215-practice-ui-v2';
+import {getPracticeVideoEndpoint} from './prc-video-client.js';
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const client=createClient(isolated?'https://mpewcakridmkfwefcilm.supabase.co':'https://hwvjkzxjxkxuyhhetbfl.supabase.co',isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
-import {connectPracticeVideo} from './practice-video-integration.js';
-import {getPracticeVideoEndpoint} from './prc-video-client.js';
 let videoController;
-const host=document.getElementById('prc-preview'), gate=document.getElementById('practice-access-status');
+const host=document.getElementById('prc-preview'),gate=document.getElementById('practice-access-status'),header=document.getElementById('practice-header'),opener=document.getElementById('preview-open');
+const fallbackBack=document.querySelector('body > a.prc-back');
 let revision=0;
-function deny(){videoController?.abort();host.hidden=true;document.getElementById('practice-header').hidden=true;window.KaraokeSynthetic?.close();gate.hidden=false;gate.textContent='この機能は現在利用できません。';}
+function clearPractice(){
+ videoController?.abort();videoController=null;
+ window.KaraokeSynthetic?.close();
+ host.querySelector('[data-prc-empty]')?.remove();
+}
+function deny(){
+ clearPractice();host.hidden=true;header.hidden=true;
+ if(fallbackBack)fallbackBack.hidden=false;
+ gate.hidden=false;gate.textContent='この機能は現在利用できません。';
+}
+function showSimpleHeader(){
+ document.title='カラオケログ｜歌唱練習';
+ installPracticeVideoStyles();
+ header.classList.add('prc-simple-header');
+ header.querySelector('p:not(#practice-song-context)')?.setAttribute('hidden','');
+ const params=new URLSearchParams(location.hash.slice(1));
+ const song=params.get('song'),artist=params.get('artist'),context=document.getElementById('practice-song-context');
+ if(context){
+  const valid=song&&artist&&song.length<=300&&artist.length<=300&&!/[\x00-\x1f\x7f]/.test(song+artist);
+  context.textContent=valid?song+' ／ '+artist:'';
+  context.hidden=!valid;
+ }
+ const search=document.getElementById('practice-youtube-search');
+ if(search)search.hidden=true;
+ if(opener)opener.hidden=true;
+}
+function empty(message){
+ const section=document.createElement('section');section.dataset.prcEmpty='';section.className='prc-simple';
+ const card=document.createElement('div');card.className='prc-simple-card';
+ const p=document.createElement('p');p.className='prc-simple-status';p.setAttribute('role','status');p.textContent=message;
+ card.append(p);section.append(card);host.append(section);
+}
 async function check(){
- const id=++revision;
- deny();
+ const id=++revision;deny();
  try{
   const {data,error}=await client.auth.getSession();
-  if(error||!data.session)return;
+  if(error||!data.session||document.hidden)return;
   const {data:features,error:rpcError}=await client.rpc('get_my_features');
-  if(id!==revision||rpcError||!Array.isArray(features)||!features.includes('singing_practice'))return;
-  gate.hidden=true;host.hidden=false;document.getElementById('practice-header').hidden=false;
-  window.KaraokeSynthetic.open(host);
+  if(id!==revision||document.hidden||rpcError||!Array.isArray(features)||!features.includes('singing_practice'))return;
+  gate.hidden=true;host.hidden=false;header.hidden=false;if(fallbackBack)fallbackBack.hidden=true;
   const recordId=new URLSearchParams(location.hash.slice(1)).get('recordId');
-  // Only an explicitly enabled, project-bound endpoint can change the player UI.
   const projectOrigin=new URL(client.supabaseUrl).origin;
   if(recordId&&getPracticeVideoEndpoint(projectOrigin)){
-   document.getElementById('practice-youtube-search')?.remove();
+   showSimpleHeader();
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId)){empty('分析画面から曲を選択してください。');return;}
    videoController=new AbortController();
-   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden,signal:videoController.signal});
+   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal});
+  }else if(isolated&&!recordId){
+   // Preserve the existing technical verification tools only in the isolated environment.
+   header.classList.remove('prc-simple-header');
+   header.querySelector('p:not(#practice-song-context)')?.removeAttribute('hidden');
+   if(opener)opener.hidden=false;
+   window.KaraokeSynthetic.open(host);
+  }else{
+   showSimpleHeader();
+   empty(recordId?'現在、動画を表示できません。':'分析画面から曲を選択してください。');
   }
  }catch{if(id===revision)deny();}
 }
-document.getElementById('preview-open').addEventListener('click',()=>{if(!host.hidden)check();});
+opener?.addEventListener('click',()=>{if(!host.hidden)check();});
 client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){revision++;deny();}else if(event==='SIGNED_IN'||event==='USER_UPDATED')setTimeout(check,0);});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();else{revision++;clearPractice();}});
+window.addEventListener('pagehide',()=>{revision++;clearPractice();});
 window.addEventListener('pageshow',e=>{if(e.persisted)check();});
+window.addEventListener('hashchange',check);
 check();

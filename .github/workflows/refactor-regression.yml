@@ -58,6 +58,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Verify PRC shared video picker with synthetic data
         run: node tests/prc-video-picker-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prc-video-ui-screenshots
+          path: artifacts/prc-video-ui
+          if-no-files-found: ignore
       - name: Verify PRC synthetic pitch browser behavior
         run: timeout --signal=KILL 60s node tests/prc-synthetic-browser.cjs
       - name: Render the guest preview with existing CSS
