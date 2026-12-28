@@ -1,0 +1,31 @@
+// Approved production release; set false for rollback to the previous player.
+const PRODUCTION_SHARED_VIDEO_ENABLED=true;
+const ISOLATED_ORIGIN="https://mpewcakridmkfwefcilm.supabase.co";
+const PRODUCTION_ORIGIN="https://hwvjkzxjxkxuyhhetbfl.supabase.co";
+export function getPracticeVideoEndpoint(projectOrigin){
+ if(projectOrigin===ISOLATED_ORIGIN)return ISOLATED_ORIGIN+"/functions/v1/prc-shared-video-test";
+ if(PRODUCTION_SHARED_VIDEO_ENABLED&&projectOrigin===PRODUCTION_ORIGIN)return PRODUCTION_ORIGIN+"/functions/v1/prc-shared-video";
+ return null;
+}
+const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{11}$/.test(id);
+export function createPracticeVideoClient(client,endpoint,projectOrigin){
+ const url=new URL(endpoint);
+ if(url.protocol!=="https:"||url.origin!==projectOrigin||new URL(client.supabaseUrl).origin!==projectOrigin||
+    url.href!==getPracticeVideoEndpoint(projectOrigin)||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
+ async function call(action,recordId,videoId){
+  if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
+  if(action==="confirm"&&!validId(videoId))throw Error("invalid_video");
+  const {data,error}=await client.auth.getSession();
+  if(error||!data.session?.access_token)throw Error("unauthorized");
+  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId}),cache:"no-store",redirect:"error",credentials:"omit"});
+  if(!response.ok)throw Error("video_unavailable");
+  const result=await response.json();
+  if(result.kind==="not_found"&&action==="lookup")return result;
+  if(!validId(result.videoId))throw Error("invalid_response");
+  if(result.kind==="registered")return {kind:result.kind,videoId:result.videoId};
+  if(action!=="lookup"||result.kind!=="candidate"||!Array.isArray(result.candidateIds)||result.candidateIds.length<1||result.candidateIds.length>10||
+    result.candidateIds[0]!==result.videoId||!result.candidateIds.every(validId)||new Set(result.candidateIds).size!==result.candidateIds.length)throw Error("invalid_response");
+  return {kind:result.kind,videoId:result.videoId,candidateIds:result.candidateIds};
+ }
+ return {lookup:id=>call("lookup",id),confirm:(id,video)=>call("confirm",id,video)};
+}
