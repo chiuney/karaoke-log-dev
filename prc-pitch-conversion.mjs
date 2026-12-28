@@ -41,3 +41,22 @@ export function correctIsolatedPitch(converted) {
  }
  return {lengthMs:converted.lengthMs,records,corrected,correctedDurationMs};
 }
+
+// Experimental E: fold only short octave-like excursions with stable anchors.
+// Independent of D; never bridge rests or cascade corrections.
+export function correctOctavePitch(converted){
+ const source=converted.records,records=[];
+ let corrected=0,correctedDurationMs=0;
+ for(let i=0;i<source.length;i++){
+  const n=source[i],a=source[i-1],b=source[i+1];
+  let pitch=n.pitch;
+  if(a&&b&&a.start+a.duration===n.start&&n.start+n.duration===b.start&&a.duration>=200&&b.duration>=200&&n.duration<=200&&Math.abs(a.pitch-b.pitch)<=2){
+   const candidates=[n.pitch-24,n.pitch-12,n.pitch+12,n.pitch+24].filter(p=>p>=0&&p<=127&&Math.abs(p-a.pitch)<=1&&Math.abs(p-b.pitch)<=1);
+   if(candidates.length===1){pitch=candidates[0];corrected++;correctedDurationMs+=n.duration;}
+  }
+  const last=records[records.length-1];
+  if(last&&last.pitch===pitch&&last.start+last.duration===n.start)last.duration+=n.duration;
+  else records.push({...n,pitch});
+ }
+ return {lengthMs:converted.lengthMs,records,corrected,correctedDurationMs};
+}
