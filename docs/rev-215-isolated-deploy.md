@@ -18,7 +18,7 @@ A missing Vault credential, unavailable extensions, or scheduler response failur
 ## Isolated UI / integration
 Use `practice-isolated.html#recordId=<isolated-owned-visible-record-uuid>` from a separately authorized HTTPS test deployment on the existing allowed origin. Do not copy the production session or production record ID. The client verifies its own Supabase origin and refuses every non-isolated project; isolated authentication and the singing_practice feature must already be available.
 The production practice-preview path remains on its previous behavior until the reviewed release activation is merged. The isolated page has not been published by this branch.
-Native YouTube iframe remains user-controlled; autoplay disabled. Candidate confirmation requires the matching iframe to load, rights checkbox and explicit content confirmation. An iframe load is not proof of actual playback.
+Native YouTube iframe remains user-controlled; autoplay disabled. In the simplified song-selected practice UI, the iframe is displayed automatically, the rights checkbox is removed, and the explicit registration button is enabled only after the matching iframe loads. The button itself is the confirmation; an iframe load is not proof of actual playback. Legacy technical controls remain available only through the isolated no-record entry.
 Run affected backend tests via `node --test tests/prc-*.test.cjs`; the synthetic picker browser fixture (requires Playwright Chromium) via `node tests/prc-video-picker-browser.cjs`. Real API, cross-project token denial and concurrent DB writes require separate isolated integration checks.
 
 ## Minimal release path (production approval required)
