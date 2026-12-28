@@ -122,26 +122,29 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
    }
    await p.close();
   }
-  // Inject only original synthetic note data, using the actual legacy model
-  // and exact production origin in the intercepted (offline) fixture.
+  // Inject only original synthetic note data into the test copy of the
+  // catalog; use the real access gate, legacy clock and production origin.
+  const notes={schema:"prc-notes-v1",title:"試験曲",coverage:"complete",videoId:first,lengthMs:4000,timeUnit:"ms",pitchUnit:"midi",records:[{start:0,duration:500,pitch:60},{start:1000,duration:500,pitch:62}]};
+  const pair={videoId:first,lengthMs:4000,rightsVerified:true,alignmentVerified:true,publicationVerified:true,notes};
+  const pitchFixture=toData(fs.readFileSync("prc-practice-pitch.js","utf8").replace("const approvedPairs=Object.freeze([]);","const approvedPairs=Object.freeze("+JSON.stringify([pair])+");"));
+  const integrationFixture=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=rev215-practice-ui-v2",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchFixture));
+  const accessFixture=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-pitch-v1",integrationFixture).replace("./prc-video-client.js",clientModule));
   const p=await browser.newPage({viewport:{width:375,height:812}});
   await p.route("https://chiuney.github.io/**",r=>r.fulfill({body:fixtureHtml,contentType:"text/html"}));
   await p.route("https://www.youtube.com/**",r=>r.fulfill({body:"<html><body>synthetic player</body></html>",contentType:"text/html"}));
-  await p.goto("https://chiuney.github.io/karaoke-log-dev/practice-preview.html");
+  await p.goto("https://chiuney.github.io/karaoke-log-dev/practice-preview.html#"+new URLSearchParams({song:"試験曲",artist:"試験歌手",recordId}));
   await p.addScriptTag({content:rawHtml.match(/<script>([\s\S]*?)<\/script>/)[1]});
-  await p.evaluate(async ({url,origin,recordId,first,second,winner})=>{
-   window.fetch=async(_,opts)=>({ok:true,json:async()=>JSON.parse(opts.body).action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}});
-   const client={supabaseUrl:origin,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}})}};
-   const host=document.getElementById("prc-preview");host.hidden=false;window.controller=new AbortController();
-   const {connectPracticeVideo}=await import(url);
-   const notes={schema:"prc-notes-v1",title:"試験曲",coverage:"complete",videoId:first,lengthMs:4000,timeUnit:"ms",pitchUnit:"midi",records:[{start:0,duration:500,pitch:60},{start:1000,duration:500,pitch:62}]};
-   const pair={videoId:first,lengthMs:4000,rightsVerified:true,alignmentVerified:true,publicationVerified:true,notes};
+  await p.evaluate(async ({url,recordId,first,second,winner})=>{
+   window.calls=[];window.features=0;
+   window.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>body.action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}};};
+   window.fixtureClient={supabaseUrl:"https://hwvjkzxjxkxuyhhetbfl.supabase.co",auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}}),onAuthStateChange(){}},rpc:async()=>{window.features++;return {data:["singing_practice"]};}};
    window.emit=(info,variant="valid")=>{
     const f=document.querySelector("iframe"),widgetId=new URL(f.src).searchParams.get("widgetid");
     window.dispatchEvent(new MessageEvent("message",{source:variant==="source"?window:f.contentWindow,origin:variant==="origin"?"https://evil.example":"https://www.youtube.com",data:JSON.stringify({channel:"widget",id:variant==="widget"?"99999":widgetId,event:"infoDelivery",info})}));
    };
-   connectPracticeVideo({client,projectOrigin:origin,host,recordId,allowed:()=>!host.hidden,signal:window.controller.signal,pitchLookup:id=>id===first?pair:null});
-  },{url:integration,origin,recordId,first,second,winner});
+   await import(url);
+  },{url:accessFixture,recordId,first,second,winner});
+  await p.waitForFunction(()=>window.features===1);
   const bar=p.locator("[data-prc-pitch]"),pf=p.locator("iframe");
   await pf.waitFor();
   await p.waitForFunction(()=>!document.querySelector("[data-video-confirm]").disabled);
@@ -153,6 +156,10 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   await p.evaluate(i=>window.emit({...i,duration:20}),info);assert.equal(await bar.isVisible(),false);
   await p.evaluate(i=>window.emit(i),info);assert.equal(await bar.isVisible(),true);
   assert.equal(await bar.locator("rect.active").count(),1);
+  assert.equal(await p.getByText("試験曲 ／ 試験歌手",{exact:true}).isVisible(),true);
+  assert.equal(await p.getByText("利用権限を確認中…",{exact:true}).isVisible(),false);
+  assert.equal(await p.getByRole("button",{name:"歌唱練習を開く"}).isVisible(),false);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await p.screenshot({path:"artifacts/prc-video-ui/pitch-mobile.png",fullPage:true});
   await p.evaluate(i=>window.emit({...i,currentTime:1.25,playerState:2}),info);
   assert.equal(await bar.locator("rect.active").count(),1);
@@ -168,7 +175,7 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   await p.getByText("先に登録された共通動画を表示しました。").waitFor();
   assert.equal(await bar.count(),0);
   assert.equal(await pf.getAttribute("src"),"https://www.youtube.com/embed/"+winner+"?autoplay=0&controls=1&playsinline=1");
-  await p.evaluate(()=>window.controller.abort());assert.equal(await pf.count(),0);assert.equal(await bar.count(),0);await p.close();
+  await p.evaluate(()=>window.dispatchEvent(new Event("pagehide")));assert.equal(await pf.count(),0);assert.equal(await bar.count(),0);await p.close();
   console.log("PRC video and conditional pitch UI: passed");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
