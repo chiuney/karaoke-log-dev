@@ -23,3 +23,21 @@ export function convertPitchFrames(segments, {radius=5}={}) {
  }
  return {lengthMs:raw.length*10,records:bars.filter(b=>b.pitch!==null)};
 }
+
+// Provisional conservative D rule: only contiguous equal-pitch neighbors.
+// No rest bridging; no cascading corrections.
+export function correctIsolatedPitch(converted) {
+ const source=converted.records;
+ const records=[];
+ let corrected=0, correctedDurationMs=0;
+ for(let i=0;i<source.length;i++){
+  const n=source[i],a=source[i-1],b=source[i+1];
+  const replace=a&&b&&a.start+a.duration===n.start&&n.start+n.duration===b.start&&a.pitch===b.pitch&&n.duration<=100&&Math.abs(n.pitch-a.pitch)>=6;
+  const next={...n,pitch:replace?a.pitch:n.pitch};
+  if(replace){corrected++;correctedDurationMs+=n.duration;}
+  const last=records[records.length-1];
+  if(last&&last.pitch===next.pitch&&last.start+last.duration===next.start)last.duration+=next.duration;
+  else records.push(next);
+ }
+ return {lengthMs:converted.lengthMs,records,corrected,correctedDurationMs};
+}
