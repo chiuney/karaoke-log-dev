@@ -1,6 +1,5 @@
-// Production activation is intentionally a separate, reviewed release change.
-// Keep false until production RPCs, Edge API and maintenance are ready.
-const PRODUCTION_SHARED_VIDEO_ENABLED=false;
+// Approved production release; set false for rollback to the previous player.
+const PRODUCTION_SHARED_VIDEO_ENABLED=true;
 const ISOLATED_ORIGIN="https://mpewcakridmkfwefcilm.supabase.co";
 const PRODUCTION_ORIGIN="https://hwvjkzxjxkxuyhhetbfl.supabase.co";
 export function getPracticeVideoEndpoint(projectOrigin){
