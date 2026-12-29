@@ -60,7 +60,7 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   // Exercise the normal landing through the real access module, using only
   // a fixture auth and API. The isolated technical controls are never mounted
   // on the production path.
-  for(const variant of ["candidate","registered","not_found","denied","no_record","isolated_developer"]){
+  for(const variant of ["review","candidate","registered","not_found","denied","no_record","isolated_developer"]){
    const p=await browser.newPage({viewport:{width:375,height:812}});
    await p.route("https://example.test/**",r=>r.fulfill({body:fixtureHtml,contentType:"text/html"}));
    await p.route("https://www.youtube.com/**",r=>r.fulfill({body:"<html>synthetic</html>",contentType:"text/html"}));
@@ -72,11 +72,16 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
     window.KaraokeSynthetic={open(){window.legacyOpened++;},close(){}};
     const production="https://hwvjkzxjxkxuyhhetbfl.supabase.co",isolation="https://mpewcakridmkfwefcilm.supabase.co";
     window.fixtureClient={supabaseUrl:variant==="isolated_developer"?isolation:production,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}}),onAuthStateChange(){}},rpc:async(name)=>{if(name==='prc_practice_v2_enabled')return {data:false};window.featureChecks++;return {data:variant==="denied"?[]:["singing_practice"]};}};
-    window.fetch=async(_,opts)=>{window.calls.push(JSON.parse(opts.body));return {ok:true,json:async()=>variant==="not_found"?{kind:"not_found"}:variant==="candidate"?{kind:"candidate",videoId:first,candidateIds:[first]}:{kind:"registered",videoId:first}};};
+    window.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>variant==="review"?(body.action==="lookup"?{kind:"review",reviewCandidates:[{videoId:first,expires:Date.now()+600000,proof:"a".repeat(64)}]}:{kind:"registered",videoId:first}):variant==="not_found"?{kind:"not_found"}:variant==="candidate"?{kind:"candidate",videoId:first,candidateIds:[first]}:{kind:"registered",videoId:first}};};
     await import(url);
    },{url:access,variant,first});
    await p.waitForFunction(()=>window.featureChecks===1);
-   if(variant==="candidate"){
+   if(variant==="review"){
+    const confirm=p.locator("[data-video-confirm]");await confirm.waitFor();await p.waitForFunction(()=>!document.querySelector("[data-video-confirm]").disabled);
+    await p.getByText("曲名の表記が異なります。動画が同じ曲か確認してください。").waitFor();
+    assert.equal(await p.evaluate(()=>window.calls.length),1);await confirm.click();await p.getByText("動画を登録しました。").waitFor();
+    const sent=await p.evaluate(()=>window.calls[1]);assert.equal(sent.videoId,first);assert.equal(sent.review.confirmed,true);assert.equal(sent.review.proof,"a".repeat(64));assert.ok(sent.review.expires>Date.now());
+   }else if(variant==="candidate"){
     const confirm=p.locator("[data-video-confirm]");
     await confirm.waitFor();await p.waitForFunction(()=>!document.querySelector("[data-video-confirm]").disabled);
     assert.equal(await p.getByRole("checkbox").count(),0);
