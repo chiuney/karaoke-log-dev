@@ -1,3 +1,4 @@
+# Retry only this candidate after the exact opaque-sandbox blocker assertion correction.
 name: PRC isolated synthetic browser verification
 on:
   push:

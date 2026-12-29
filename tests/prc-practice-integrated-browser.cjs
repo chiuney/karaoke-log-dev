@@ -77,6 +77,7 @@ async function run(){
   assert.ok(await page.getByText("歌詞表示は利用条件の確認後に有効になります。").isVisible());
   assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),["load"]);assert.deepEqual(lookup,["lookup"]);
   const frame=page.frames().find(f=>f.url().startsWith(base+"practice-youtube-bridge.html"));assert.ok(frame);
+  assert.equal(await page.locator("iframe").getAttribute("sandbox"),"allow-scripts");
   await start.click();await frame.evaluate(()=>window.setFixtureTime(65));
   await page.getByText("1:05.0 / 3:00.0").waitFor();await end.click();
   assert.equal(await save.isDisabled(),false);await save.click();
@@ -107,7 +108,16 @@ async function run(){
   await page.getByRole("button",{name:"標準プレーヤーに戻す"}).click();assert.equal(await page.locator(".prc-session-host").count(),0);
   assert.match(await page.locator("iframe").getAttribute("src"),/^https:\/\/www\.youtube\.com\/embed\//);
   await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));assert.equal(await page.locator("iframe").count(),0);
-  assert.deepEqual(pageErrors,[]);assert.deepEqual(denied,[]);
+  // Playwright 1.62.1 instruments navigator.serviceWorker to block it.
+  // In this deliberately opaque sandbox the getter itself throws. Preserve
+  // both browser protections and tolerate only the exact observed message.
+  const expectedSandboxErrors=new Set([
+   "Failed to read the 'serviceWorker' property from 'Navigator': Service worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag.",
+   "Service Worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag"
+  ]);
+  const sandboxErrors=pageErrors.filter(e=>expectedSandboxErrors.has(e));
+  assert.ok(sandboxErrors.length<=1);assert.deepEqual(pageErrors.filter(e=>!expectedSandboxErrors.has(e)),[]);assert.deepEqual(denied,[]);
+  console.log("Expected opaque-sandbox Service Worker blocker rejection:",sandboxErrors.length);
   await context.close();
   console.log("PRC integrated browser ("+engine+"): real HTML/CSP, synthetic bridge and RPC, 3 viewports, external requests 0: PASS");
  }finally{await browser.close();}
