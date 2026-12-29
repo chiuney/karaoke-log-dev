@@ -1,7 +1,7 @@
 // Candidate panel mounted only after the existing video-registration gate.
 // The separately mounted storage candidate owns persistence.
 const time=s=>Number.isFinite(s)&&s>=0;
-const fmt=s=>time(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+"."+Math.floor(s*10)%10:"--:--";
+const fmt=s=>time(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"--:--";
 const put=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 function create(doc,tag,txt,className){const e=doc.createElement(tag);if(txt!==undefined)e.textContent=txt;if(className)e.className=className;return e;}
 function button(doc,label){const e=create(doc,"button",label,"prc-session-button");e.type="button";return e;}
@@ -16,6 +16,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  a.dataset.prcBoundary="start";b.dataset.prcBoundary="end";repeat.dataset.prcRepeat="";
  a.setAttribute("aria-label","現在位置を開始位置に設定");b.setAttribute("aria-label","現在位置を終了位置に設定");
  const hint=create(doc,"p","","prc-session-hint");
+ const rangeStatus=create(doc,"p","","prc-session-range-status");
  const clear=button(doc,"範囲をリセット");clear.className+=" prc-session-clear";
  repeat.setAttribute("aria-pressed","false");
  range.append(a,b);
@@ -25,7 +26,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  for(const n of [...new Set(leadOptions)]){const o=create(doc,"option",n===0?"なし":n+"秒");o.value=String(n);lead.append(o);}
  lead.value="0";
  const status=create(doc,"p","動画の再生位置を確認しています。","prc-simple-status");status.setAttribute("role","status");
- const lyricsHost=create(doc,"div",undefined,"prc-session-lyrics");panel.append(heading,timeText,hint,range,clear,repeat,options,status,lyricsHost);host.append(panel);
+ const lyricsHost=create(doc,"div",undefined,"prc-session-lyrics");panel.append(heading,timeText,hint,range,rangeStatus,clear,repeat,options,status,lyricsHost);host.append(panel);
  let disposed=false,last=null,start=null,end=null,pending=null,ratesKey=null,manualStatus="",selectionKey="";
  const listeners=new Set();
  const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
@@ -43,6 +44,8 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   put(timeText,usable?fmt(snapshot.time)+" / "+fmt(snapshot.duration):"--:--");
   put(a,start===null?"開始位置を設定　現在 "+fmt(snapshot?.time):"開始位置 "+fmt(start)+"　変更");put(b,end===null?"終了位置を設定　現在 "+fmt(snapshot?.time):"終了位置 "+fmt(end)+"　変更");
   b.hidden=start===null;clear.hidden=start===null;repeat.hidden=end===null;
+  rangeStatus.hidden=end===null;
+  put(rangeStatus,end===null?"":(pending!==null?"開始位置を確認中":enabled?(snapshot?.state===1?"繰り返し中":"繰り返し・一時停止中"):"設定済みの範囲")+"　"+fmt(start)+"〜"+fmt(end));
   put(hint,start!==null&&end===null&&usable&&snapshot.time<=start?"練習したい部分の終わりまで進めてください。":"");hint.hidden=!hint.textContent;
   a.disabled=!usable||snapshot.time>=snapshot.duration;b.disabled=!usable||start===null||snapshot.time<=start;lead.disabled=!usable;
   clear.disabled=start===null&&end===null;
