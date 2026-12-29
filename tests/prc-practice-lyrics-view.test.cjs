@@ -15,7 +15,7 @@ test("view uses text content, selects one/multiple rows, and never assumes last 
  const host=doc.createElement("main"),selected=[];
  const rows=p("[00:01]<img src=x>\n[00:02]架空行\n[00:03]\n[00:04]最後");
  const view=m({host,rows,duration:10,allowed:()=>true,onSection:x=>selected.push(x)});
- const [heading,list,status]=host.children[0].children;const [first,second,last]=list.children;
+ const [heading,,,list,,status]=host.children[0].children;const [first,second,last]=list.children;
  a.equal(heading.textContent,"歌詞");a.equal(first.textContent,"<img src=x>");a.equal(first.children.length,0);
  first.click();second.click();a.deepEqual(selected[0],{start:1,end:3,requiresManualEnd:false});a.equal(second.attrs["aria-pressed"],"true");
  last.click();last.click();a.deepEqual(selected[1],{start:4,end:null,requiresManualEnd:true});a.match(status.textContent,/手動/);
@@ -26,7 +26,7 @@ test("highlight and follow, blank lines clear current, rights revocation removes
  const host=doc.createElement("main");let allowed=true;
  const rows=p("[00:01]a\n[00:02]b\n[00:03]\n[00:04]c\n[00:05]d\n[00:06]e");
  const view=m({host,rows,duration:12,allowed:()=>allowed,onSection:()=>{}});
- const list=host.children[0].children[1];
+ const list=host.children[0].children[3];
  view.setPosition(2.5);a.equal(list.children[1].attrs["aria-current"],"true");
  view.setPosition(3.1);a.equal(list.children[1].attrs["aria-current"],undefined);
  view.setPosition(6.5);a.equal(list.children[4].attrs["aria-current"],"true");a.ok(list.scrollTop>0);
@@ -44,7 +44,7 @@ test("lyrics selection suspends follow; explicit button resumes current line wit
  const {mountPracticeLyrics:m}=await mod,{parseSyncedLyrics:p}=await core;
  const host=doc.createElement("main"),rows=p(Array.from({length:8},(_,i)=>"[00:0"+i+"]合成行"+i).join("\n"));
  const view=m({host,rows,duration:10,allowed:()=>true,onSection:()=>{}});
- const [,list,,follow]=host.children[0].children;
+ const [,,,list,,,follow]=host.children[0].children;
  a.equal(follow.attrs["aria-pressed"],"true");
  list.children[0].click();a.equal(follow.attrs["aria-pressed"],"false");a.equal(list.children[0].attrs["aria-pressed"],"true");
  view.setPosition(7);a.equal(list.scrollTop,0);a.equal(list.children[7].attrs["aria-current"],"true");
