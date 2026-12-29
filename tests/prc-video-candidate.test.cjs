@@ -52,3 +52,11 @@ test("localized original recording requires exact topic channel, album and auto-
  assert.equal(selectCandidate("スパークル [movie ver.]","RADWIMPS",[verified]),null);
  assert.equal(selectCandidate("スパークル [original ver.]","他の歌手",[verified]),null);
 });
+
+test("REV-222 recorded search result, variant exclusion and exact priority",()=>{
+ const {classifyCandidates}=require("../lib/prc-video-candidate.cjs");
+ const rows=[item("a8rWWGdg2pw","Netanderthal Jin","back number - Topic"),item("mRbU5Ev5tWE","Netanderthal Jin (Instrumental)","back number - Topic"),item("2q5fzw-4Tic","ネタンデルタール人/back number（cover）","SHINGO SING SONG")];
+ assert.deepEqual(classifyCandidates("ネタンデルタール人","back number",rows),{classification:"review",candidateIds:["a8rWWGdg2pw"]});
+ assert.deepEqual(classifyCandidates("ネタンデルタール人","back number",[...rows,item("aaaaaaaaaaa","ネタンデルタール人","back number")]),{classification:"match",candidateIds:["aaaaaaaaaaa"]});
+ assert.deepEqual(classifyCandidates("曲","歌手",[item("aaaaaaaaaaa","別曲","歌手 - Topic"),item("bbbbbbbbbbb","English","Other - Topic")]).candidateIds,[]);
+});
