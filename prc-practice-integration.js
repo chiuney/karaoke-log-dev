@@ -1,9 +1,9 @@
 import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js";
 import {createYoutubePracticeSession} from "./prc-youtube-session.js";
-import {mountPracticePanel} from "./prc-practice-panel.js";
+import {mountPracticePanel} from "./prc-practice-panel.js?v=ux15-cache1";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";
 import {createOwnerTrialPolicy} from "./prc-practice-owner-trial.js";
-import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js";
+import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=ux15-cache1";
 
 // Isolated candidate or server-confirmed production owner trial.
 // Lyrics rights policy remains closed; commands start only on explicit confirmation.
