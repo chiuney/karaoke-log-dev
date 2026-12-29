@@ -54,7 +54,7 @@ async function check(){
    showSimpleHeader();
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId)){empty('分析画面から曲を選択してください。');return;}
    videoController=new AbortController();
-   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal,practiceCandidate:isolated,trackName:params.get("song"),artistName:params.get("artist")});
+   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal,practiceCandidate:isolated,storageCandidate:isolated,trackName:params.get("song"),artistName:params.get("artist")});
   }else if(isolated&&!recordId){
    // Preserve the existing technical verification tools only in the isolated environment.
    header.classList.remove('prc-simple-header');

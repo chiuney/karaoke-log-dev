@@ -55,3 +55,13 @@
 - 結果：実PostgreSQL上のT01～T24全24シナリオ合格、追加ACL/RLS確認合格。初期、作成、設定ID保存、同一曲再利用、古いrevision拒否、余分な歌詞本文フィールド拒否、不正区間拒否、他人の履歴・非表示履歴・別動画拒否、本人間データ分離、他人の区間削除拒否、匿名/他人セッション/機能非対象/期限切れセッション拒否、更新、削除、100区間上限、動画期限/変更/退役拒否、会員停止拒否、auth.users削除連動を検証。順次CASであって実際の競合クライアント並列試験ではない。
 - 実行後 `PRC_ROLLBACK_REHEARSAL_COMPLETE`、scenario_count=24、draft_removed=true、fixture_removed=true。独立した読み取り再確認でも候補テーブル/関数なし、fixtureのauth.users/auth.sessions/memberships/records/songs/mapping/BCP関係行がすべて0、機能flag=dev維持。恒久適用なし・migration履歴追加なし・本番非接続。テスト用変更はロールバック済み。
 - 次段階：暫定契約の最終照合/承認、隔離DBへの正式適用とadvisors確認、実HTTP/認証クライアント・既存回帰・UI/UX実機確認。未適用のため保存ゲートは既定無効を維持。通常PRの本番疎通CIはまだ起動しない。
+
+## 第5段階（2026-12-29）隔離DB正式適用・実HTTP試験
+- ユーザー承認に基づき、前段で検証済みのSQL blob `b808cd9d6d3d4a8454e6fff2caf285e2312ac884` を変更せず `karaoke-log-test`（`mpewcakridmkfwefcilm`）に適用。migration `20261229080659_prc_practice_settings_isolated_candidate`。2テーブル、RLS、直接権限制限、authenticatedのみの公開RPC実行権限・内部/公開関数の定義照合を確認。security advisorのRLS有効・ポリシーなしINFOはRPC専用の意図した構成、performance advisorの未使用FKインデックスINFOは新設直後のため維持。指摘を無視して本番適用するものではない。
+- 適用後の実DBスモーク `tests/prc-practice-isolated-postdeploy.sql`：認可済み合成状態によるロード、区間作成、設定保存、再読込を確認し、トランザクション内の試験データを除去。SQL実行結果 `PRC_POSTDEPLOY_SMOKE_COMPLETE`、deployed=true、fixture_removed=true。前段24シナリオの再実行はしていない。
+- 実HTTPS `tests/prc-practice-storage-http-smoke.cjs --confirm-isolated`：匿名RPC拒否 HTTP 401/42501、GitHub Pages originからのCORS preflight HTTP 200・必要なヘッダー/POST許可を確認。
+- 追加承認を得て、隔離DBのみ合成メール/パスワードの専用試験アカウント1件（既存dev機能ゲートのため合成管理者）、合成曲1件・歌唱履歴1件・合成動画マッピングを一時作成。Authのパスワードログイン実HTTP 200、既存BCP認可・Auth hookを経由する正規セッションで `tests/prc-practice-storage-auth-http-smoke.py` を実施。Google OAuthの実機検証ではない。実曲・歌詞・YouTube API・既存アカウントは使用せず、認証設定や既存アカウント権限は変更していない。
+- 認証済み実HTTP 12/12合格：試験本人認証、初回ロード、区間作成、速度/助走/合成歌詞ID保存、区間更新、再読込、古いrevision拒否、同revisionでの並列HTTP 2要求（一方のみ成功・他方40001）、区間削除後再読込、所有されていない架空履歴の拒否、ログアウト、ログアウト後の旧JWT拒否。並列試験は同一合成アカウント・同一セッションの独立HTTP要求であり、2台の実端末試験ではない。
+- 試験後に専用Authユーザー・合成曲と関連行・合成BCP行を削除。独立再読込でauth.users/identities/sessions/refresh_tokens、memberships、合成歌唱履歴・曲・動画マッピング/退役行、practice_settings/sections、BCP session_binding/issuance_witness/unbound_session/hook_events/fail_users/owner_generationの17確認対象がすべて0件。機能フラグ singing_practice=dev 維持。試験用のローカル資格情報ファイルも削除。通常のサービス監査ログは削除していない。
+- 候補ソースでは隔離ルートに限り保存ゲートを有効化し、通常ルートには適用しない。保存対象のURLも隔離Supabase origin限定。候補単体/静的試験36件合格。候補は現在の公開Pagesには未配備、通常画面・main・本番DBを変更していない。
+- 残工程：隔離画面の配備経路確定、実際のブラウザー/Google OAuth経由の画面と保存操作、公式プレイヤーの広告・読み込み安全性、歌詞の利用条件・CSP・動画版一致、必要なUI/UX仕上げと回帰確認。外部制御/歌詞通信のポリシーは既定無効を維持する。

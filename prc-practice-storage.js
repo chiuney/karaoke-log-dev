@@ -1,4 +1,4 @@
-// Candidate contract only: requires an isolated deployment and explicit gate.
+// Isolated deployed candidate contract; still requires the isolated caller gate.
 // No production destination, direct table access or lyric text.
 const ISOLATED="https://mpewcakridmkfwefcilm.supabase.co";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,VIDEO=/^[A-Za-z0-9_-]{11}$/;

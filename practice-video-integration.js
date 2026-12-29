@@ -104,8 +104,8 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
-  // Explicit separate gate for the unapplied storage draft. The normal
-  // caller leaves it false. No production destination can be constructed.
+  // The deployed isolated candidate is enabled only by its own caller.
+  // Normal callers leave this false; no production destination can be constructed.
   if(storageCandidate===true){
    const {createPracticeStorage}=await import("./prc-practice-storage.js");
    if(!active()||selected!==id||disposePractice)return;

@@ -79,3 +79,14 @@ test("draft has private tables, explicit FK cascade/owner gate/revision and no l
  a.match(sql,/where id=section_id and settings_id=saved\.id/);a.match(sql,/grant execute on function public\.prc_practice_state\(uuid,text,text,integer,jsonb\) to authenticated/);
  a.doesNotMatch(sql,/lyrics?_(?:text|body|content)|plain_lyrics|synced_lyrics/i);
 });
+test("only the isolated entry point enables storage after video registration",()=>{
+ const read=n=>fs.readFileSync(path.join(__dirname,"../"+n),"utf8");
+ const access=read("practice-access.js"),integration=read("practice-video-integration.js"),storage=read("prc-practice-storage.js");
+ a.match(access,/const isolated=location\.pathname\.endsWith\('\/practice-isolated\.html'\)/);
+ a.match(access,/practiceCandidate:isolated,storageCandidate:isolated/);
+ a.match(integration,/storageCandidate=false/);
+ a.match(integration,/if\(!practiceCandidate\|\|!active\(\)\|\|selected!==id\)return/);
+ a.match(integration,/if\(storageCandidate===true\)\{/);
+ a.match(storage,/if\(projectOrigin!==ISOLATED/);
+ a.doesNotMatch(storage,/hwvjkzxjxkxuyhhetbfl/);
+});
