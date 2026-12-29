@@ -563,6 +563,12 @@ function bindAnalysisLinks(){
 }
 function syntheticOwnerAllowed(){return guestName===null&&!previewOwner&&!!rankingState.owner&&!!window.KaraokeCanOpenSynthetic?.();}
 window.KaraokeSyntheticOwnerAllowed=syntheticOwnerAllowed;
+function openPracticeFromDashboard(current){
+ const options=(dashboardCache?.detailOptions||[]).map(item=>({song:item.song,artist:item.artist,recordId:item.records.find(r=>r.recordId&&r.isVisible!==false)?.recordId||""})).filter(item=>item.recordId);
+ try{sessionStorage.setItem("prc-v15-song-options",JSON.stringify(options));sessionStorage.setItem("prc-v15-origin",state.page==="detail"?"分析":"ホーム");}catch{}
+ const selected=current?options.find(item=>item.song===current.song&&item.artist===current.artist):null;
+ window.location.assign("practice-preview.html"+(selected?"#"+new URLSearchParams(selected):""));
+}
 function syncSyntheticEntry(){
   app.querySelectorAll('[data-prc-open]').forEach(el=>el.remove());
   if(!syntheticOwnerAllowed())return;
@@ -572,7 +578,7 @@ function syncSyntheticEntry(){
       const entry=document.createElement("button");entry.type="button";entry.dataset.prcOpen="";entry.className="prc-home-entry";entry.textContent="この曲を練習する";
       entry.onclick=()=>{if(entry.isConnected&&syntheticOwnerAllowed()&&state.page==="detail"&&analysisState.scope==="song"){
         const current=state.selected||dashboardCache?.detailOptions[0];
-        if(current)window.location.assign("practice-preview.html#"+new URLSearchParams({song:current.song,artist:current.artist,recordId:current.records.find(r=>r.recordId&&r.isVisible!==false)?.recordId||""}));
+        if(current)openPracticeFromDashboard(current);
       }};picker.after(entry);
     }
   }
@@ -583,7 +589,7 @@ function syncSyntheticEntry(){
   const section=document.createElement('section');section.dataset.prcOpen='';section.className='prc-home-section';section.innerHTML='<h2>練習</h2><div class="hc prc-home-card"></div>';
   const entry=document.createElement('button');entry.type='button';entry.className='prc-home-entry';
   entry.innerHTML='<span class="prc-home-label"><span aria-hidden="true" class="prc-home-note">♫</span><span><strong>歌唱練習</strong><small>曲を選んで練習する</small></span></span><span aria-hidden="true">›</span>';
-  entry.onclick=()=>{if(entry.isConnected&&state.page==="home"&&syntheticOwnerAllowed())window.location.assign('practice-preview.html');};
+  entry.onclick=()=>{if(entry.isConnected&&state.page==="home"&&syntheticOwnerAllowed())openPracticeFromDashboard(null);};
   section.querySelector('.prc-home-card').append(entry);if(growth)growth.before(section);else empty.after(section);
 }
 window.KaraokeSyncSyntheticEntry=syncSyntheticEntry;
