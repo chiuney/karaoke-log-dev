@@ -9,14 +9,14 @@ function button(doc,label){const e=create(doc,"button",label,"prc-session-button
 export function mountPracticePanel({host,session,allowed,controlAllowed,onPosition=()=>{},onRangeEdit=()=>{},now=()=>performance.now(),leadOptions=[0,1,2]}={}){
  if(!host?.ownerDocument||!session||typeof allowed!=="function"||typeof controlAllowed!=="function"||!Array.isArray(leadOptions)||!leadOptions.includes(0)||leadOptions.some(n=>!time(n)))throw Error("INVALID_PANEL");
  const doc=host.ownerDocument,ctrl=new AbortController();
- const panel=create(doc,"section",undefined,"prc-session-panel");panel.dataset.prcSessionPanel="";panel.setAttribute("aria-label","区間練習");
- const heading=create(doc,"h3","区間練習"),timeText=create(doc,"p","--:--","prc-session-clock");
+ const panel=create(doc,"section",undefined,"prc-session-panel");panel.dataset.prcSessionPanel="";panel.setAttribute("aria-label","繰り返し練習");
+ const heading=create(doc,"h3","繰り返し練習"),timeText=create(doc,"p","--:--","prc-session-clock");
  const range=create(doc,"div",undefined,"prc-session-range");
- const a=button(doc,"開始 A：--:--"),b=button(doc,"終了 B：--:--"),repeat=button(doc,"反復する");
+ const a=button(doc,"開始位置を設定"),b=button(doc,"終了位置を設定"),repeat=button(doc,"繰り返し開始");
  a.dataset.prcBoundary="start";b.dataset.prcBoundary="end";repeat.dataset.prcRepeat="";
- a.setAttribute("aria-label","現在位置を開始 A に設定");b.setAttribute("aria-label","現在位置を終了 B に設定");
- const hint=create(doc,"p","動画の現在位置で開始 A・終了 B を設定します。","prc-session-hint");
- const clear=button(doc,"区間をクリア");clear.className+=" prc-session-clear";
+ a.setAttribute("aria-label","現在位置を開始位置に設定");b.setAttribute("aria-label","現在位置を終了位置に設定");
+ const hint=create(doc,"p","","prc-session-hint");
+ const clear=button(doc,"範囲をリセット");clear.className+=" prc-session-clear";
  repeat.setAttribute("aria-pressed","false");
  range.append(a,b);
  const options=create(doc,"div",undefined,"prc-session-options"),rateLabel=create(doc,"label","再生速度"),rate=create(doc,"select"),leadLabel=create(doc,"label","助走"),lead=create(doc,"select");
@@ -41,18 +41,20 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   const usable=!!snapshot&&time(snapshot.time)&&time(snapshot.duration)&&snapshot.duration>0;
   const enabled=session.getState().enabled||pending!==null;
   put(timeText,usable?fmt(snapshot.time)+" / "+fmt(snapshot.duration):"--:--");
-  put(a,"開始 A："+fmt(start));put(b,"終了 B："+fmt(end));
+  put(a,start===null?"開始位置を設定　現在 "+fmt(snapshot?.time):"開始位置 "+fmt(start)+"　変更");put(b,end===null?"終了位置を設定　現在 "+fmt(snapshot?.time):"終了位置 "+fmt(end)+"　変更");
+  b.hidden=start===null;clear.hidden=start===null;repeat.hidden=end===null;
+  put(hint,start!==null&&end===null&&usable&&snapshot.time<=start?"練習したい部分の終わりまで進めてください。":"");hint.hidden=!hint.textContent;
   a.disabled=!usable||snapshot.time>=snapshot.duration;b.disabled=!usable||start===null||snapshot.time<=start;lead.disabled=!usable;
   clear.disabled=start===null&&end===null;
   const commandReady=usable&&canControl()&&[1,2,5].includes(snapshot.state);
   repeat.disabled=!enabled&&(!commandReady||!validRange());
-  put(repeat,enabled?"反復を解除":"反復する");if(repeat.getAttribute("aria-pressed")!==String(enabled))repeat.setAttribute("aria-pressed",String(enabled));
+  put(repeat,enabled?"繰り返し解除":"繰り返し開始");if(repeat.getAttribute("aria-pressed")!==String(enabled))repeat.setAttribute("aria-pressed",String(enabled));
   let rates=[];try{if(usable)rates=session.rates();}catch{}
   const observedRate=usable&&Number.isFinite(snapshot.rate)?snapshot.rate:null;
   const key=JSON.stringify([rates,observedRate!==null&&!rates.includes(observedRate)?observedRate:null]);
   if(key!==ratesKey){
    ratesKey=key;
-   const values=rates.map(r=>{const o=create(doc,"option",r+"倍");o.value=String(r);return o;});
+   const values=rates.map(r=>{const o=create(doc,"option",r+"×");o.value=String(r);return o;});
    if(observedRate!==null&&!rates.includes(observedRate)){const o=create(doc,"option",observedRate+"倍（現在）");o.value=String(observedRate);o.disabled=true;values.unshift(o);}
    if(!values.length){const o=create(doc,"option","確認中");o.value="";o.disabled=true;values.push(o);}
    rate.replaceChildren(...values);
@@ -66,7 +68,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  }
  function setSection(interval,{fromLyrics=false}={}){
   if(!active()||!last||!interval||!time(interval.start)||interval.start>=last.duration||interval.end!==null&&(!time(interval.end)||interval.end<=interval.start||interval.end>last.duration))return false;
-  stop();start=interval.start;end=interval.end;if(!fromLyrics)onRangeEdit();manualStatus=end===null?"終了位置 B を指定してください。":"";
+  stop();start=interval.start;end=interval.end;if(!fromLyrics)onRangeEdit();manualStatus=end===null?"終了位置を設定してください。":"";
   update();return true;
  }
  function begin(){
@@ -91,7 +93,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   if(!last){stop();manualStatus="";onPosition(null);update();return;}
   if(!canControl()&&(session.getState().enabled||pending!==null))stop();
   if(result.action?.type==="disabled"&&result.action.reason!=="manual"){
-   pending=null;manualStatus="区間反復を解除しました。";
+   pending=null;manualStatus="繰り返しを解除しました。";
   }
   if(pending!==null){
    if(now()<pending.at||now()-pending.at>2000){stop();manualStatus="開始位置を確認できませんでした。";}
@@ -102,7 +104,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   onPosition(last.time);update();
  }
  a.addEventListener("click",()=>{if(!active()||!last||a.disabled)return;stop();start=last.time;if(end!==null&&end<=start)end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
- b.addEventListener("click",()=>{if(!active()||!last||b.disabled)return;if(start===null||last.time<=start){manualStatus="開始 A より後の位置を指定してください。";update();return;}stop();end=last.time;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
+ b.addEventListener("click",()=>{if(!active()||!last||b.disabled)return;if(start===null||last.time<=start){manualStatus="練習したい部分の終わりまで進めてください。";update();return;}stop();end=last.time;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
  repeat.addEventListener("click",begin,{signal:ctrl.signal});
  clear.addEventListener("click",()=>{if(!active())return;stop();start=end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
  lead.addEventListener("change",()=>{if(!active())return;stop();manualStatus="";update();},{signal:ctrl.signal});
