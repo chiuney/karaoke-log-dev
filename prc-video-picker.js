@@ -1,6 +1,6 @@
 // Mount after the existing feature gate. The explicit registration button,
 // not an additional checkbox, is the user's confirmation of the current video.
-export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview}){
+export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered}){
  const panel=document.createElement("section"),status=document.createElement("p"),next=document.createElement("button"),confirm=document.createElement("button"),actions=document.createElement("div");
  status.className="prc-simple-status";
  status.setAttribute("role","status");
@@ -31,12 +31,17 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   await onVideo(current());
   if(live())status.textContent=registered?"登録済みの動画":(candidates.length>1?`候補 ${index+1}/${candidates.length}：`:"")+"動画の内容を確認してから登録してください。";
  }
+ function notifyRegistered(){
+  if(live()&&registered&&typeof onRegistered==="function"){
+   try{void Promise.resolve(onRegistered(current())).catch(()=>{});}catch{}
+  }
+ }
  async function load(){
   if(!live()||busy)return;busy=true;update();status.textContent="動画を取得中…";
   try{
    const result=await api.lookup(recordId);if(!live())return;
    if(result.kind==="not_found"){status.textContent="一致する動画が見つかりませんでした。";return;}
-   registered=result.kind==="registered";candidates=registered?[result.videoId]:result.candidateIds;index=0;await show();
+   registered=result.kind==="registered";candidates=registered?[result.videoId]:result.candidateIds;index=0;await show();notifyRegistered();
   }catch{if(live()){candidates=[];status.textContent="動画を取得できませんでした。";}}
   finally{busy=false;if(live())update();}
  }
@@ -54,6 +59,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
    registered=true;candidates=[result.videoId];index=0;
    if(result.videoId!==selected)await show();
    if(live())status.textContent=result.videoId===selected?"動画を登録しました。":"先に登録された共通動画を表示しました。";
+   notifyRegistered();
   }catch{if(live())status.textContent="動画を登録できませんでした。";}
   finally{busy=false;if(live())update();}
  },{signal});

@@ -1,0 +1,132 @@
+// Candidate panel mounted only after the existing video-registration gate.
+// The separately mounted storage candidate owns persistence.
+const time=s=>Number.isFinite(s)&&s>=0;
+const fmt=s=>time(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+"."+Math.floor(s*10)%10:"--:--";
+const put=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+function create(doc,tag,txt,className){const e=doc.createElement(tag);if(txt!==undefined)e.textContent=txt;if(className)e.className=className;return e;}
+function button(doc,label){const e=create(doc,"button",label,"prc-session-button");e.type="button";return e;}
+
+export function mountPracticePanel({host,session,allowed,controlAllowed,onPosition=()=>{},onRangeEdit=()=>{},now=()=>performance.now(),leadOptions=[0,1,2]}={}){
+ if(!host?.ownerDocument||!session||typeof allowed!=="function"||typeof controlAllowed!=="function"||!Array.isArray(leadOptions)||!leadOptions.includes(0)||leadOptions.some(n=>!time(n)))throw Error("INVALID_PANEL");
+ const doc=host.ownerDocument,ctrl=new AbortController();
+ const panel=create(doc,"section",undefined,"prc-session-panel");panel.dataset.prcSessionPanel="";panel.setAttribute("aria-label","区間練習");
+ const heading=create(doc,"h3","区間練習"),timeText=create(doc,"p","--:--","prc-session-clock");
+ const range=create(doc,"div",undefined,"prc-session-range");
+ const a=button(doc,"開始 A：--:--"),b=button(doc,"終了 B：--:--"),repeat=button(doc,"反復する");
+ a.dataset.prcBoundary="start";b.dataset.prcBoundary="end";repeat.dataset.prcRepeat="";
+ a.setAttribute("aria-label","現在位置を開始 A に設定");b.setAttribute("aria-label","現在位置を終了 B に設定");
+ const hint=create(doc,"p","動画の現在位置で開始 A・終了 B を設定します。","prc-session-hint");
+ const clear=button(doc,"区間をクリア");clear.className+=" prc-session-clear";
+ repeat.setAttribute("aria-pressed","false");
+ range.append(a,b);
+ const options=create(doc,"div",undefined,"prc-session-options"),rateLabel=create(doc,"label","再生速度"),rate=create(doc,"select"),leadLabel=create(doc,"label","助走"),lead=create(doc,"select");
+ rate.setAttribute("aria-label","再生速度");lead.setAttribute("aria-label","助走");
+ rateLabel.append(rate);leadLabel.append(lead);options.append(rateLabel,leadLabel);
+ for(const n of [...new Set(leadOptions)]){const o=create(doc,"option",n===0?"なし":n+"秒");o.value=String(n);lead.append(o);}
+ lead.value="0";
+ const status=create(doc,"p","動画の再生位置を確認しています。","prc-simple-status");status.setAttribute("role","status");
+ const lyricsHost=create(doc,"div",undefined,"prc-session-lyrics");panel.append(heading,timeText,hint,range,clear,repeat,options,status,lyricsHost);host.append(panel);
+ let disposed=false,last=null,start=null,end=null,pending=null,ratesKey=null,manualStatus="",selectionKey="";
+ const listeners=new Set();
+ const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
+ const canControl=()=>{try{return active()&&controlAllowed()===true;}catch{return false;}};
+ const getLead=()=>Number(lead.value);
+ function stop(){
+  pending=null;try{session.toggle(false);}catch{}
+ }
+ function validRange(){return last&&time(start)&&time(end)&&start<end&&end<=last.duration;}
+ function update(){
+  if(!active()){destroy();return;}
+  const snapshot=last;
+  const usable=!!snapshot&&time(snapshot.time)&&time(snapshot.duration)&&snapshot.duration>0;
+  const enabled=session.getState().enabled||pending!==null;
+  put(timeText,usable?fmt(snapshot.time)+" / "+fmt(snapshot.duration):"--:--");
+  put(a,"開始 A："+fmt(start));put(b,"終了 B："+fmt(end));
+  a.disabled=!usable||snapshot.time>=snapshot.duration;b.disabled=!usable||start===null||snapshot.time<=start;lead.disabled=!usable;
+  clear.disabled=start===null&&end===null;
+  const commandReady=usable&&canControl()&&[1,2,5].includes(snapshot.state);
+  repeat.disabled=!enabled&&(!commandReady||!validRange());
+  put(repeat,enabled?"反復を解除":"反復する");if(repeat.getAttribute("aria-pressed")!==String(enabled))repeat.setAttribute("aria-pressed",String(enabled));
+  let rates=[];try{if(usable)rates=session.rates();}catch{}
+  const observedRate=usable&&Number.isFinite(snapshot.rate)?snapshot.rate:null;
+  const key=JSON.stringify([rates,observedRate!==null&&!rates.includes(observedRate)?observedRate:null]);
+  if(key!==ratesKey){
+   ratesKey=key;
+   const values=rates.map(r=>{const o=create(doc,"option",r+"倍");o.value=String(r);return o;});
+   if(observedRate!==null&&!rates.includes(observedRate)){const o=create(doc,"option",observedRate+"倍（現在）");o.value=String(observedRate);o.disabled=true;values.unshift(o);}
+   if(!values.length){const o=create(doc,"option","確認中");o.value="";o.disabled=true;values.push(o);}
+   rate.replaceChildren(...values);
+  }
+  rate.value=observedRate===null?"":String(observedRate);
+  rate.disabled=!commandReady||rates.length===0;
+  put(status,manualStatus||(!usable?"動画の再生位置を確認しています。":!canControl()?"反復と速度変更は有効化後に利用できます。":""));
+  status.hidden=!status.textContent;
+  const keyState=JSON.stringify([usable,validRange(),start,end,usable?snapshot.duration:null,usable?snapshot.rate:null,getLead(),commandReady]);
+  if(keyState!==selectionKey){selectionKey=keyState;for(const listener of listeners)listener();}
+ }
+ function setSection(interval,{fromLyrics=false}={}){
+  if(!active()||!last||!interval||!time(interval.start)||interval.start>=last.duration||interval.end!==null&&(!time(interval.end)||interval.end<=interval.start||interval.end>last.duration))return false;
+  stop();start=interval.start;end=interval.end;if(!fromLyrics)onRangeEdit();manualStatus=end===null?"終了位置 B を指定してください。":"";
+  update();return true;
+ }
+ function begin(){
+  if(session.getState().enabled||pending!==null){stop();manualStatus="";update();return;}
+  if(!canControl()||!validRange()||![1,2,5].includes(last.state))return;
+  try{
+   const configured=session.configure({start,end,lead:getLead()});
+   manualStatus="";
+   if(last.time>=configured.loopStart&&last.time<=Math.min(configured.loopStart+.1,end-0.001)){
+    session.toggle(true);
+   }else{
+    // Explicit user command. Do not arm until a fresh observation confirms
+    // return to the chosen start. No auto-play on a paused video.
+    session.seek(configured.loopStart);pending={at:now(),target:configured.loopStart,end};
+   }
+  }catch{stop();manualStatus="反復を開始できませんでした。";}
+  update();
+ }
+ function feed(result){
+  if(!active()){destroy();return;}
+  last=result?.snapshot??null;
+  if(!last){stop();manualStatus="";onPosition(null);update();return;}
+  if(!canControl()&&(session.getState().enabled||pending!==null))stop();
+  if(result.action?.type==="disabled"&&result.action.reason!=="manual"){
+   pending=null;manualStatus="区間反復を解除しました。";
+  }
+  if(pending!==null){
+   if(now()<pending.at||now()-pending.at>2000){stop();manualStatus="開始位置を確認できませんでした。";}
+   else if([1,2].includes(last.state)&&last.time>=pending.target&&last.time<=Math.min(pending.target+.35,pending.end-0.001)){
+    pending=null;try{session.toggle(true);}catch{stop();manualStatus="反復を開始できませんでした。";}
+   }
+  }
+  onPosition(last.time);update();
+ }
+ a.addEventListener("click",()=>{if(!active()||!last||a.disabled)return;stop();start=last.time;if(end!==null&&end<=start)end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
+ b.addEventListener("click",()=>{if(!active()||!last||b.disabled)return;if(start===null||last.time<=start){manualStatus="開始 A より後の位置を指定してください。";update();return;}stop();end=last.time;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
+ repeat.addEventListener("click",begin,{signal:ctrl.signal});
+ clear.addEventListener("click",()=>{if(!active())return;stop();start=end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
+ lead.addEventListener("change",()=>{if(!active())return;stop();manualStatus="";update();},{signal:ctrl.signal});
+ rate.addEventListener("change",()=>{if(!canControl()||rate.disabled)return;try{session.setRate(Number(rate.value));manualStatus="";}catch{manualStatus="再生速度を変更できませんでした。";}update();},{signal:ctrl.signal});
+ function getSaveableSection(){
+  if(!active()||!validRange())return null;
+  return Object.freeze({start,end,duration:last.duration});
+ }
+ function getObservedSettings(){
+  if(!active()||!last||!Number.isFinite(last.rate))return null;
+  return Object.freeze({rate:last.rate,leadSeconds:getLead()});
+ }
+ function applySavedSettings(settings){
+  if(!active()||!settings||!leadOptions.includes(settings.leadSeconds))return false;
+  stop();lead.value=String(settings.leadSeconds);manualStatus="";
+  // Restore the lead independently. Rate is an explicit user action,
+  // only if the actual current player supports it and controls are authorized.
+  if(last?.rate===settings.rate){update();return true;}
+  if(!last||!canControl()){manualStatus="助走を復元しました。再生速度は現在変更できません。";update();return false;}
+  try{if(!session.rates().includes(settings.rate))throw Error("UNAVAILABLE_RATE");session.setRate(settings.rate);}
+  catch{manualStatus="助走を復元しました。再生速度は現在変更できません。";update();return false;}
+  manualStatus="助走を復元しました。再生速度を確認しています。";update();return true;
+ }
+ function destroy(){if(disposed)return;disposed=true;stop();listeners.clear();ctrl.abort();panel.remove();}
+ update();
+ return Object.freeze({feed,setSection,lyricsHost,destroy,getSaveableSection,getObservedSettings,applySavedSettings,subscribe(listener){if(typeof listener!=="function"||disposed)throw Error("INVALID_LISTENER");listeners.add(listener);return()=>listeners.delete(listener);},getSelection:()=>Object.freeze({start,end,lead:getLead()})});
+}
