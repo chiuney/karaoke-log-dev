@@ -1,5 +1,5 @@
 import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
-import {mountVideoPicker} from "./prc-video-picker.js?v=ux15-layout2";
+import {mountVideoPicker} from "./prc-video-picker.js?v=ux15-layout3";
 import {preparePracticePitch,mountPracticePitch} from "./prc-practice-pitch.js?v=prc-pitch-v1";
 
 export function installPracticeVideoStyles(doc=document){
@@ -122,6 +122,28 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-menu summary::-webkit-details-marker{display:none}
  .prc-v15-menu a{display:block;color:var(--accent);min-height:44px;padding:8px}
  .prc-v15-picker .prc-v15-video-url{grid-column:1/-1}
+
+ /* Mock v1.5: control card and video heading, independent of lyric availability. */
+ .prc-session-panel{background:var(--card);border-radius:10px;padding:12px;grid-template-columns:1fr;gap:4px}
+ .prc-session-panel .prc-session-lyrics{background:var(--paper);margin:-12px -12px 4px;padding:12px;border-radius:0}
+ .prc-session-panel .prc-session-clock{grid-column:1;display:flex;justify-content:space-between}
+ .prc-session-panel .prc-session-options{grid-column:1;grid-row:4;justify-self:start;z-index:1}
+ .prc-session-panel .prc-session-options label{font-size:0}
+ .prc-session-panel .prc-session-options select{font-size:13px;min-width:58px}
+ .prc-v15-transport{grid-row:4;grid-column:1;grid-template-columns:64px 1fr 54px 1fr 64px;gap:4px}
+ .prc-v15-transport button:first-child{grid-column:2}
+ .prc-v15-transport button:nth-child(2){grid-column:3}
+ .prc-v15-transport button:last-child{grid-column:4}
+ .prc-session-panel h3{border-top:1px solid var(--line);padding-top:8px;font-weight:500}
+ .prc-session-panel [data-prc-boundary]{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:400}
+ .prc-session-panel .prc-session-range-status{background:var(--surface-accent);padding:8px;border-radius:8px;color:var(--accent)}
+ .prc-simple-card:has(.prc-session-host)>.prc-v15-picker{order:1}
+ .prc-v15-picker:has(.prc-v15-menu:not([hidden]))>.prc-v15-video-url:not([open]){display:none}
+ .prc-simple-card:has(.prc-session-host) .prc-v15-picker>.prc-simple-status{font-size:12px}
+ .prc-simple-card:has(.prc-session-host) .prc-v15-picker>.prc-v15-menu{min-height:44px}
+ .prc-session-host:has(.prc-owner-trial button[aria-pressed="false"]) .prc-session-panel{display:none}
+ .prc-owner-trial{background:var(--card);padding:12px}
+ .prc-session-host:has(.prc-owner-trial button[aria-pressed="false"]) .prc-session-fallback{display:none}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
