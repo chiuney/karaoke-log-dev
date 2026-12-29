@@ -7,16 +7,18 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  actions.className="prc-simple-actions";
  next.type=confirm.type="button";
  next.textContent="別の候補";
- confirm.textContent="この動画を登録する";
+ confirm.textContent="この動画で練習する";
  confirm.dataset.videoConfirm="";
  actions.append(next,confirm);
- panel.append(status,actions);host.append(panel);
- let candidates=[],index=0,busy=false,registered=false,disposed=false;
+ const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
+ panel.append(status,actions,retry);host.append(panel);
+ let candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
  function update(){
   const pending=!registered&&!!current();
   actions.hidden=!pending;
+  retry.hidden=!failed||busy;
   next.hidden=!pending||candidates.length<2;
   confirm.hidden=!pending;
   next.disabled=busy;
@@ -37,12 +39,12 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }
  }
  async function load(){
-  if(!live()||busy)return;busy=true;update();status.textContent="動画を取得中…";
+  if(!live()||busy)return;busy=true;failed=false;update();status.textContent="動画を読み込み中…";
   try{
    const result=await api.lookup(recordId);if(!live())return;
-   if(result.kind==="not_found"){status.textContent="一致する動画が見つかりませんでした。";return;}
+   if(result.kind==="not_found"){failed=true;status.textContent="練習する動画が見つかりませんでした。";return;}
    registered=result.kind==="registered";candidates=registered?[result.videoId]:result.candidateIds;index=0;await show();notifyRegistered();
-  }catch{if(live()){candidates=[];status.textContent="動画を取得できませんでした。";}}
+  }catch{if(live()){candidates=[];failed=true;status.textContent="動画を取得できませんでした。";}}
   finally{busy=false;if(live())update();}
  }
  next.addEventListener("click",async()=>{
@@ -63,6 +65,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }catch{if(live())status.textContent="動画を登録できませんでした。";}
   finally{busy=false;if(live())update();}
  },{signal});
+ retry.addEventListener("click",()=>{void load();},{signal});
  update();void load();
  return panel;
 }
