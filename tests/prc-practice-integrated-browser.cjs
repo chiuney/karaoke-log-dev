@@ -75,7 +75,7 @@ async function run(){
   assert.equal(await page.locator("iframe").getAttribute("sandbox"),"allow-scripts");
   if(production){
    const enable=page.getByRole("button",{name:"練習を開始",exact:true});
-   await enable.waitFor();await enable.click();
+   await enable.waitFor();await page.setViewportSize({width:375,height:812});fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});await page.screenshot({path:"artifacts/prc-video-ui/waiting-"+engine+".png",fullPage:true});assert.ok(await page.getByRole("button",{name:"標準プレーヤーに戻す"}).isVisible());await enable.click();
   }
   await page.getByText("1:00 / 3:00",{exact:true}).waitFor();
   const start=page.locator('[data-prc-boundary="start"]'),end=page.locator('[data-prc-boundary="end"]');
@@ -93,9 +93,9 @@ async function run(){
    assert.deepEqual(layout,{fits:true,targets:true},"viewport "+JSON.stringify(size));
    await page.screenshot({path:"artifacts/prc-video-ui/practice-"+engine+"-"+production+"-"+size.width+".png",fullPage:true});
   }
-  await start.click();await frame.evaluate(()=>window.setFixtureTime(65));
+  await page.setViewportSize({width:375,height:812});await start.click();await page.screenshot({path:"artifacts/prc-video-ui/start-"+engine+"-"+production+".png",fullPage:true});await frame.evaluate(()=>window.setFixtureTime(65));
   await page.getByText("1:05 / 3:00",{exact:true}).waitFor();await end.click();
-  assert.ok(await page.getByText(/設定済みの範囲/).isVisible());
+  assert.ok(await page.getByText(/設定済みの範囲/).isVisible());await page.screenshot({path:"artifacts/prc-video-ui/range-"+engine+"-"+production+".png",fullPage:true});
   await page.getByRole("button",{name:"範囲をリセット"}).click();
   assert.equal(await end.isVisible(),false);
   assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),[]);
