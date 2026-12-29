@@ -70,6 +70,52 @@ export function installPracticeVideoStyles(doc=document){
  .prc-session-lyrics .prc-lyrics-follow{width:auto;color:var(--accent,#376e65)}
  .prc-session-fallback{margin:0;background:transparent;color:var(--accent,#376e65);border-color:transparent}
  @media(max-width:360px){.prc-storage-row-actions{grid-template-columns:minmax(0,1fr)}}
+
+ /* v1.5 presentation only: keep the native player and command gates intact. */
+ .prc-simple:has(.prc-session-host){padding:12px}
+ .prc-simple-card:has(.prc-session-host){display:flex;flex-direction:column;gap:12px;background:transparent;border:0;padding:0;overflow:visible}
+ .prc-simple-card:has(.prc-session-host)>.prc-simple-player{order:2}
+ .prc-simple-card:has(.prc-session-host)>.prc-session-host{order:1;margin:0;padding:0;border:0;gap:8px}
+ .prc-session-panel{display:flex;flex-direction:column;gap:8px}
+ .prc-session-panel .prc-session-lyrics{order:-2;margin:0;padding:0;border:0;text-align:center}
+ .prc-session-panel .prc-session-clock{order:-1;margin:0;text-align:right}
+ .prc-session-panel .prc-session-range,.prc-session-panel .prc-session-options{margin:0}
+ .prc-session-panel .prc-session-options{grid-template-columns:minmax(0,1fr)}
+ .prc-session-panel .prc-session-options label:has(select[aria-label="助走"]),.prc-session-host>.prc-storage{display:none}
+ .prc-session-panel .prc-session-clear{margin:0 0 0 auto}
+ .prc-session-panel .prc-simple-status{margin:0}
+ .prc-simple-card:has(.prc-session-host)>.prc-simple-player iframe{min-height:200px}
+ .prc-v15-seek-wrap{display:flex;flex-direction:column;gap:0;min-width:0}
+ .prc-v15-seek{display:block;width:100%;height:44px;margin:0;accent-color:currentColor;box-sizing:border-box}
+ .prc-v15-markers{position:relative;height:8px;margin:0 9px 4px;pointer-events:none}
+ .prc-v15-band{position:absolute;top:2px;height:4px;background:currentColor;opacity:.35;border-radius:2px}
+ .prc-v15-marker{position:absolute;top:0;height:8px;width:2px;background:currentColor;transform:translateX(-50%)}
+ .prc-v15-transport{display:flex;justify-content:space-between;gap:8px}
+ .prc-v15-transport button{flex:1;min-height:44px}
+ .prc-session-range-status{margin:0;font-size:.875rem;font-weight:600}
+ .prc-session-panel button,.prc-session-panel select{min-height:44px}
+ .prc-session-panel .prc-session-clock{order:0;font-variant-numeric:tabular-nums}
+ .prc-session-panel .prc-session-options{order:0}
+ .prc-session-panel .prc-session-lyrics{min-width:0}
+ .prc-v15-transport{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}
+ .prc-session-panel .prc-v15-play{min-height:54px;background:var(--accent,#376e65);color:var(--on-accent,#fff);font-weight:600}
+ .prc-v15-adjust summary,.prc-v15-video-url summary{min-height:44px;display:flex;align-items:center;color:var(--accent,#376e65);cursor:pointer}
+ .prc-v15-adjust-row{display:grid;grid-template-columns:1fr 64px 64px;align-items:center;gap:8px;margin:4px 0}
+ .prc-v15-video-url input{width:100%;min-height:44px;font:inherit;padding:8px;border:1px solid var(--line,#dce2da);border-radius:8px}
+ .prc-v15-video-url button{min-height:44px;margin-top:8px}
+ .prc-v15-lyric-nav{min-height:44px;width:44px;border:0;background:transparent;color:var(--accent,#376e65)}
+ .prc-simple-card:has(.prc-session-host)>section{order:3}
+ .prc-session-range:has([data-prc-boundary="end"][hidden]){grid-template-columns:1fr}
+ .prc-simple-header{padding:8px 12px 0}
+ .prc-simple-header h1{margin:0;font-size:var(--font-heading,18px)}
+ .prc-simple-header #practice-song-context{padding:8px 0;overflow-wrap:anywhere;font-size:var(--font-body,15px)}
+ .prc-v15-lyric-guide{font-size:var(--font-caption,12px);color:var(--muted,#5e6c66);margin:0}
+ .prc-v15-transport button{padding:6px 4px;min-width:0}
+ .prc-session-panel h3{margin:0;font-size:var(--font-body,15px)}
+ .prc-v15-seek{accent-color:var(--accent,#376e65)}
+ .prc-v15-markers{color:var(--accent,#376e65)}
+ .prc-session-panel .prc-session-options label{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+ .prc-session-panel .prc-session-options select{width:auto;min-width:76px}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);

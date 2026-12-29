@@ -54,7 +54,7 @@ test("panel A/B, pre-roll, delayed arming, stop and rate control",async()=>{
  const {mountPracticePanel}=await panelMod,m=mock(),host=m.doc.createElement("main"),calls=[];let enabled=false,control=true;
  const session={getState:()=>({enabled}),rates:()=>[.5,1],toggle:v=>{calls.push(["toggle",v]);enabled=v;},configure:v=>{calls.push(["configure",v]);return {loopStart:Math.max(0,v.start-v.lead)};},seek:v=>calls.push(["seek",v]),setRate:v=>calls.push(["rate",v])};
  const panel=mountPracticePanel({host,session,allowed:()=>true,controlAllowed:()=>control,now:()=>0});
- const section=host.children[0],[, , ,range, ,repeat,options]=section.children,[start,end]=range.children,[rateLabel,leadLabel]=options.children,rate=rateLabel.children[0],lead=leadLabel.children[0];
+ const section=host.children[0],[,,,options,,,,range,,,repeat]=section.children,[start,end]=range.children,[rateLabel,leadLabel]=options.children,rate=rateLabel.children[0],lead=leadLabel.children[0];
  const feed=t=>panel.feed({snapshot:{time:t,duration:10,rate:1,state:1},action:{type:"none"}});
  feed(4);start.click();feed(6);end.click();a.deepEqual(panel.getSelection(),{start:4,end:6,lead:0});
  lead.value="2";lead.events.change();repeat.click();a.deepEqual(calls.at(-1),["seek",2]);a.equal(enabled,false);
@@ -71,10 +71,10 @@ test("lyrics default-denied, metadata then explicit selection and timing confirm
  const provider={search:async q=>{requests.push("search");return [meta,{...meta,id:8,trackName:"不一致"}];},getById:async id=>{requests.push(id);return {...meta,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成行A\n合成行B"};}};
  const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,onSection:x=>sections.push(x),onReference:x=>refs.push(x)});
  const [,status,choices,display]=host.children[0].children;const position={time:1.2,duration:10};
- flow.update(position);await flush();a.deepEqual(requests,[]);a.match(status.textContent,/利用条件/);
+ flow.update(position);await flush();a.deepEqual(requests,[]);a.match(status.textContent,/歌詞表示は利用できません/);
  rights=true;flow.update(position);await flush();a.deepEqual(requests,["search"]);a.equal(choices.children.length,1);
  choices.children[0].click();await flush();a.deepEqual(requests,["search",7]);a.equal(refs.at(-1),7);a.equal(display.children[0].children[1].tag,"p");
- choices.children[0].click();const lines=display.children[0].children[1].children;a.equal(lines[0].attrs["aria-current"],"true");lines[0].click();lines[0].click();a.deepEqual(sections[0],{start:1,end:2,requiresManualEnd:false});
+ choices.children[0].click();const lines=display.children[0].children[3].children;a.equal(lines[0].attrs["aria-current"],"true");lines[0].click();lines[0].click();a.deepEqual(sections[0],{start:1,end:2,requiresManualEnd:false});
  rights=false;flow.update(position);a.equal(display.children.length,0);a.equal(refs.at(-1),null);flow.destroy();a.equal(host.children.length,0);
 });
 test("integrated isolated composition defaults to no external commands/lyrics; manual fallback and abort cleanup",async()=>{
@@ -82,7 +82,7 @@ test("integrated isolated composition defaults to no external commands/lyrics; m
  let restored=0,requests=0;
  const stop=mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative:()=>restored++,lyricsProvider:{search(){requests++;}}});
  a.equal(typeof stop,"function");a.equal(preview.children.length,1);preview.children[0].events.load();m.receive({op:"ready"});m.receive(m.snap());
- const host=card.children[1],panel=host.children[0];a.equal(panel.children[5].disabled,true);a.equal(requests,0);a.equal(m.sent.length,1);
+ const host=card.children[1],panel=host.children[0];a.equal(panel.children[10].disabled,true);a.equal(requests,0);a.equal(m.sent.length,1);
  host.children[1].click();a.equal(restored,1);a.equal(card.children.length,1);a.equal(preview.children.length,0);a.equal(m.timers.size,0);signal.abort();a.equal(restored,1);
 });
 test("existing video-picker only notifies after existing registration or successful confirmation",async()=>{
@@ -107,12 +107,12 @@ test("A/B availability, clearing, observed-state subscription and manual versus 
  let edits=0,notifications=0,enabled=false;
  const session={getState:()=>({enabled}),rates:()=>[.5,1],toggle:v=>enabled=v,configure:v=>v,seek(){},setRate(){}};
  const panel=mountPracticePanel({host,session,allowed:()=>true,controlAllowed:()=>false,onRangeEdit:()=>edits++});
- const [,clock,,range,clear,repeat,options]=host.children[0].children,[aButton,bButton]=range.children;
+ const [,,clock,options,,,,range,,clear,repeat]=host.children[0].children,[aButton,bButton]=range.children;
  const unsub=panel.subscribe(()=>notifications++);
  a.equal(aButton.disabled,true);a.equal(bButton.disabled,true);a.equal(clear.disabled,true);
  const feed=(time,state=2)=>panel.feed({snapshot:{time,duration:10,rate:1,state},action:{type:"none"}});
  feed(2);a.equal(aButton.disabled,false);a.equal(bButton.disabled,true);const count=notifications;
- feed(2.2);a.equal(notifications,count);a.equal(clock.textContent,"0:02.2 / 0:10.0");
+ feed(2.2);a.equal(notifications,count);a.equal(clock.textContent,"0:02 / 0:10");
  aButton.click();a.equal(edits,1);a.equal(bButton.disabled,true);feed(3);a.equal(bButton.disabled,false);bButton.click();
  a.equal(edits,2);a.equal(panel.getSaveableSection().end,3);a.equal(repeat.disabled,true);a.equal(options.children[0].children[0].disabled,true);
  a.equal(panel.setSection({start:4,end:5},{fromLyrics:true}),true);a.equal(edits,2);

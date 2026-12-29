@@ -13,7 +13,7 @@ function clearPractice(){
  host.querySelector('[data-prc-empty]')?.remove();
 }
 function deny(){
- clearPractice();host.hidden=true;header.hidden=true;
+ clearPractice();header.querySelector('[data-prc-song-picker]')?.remove();host.hidden=true;header.hidden=true;
  if(fallbackBack)fallbackBack.hidden=false;
  gate.hidden=false;gate.textContent='この機能は現在利用できません。';
 }
@@ -29,8 +29,31 @@ function showSimpleHeader(){
   context.textContent=valid?song+' ／ '+artist:'';
   context.hidden=!valid;
  }
+ let options=[];try{options=JSON.parse(sessionStorage.getItem("prc-v15-song-options")||"[]");}catch{}
+ if(!Array.isArray(options))options=[];
+ options=options.filter(x=>x&&typeof x.song==="string"&&typeof x.artist==="string"&&typeof x.recordId==="string"&&/^[0-9a-f-]{36}$/i.test(x.recordId));
+ header.querySelector("[data-prc-song-picker]")?.remove();
+ if(options.length){
+  const picker=document.createElement("select");picker.dataset.prcSongPicker="";picker.className="prc-v15-song-picker";picker.setAttribute("aria-label","練習する曲");
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="曲を選択";placeholder.disabled=true;picker.append(placeholder);
+  for(const item of options){const o=document.createElement("option");o.value=item.recordId;o.textContent=item.song+" ／ "+item.artist;picker.append(o);}
+  picker.value=options.some(x=>x.recordId===params.get("recordId"))?params.get("recordId"):"";
+  picker.addEventListener("change",()=>{const item=options.find(x=>x.recordId===picker.value);if(item)location.replace("#"+new URLSearchParams(item));});
+  context?.after(picker);if(context&&picker.value)context.hidden=true;
+ }
  const search=document.getElementById('practice-youtube-search');
- if(search)search.hidden=true;
+ if(search){
+  const valid=song&&artist&&song.length<=300&&artist.length<=300&&!/[\x00-\x1f\x7f]/.test(song+artist);
+  search.hidden=!valid;
+  if(valid){const url=new URL("https://www.youtube.com/results");url.searchParams.set("search_query",song+" "+artist);search.href=url.href;search.textContent="YouTubeで動画を探す";}
+ }
+
+ const back=header.querySelector("a.prc-back");
+ if(back){let sameApp=false;try{const from=new URL(document.referrer);sameApp=from.origin===location.origin&&from.pathname===new URL("./",location.href).pathname;}catch{}
+ let origin="";try{origin=sessionStorage.getItem("prc-v15-origin")||"";}catch{}
+ back.textContent=sameApp&&["分析","ホーム"].includes(origin)?"‹ "+origin+"に戻る":sameApp?"‹ 前の画面に戻る":"‹ カラオケログへ戻る";
+ back.onclick=sameApp&&history.length>1?e=>{e.preventDefault();history.back();}:null;
+ }
  if(opener)opener.hidden=true;
 }
 function empty(message){

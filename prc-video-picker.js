@@ -1,22 +1,25 @@
 // Mount after the existing feature gate. The explicit registration button,
 // not an additional checkbox, is the user's confirmation of the current video.
-export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered}){
+export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered,uiActions={}}){
  const panel=document.createElement("section"),status=document.createElement("p"),next=document.createElement("button"),confirm=document.createElement("button"),actions=document.createElement("div");
  status.className="prc-simple-status";
  status.setAttribute("role","status");
  actions.className="prc-simple-actions";
  next.type=confirm.type="button";
  next.textContent="別の候補";
- confirm.textContent="この動画を登録する";
+ confirm.textContent="この動画で練習する";
  confirm.dataset.videoConfirm="";
  actions.append(next,confirm);
- panel.append(status,actions);host.append(panel);
- let candidates=[],index=0,busy=false,registered=false,disposed=false;
+ const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
+ const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";menu.append(menuLabel,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
+ let candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
  function update(){
   const pending=!registered&&!!current();
-  actions.hidden=!pending;
+  actions.hidden=!pending;menu.hidden=!registered||!current();if(!menu.hidden)openYoutube.href='https://www.youtube.com/watch?v='+encodeURIComponent(current());
+  retry.hidden=!failed||busy;
+  summary.textContent=registered?"動画を変更":"動画のURLを貼り付ける";submit.disabled=busy||typeof uiActions.registerUrl!=="function";
   next.hidden=!pending||candidates.length<2;
   confirm.hidden=!pending;
   next.disabled=busy;
@@ -37,12 +40,12 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }
  }
  async function load(){
-  if(!live()||busy)return;busy=true;update();status.textContent="動画を取得中…";
+  if(!live()||busy)return;busy=true;failed=false;update();status.textContent="動画を読み込み中…";
   try{
    const result=await api.lookup(recordId);if(!live())return;
-   if(result.kind==="not_found"){status.textContent="一致する動画が見つかりませんでした。";return;}
+   if(result.kind==="not_found"){failed=true;status.textContent="練習する動画が見つかりませんでした。";return;}
    registered=result.kind==="registered";candidates=registered?[result.videoId]:result.candidateIds;index=0;await show();notifyRegistered();
-  }catch{if(live()){candidates=[];status.textContent="動画を取得できませんでした。";}}
+  }catch{if(live()){candidates=[];failed=true;status.textContent="動画を取得できませんでした。";}}
   finally{busy=false;if(live())update();}
  }
  next.addEventListener("click",async()=>{
@@ -63,6 +66,9 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }catch{if(live())status.textContent="動画を登録できませんでした。";}
   finally{busy=false;if(live())update();}
  },{signal});
+ cancel.addEventListener("click",()=>{manual.open=false;url.value="";},{signal});
+ submit.addEventListener("click",()=>{if(live()&&!submit.disabled&&url.reportValidity()&&url.value.trim())uiActions.registerUrl(url.value.trim(),{registered});},{signal});
+ retry.addEventListener("click",()=>{void load();},{signal});
  update();void load();
  return panel;
 }
