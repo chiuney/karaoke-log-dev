@@ -1,6 +1,6 @@
 // Browser-only test of the actual production or isolated HTML/CSP, access module and candidate UI.
-// Every network request is intercepted. The opaque bridge, Auth/RPC and shared-video
-// endpoint are synthetic; no media, lyrics, credentials or actual server requests.
+// Real opaque bridge HTML/CSP and real parent modules. The official API surface,
+// Auth/RPC, owner catalog and shared-video endpoint are synthetic; external requests 0.
 const {chromium,webkit}=require("playwright");
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,".."),base="https://chiuney.github.io/karaoke-log-dev/";
@@ -8,17 +8,23 @@ const production=process.env.PRC_TARGET_PRODUCTION==="1",entryFile=production?"p
 const isolation=production?"https://hwvjkzxjxkxuyhhetbfl.supabase.co":"https://mpewcakridmkfwefcilm.supabase.co",video="abcdefghijk",record="12345678-1234-1234-1234-123456789abc";
 const entry=base+entryFile+"#"+new URLSearchParams({song:"合成曲",artist:"合成作者",recordId:record});
 const moduleFiles=new Set(["practice-access.js","practice-video-integration.js","prc-video-client.js","prc-video-picker.js","prc-practice-pitch.js","prc-practice-integration.js","prc-practice-bridge.js","prc-practice-panel.js","prc-practice-storage-view.js","prc-practice-storage.js","prc-youtube-session.js","prc-practice-core.js","prc-practice-lyrics-flow.js","prc-practice-lyrics-view.js","prc-lyrics-client.js","prc-practice-owner-trial.js"]);
-const syntheticBridge=`<!doctype html><meta charset="utf-8"><body style="background:#232323;color:white;display:grid;place-items:center;height:90vh;font:16px sans-serif">合成プレーヤー<script>
-let session,id,t=60,timer,state=2,rate=1;window.setFixtureState=v=>state=v;window.commands=[];window.setFixtureTime=v=>t=v;
-function snapshot(){if(session)parent.postMessage({op:"snapshot",session,videoId:id,time:t,duration:180,state,rate,rates:[.5,.75,1]},"https://chiuney.github.io");}
-addEventListener("message",e=>{if(e.source!==parent||e.origin!=="https://chiuney.github.io")return;const d=e.data;if(d.op==="init2"){session=d.session;id=d.value;parent.postMessage({op:"ready",session},"https://chiuney.github.io");snapshot();clearInterval(timer);timer=setInterval(snapshot,40);}else {window.commands.push(d.op);if(d.op==="rate")rate=d.value;if(d.op==="seek")t=d.value;}});
-</script>`;
+const secondRecord="12345678-1234-1234-1234-123456789abd",hiddenRecord="12345678-1234-1234-1234-123456789abe";
+const syntheticApi=`(()=>{
+ let t=60,state=2,rate=1,options;window.commands=[];
+ window.setFixtureState=v=>{state=v;options?.events.onStateChange();};window.setFixtureTime=v=>{t=v;options?.events.onStateChange();};
+ window.failFixture=()=>options?.events.onError({data:153});
+ window.YT={Player:function(_id,o){options=o;const id=o.videoId;setTimeout(()=>o.events.onReady(),0);
+ return {getVideoUrl:()=>"https://www.youtube.com/watch?v="+id,getCurrentTime:()=>t,getDuration:()=>180,getPlayerState:()=>state,getPlaybackRate:()=>rate,getAvailablePlaybackRates:()=>[.5,.75,1],
+ seekTo(v){window.commands.push("seek");t=v;},setPlaybackRate(v){window.commands.push("rate");rate=v;},
+ playVideo(){window.commands.push("play");state=1;options.events.onStateChange();},pauseVideo(){window.commands.push("pause");state=2;options.events.onStateChange();},destroy(){}};}};
+ window.onYouTubeIframeAPIReady();
+})();`;
 function setupFixture({isolation,video}){
  let data={videoId:video,revision:0,settingsSaved:false,settings:{rate:1,leadSeconds:0,lyricId:null},sections:[]};
  const id="2a000000-0000-4000-8000-000000000002";
  window.fixtureCalls=[];window.fixtureOwnerAllowed=true;window.fixtureFeatureAllowed=true;window.fixtureClient={
   supabaseUrl:isolation,
-  auth:{getSession:async()=>({data:{session:{access_token:"synthetic-fixture-only"}}}),onAuthStateChange(){}},
+  auth:{getSession:async()=>({data:{session:{access_token:"synthetic-fixture-only",user:{id:"synthetic-owner"}}}}),onAuthStateChange(){}},
   rpc(name,body){
    if(name==="get_my_features")return Promise.resolve({data:window.fixtureFeatureAllowed?["singing_practice"]:[]});
    if(name==="prc_practice_v2_enabled")return Promise.resolve({data:window.fixtureOwnerAllowed});
@@ -46,7 +52,7 @@ async function run(){
  const browser=await ({chromium,webkit}[engine]).launch({headless:true,...(process.env.PRC_BROWSER_PATH?{executablePath:process.env.PRC_BROWSER_PATH}:{}),args:engine==="chromium"?["--no-sandbox"]:[]});
  try{
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"});
-  const denied=[],lookup=[],pageErrors=[];
+  const denied=[],lookup=[],catalogCalls=[],pageErrors=[];let bridgeLoads=0,apiLoads=0;
   await context.addInitScript(setupFixture,{isolation,video});
   await context.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url()),p=u.pathname;
@@ -54,14 +60,24 @@ async function run(){
    if(u.origin==="https://chiuney.github.io"&&u.href.startsWith(base)){
     const file=p.slice(new URL(base).pathname.length);
     if(file===entryFile)return route.fulfill({contentType:"text/html; charset=utf-8",body:fs.readFileSync(path.join(root,file),"utf8")});
-    if(file==="practice-youtube-bridge.html")return route.fulfill({contentType:"text/html; charset=utf-8",body:syntheticBridge});
+    if(file==="practice-youtube-bridge.html"){bridgeLoads++;return route.fulfill({contentType:"text/html; charset=utf-8",body:fs.readFileSync(path.join(root,file),"utf8")});}
     if(moduleFiles.has(file))return route.fulfill({contentType:"text/javascript; charset=utf-8",body:fs.readFileSync(path.join(root,file),"utf8")});
    }
    if(req.url()==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm")return route.fulfill({contentType:"text/javascript",headers:{"access-control-allow-origin":"*"},body:"export const createClient=()=>window.fixtureClient;"});
+   if(production&&req.url()===isolation+"/functions/v1/owner-dashboard"){
+    const headers={"access-control-allow-origin":"https://chiuney.github.io","access-control-allow-headers":"authorization,apikey,content-type","access-control-allow-methods":"POST,OPTIONS"};
+    if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
+    catalogCalls.push(req.method());assert.equal(req.headers().authorization,"Bearer synthetic-fixture-only");
+    return route.fulfill({contentType:"application/json",headers,body:JSON.stringify({records:[
+     {recordId:record,song:"合成曲",artist:"合成作者",isVisible:true},
+     {recordId:secondRecord,song:"別の合成曲",artist:"合成作者",isVisible:true},
+     {recordId:hiddenRecord,song:"非表示",artist:"合成作者",isVisible:false}]})});
+   }
+   if(u.origin==="https://www.youtube.com"&&p==="/iframe_api"){apiLoads++;return route.fulfill({contentType:"text/javascript; charset=utf-8",body:syntheticApi});}
    if(req.url()===isolation+"/functions/v1/"+(production?"prc-shared-video":"prc-shared-video-test")){
     const headers={"access-control-allow-origin":"https://chiuney.github.io","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"POST,OPTIONS"};
     if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const body=req.postDataJSON();lookup.push(body.action);assert.equal(body.action,"lookup");assert.equal(body.recordId,record);
+    const body=req.postDataJSON();lookup.push(body.recordId);assert.equal(body.action,"lookup");assert.ok([record,secondRecord].includes(body.recordId));
     return route.fulfill({contentType:"application/json",headers,body:JSON.stringify({kind:"registered",videoId:video})});
    }
    if(u.origin==="https://www.youtube.com"&&p==="/embed/"+video)return route.fulfill({contentType:"text/html",body:"<html><body>synthetic native player</body></html>"});
@@ -71,12 +87,17 @@ async function run(){
   await page.goto(entry);
   await page.locator(".prc-session-panel").waitFor({state:"attached"});
   await page.locator("iframe[src*=\"practice-youtube-bridge.html\"]").waitFor({state:"attached"});
-  const frame=await page.locator("iframe[src*=\"practice-youtube-bridge.html\"]").elementHandle().then(h=>h.contentFrame());assert.ok(frame);await frame.waitForURL(url=>url.href.startsWith(base+"practice-youtube-bridge.html"));
+  let frame=await page.locator("iframe[src*=\"practice-youtube-bridge.html\"]").elementHandle().then(h=>h.contentFrame());assert.ok(frame);await frame.waitForURL(url=>url.href.startsWith(base+"practice-youtube-bridge.html"));
   assert.equal(await page.locator("iframe").count(),1);
   assert.equal(await page.locator("iframe").getAttribute("sandbox"),"allow-scripts");
   if(production){
    const enable=page.getByRole("button",{name:"練習を開始",exact:true});
    await enable.waitFor();await page.setViewportSize({width:375,height:812});fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});await page.screenshot({path:"artifacts/prc-video-ui/waiting-"+engine+".png",fullPage:true});assert.ok(await page.getByRole("button",{name:"標準プレーヤーに戻す"}).isVisible());await enable.click();
+   const play=page.locator(".prc-v15-play");assert.equal(await play.isEnabled(),true);
+   await play.click();await page.getByRole("button",{name:"一時停止",exact:true}).waitFor();await play.click();await page.getByRole("button",{name:"再生",exact:true}).waitFor();
+   assert.deepEqual(await frame.evaluate(()=>window.commands),["play","pause"]);
+   const select=page.getByRole("combobox",{name:"練習する曲"});assert.ok(await select.isVisible());assert.equal(await select.inputValue(),record);
+   assert.equal(await select.locator("option").count(),3);assert.notEqual(await select.evaluate(el=>getComputedStyle(el).opacity),"0");
   }
   await page.getByText("1:00 / 3:00",{exact:true}).waitFor();
   const start=page.locator('[data-prc-boundary="start"]'),end=page.locator('[data-prc-boundary="end"]');
@@ -97,10 +118,27 @@ async function run(){
   await page.setViewportSize({width:375,height:812});await start.click();await page.screenshot({path:"artifacts/prc-video-ui/start-"+engine+"-"+production+".png",fullPage:true});await frame.evaluate(()=>window.setFixtureTime(65));
   await page.getByText("1:05 / 3:00",{exact:true}).waitFor();await end.click();
   assert.ok(await page.getByText(/設定済みの範囲/).isVisible());await page.screenshot({path:"artifacts/prc-video-ui/range-"+engine+"-"+production+".png",fullPage:true});
+  if(production){
+   await page.getByText("範囲を調整",{exact:true}).click();await page.getByRole("button",{name:"開始位置 −1秒"}).click();await page.getByRole("button",{name:"終了位置 +1秒"}).click();
+   assert.match(await start.textContent(),/0:59/);assert.match(await end.textContent(),/1:06/);
+  }
   await page.getByRole("button",{name:"範囲をリセット"}).click();
   assert.equal(await end.isVisible(),false);
   assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),[]);
-  assert.deepEqual(lookup,["lookup"]);
+  assert.deepEqual(lookup,[record]);
+  // The actual bridge reports a simulated official API error across the opaque boundary.
+  await frame.evaluate(()=>window.failFixture());
+  await page.getByText(/YT_153/).waitFor();assert.equal(await page.locator(".prc-session-host").count(),0);
+  await page.getByRole("button",{name:"練習プレーヤーを再試行"}).click();
+  await page.getByText("1:00 / 3:00",{exact:true}).waitFor();
+  assert.deepEqual(lookup,[record]); // Retry must not issue a new Data API lookup.
+  if(production){
+   const changed=page.waitForResponse(response=>response.url().endsWith("/functions/v1/prc-shared-video")&&response.request().method()==="POST"&&response.request().postDataJSON()?.recordId===secondRecord);
+   await page.getByRole("combobox",{name:"練習する曲"}).selectOption(secondRecord);await changed;
+   await page.waitForFunction(id=>new URLSearchParams(location.hash.slice(1)).get("recordId")===id,secondRecord);
+   await page.getByText("1:00 / 3:00",{exact:true}).waitFor();
+   assert.deepEqual(lookup,[record,secondRecord]);assert.deepEqual(catalogCalls,["POST"]);
+  }
   await page.getByRole("button",{name:"標準プレーヤーに戻す"}).click();
   assert.equal(await page.locator(".prc-session-host").count(),0);
   await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));assert.equal(await page.locator("iframe").count(),0);
@@ -112,10 +150,10 @@ async function run(){
    "Service Worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag"
   ]);
   const sandboxErrors=pageErrors.filter(e=>expectedSandboxErrors.has(e));
-  assert.ok(sandboxErrors.length<=1);assert.deepEqual(pageErrors.filter(e=>!expectedSandboxErrors.has(e)),[]);assert.deepEqual(denied,[]);
+  assert.ok(sandboxErrors.length<=bridgeLoads);assert.deepEqual(pageErrors.filter(e=>!expectedSandboxErrors.has(e)),[]);assert.deepEqual(denied,[]);assert.equal(apiLoads,bridgeLoads);
   console.log("Expected opaque-sandbox Service Worker blocker rejection:",sandboxErrors.length);
   await context.close();
-  console.log("PRC integrated browser ("+engine+"): real HTML/CSP, synthetic bridge and RPC, 3 viewports, external requests 0: PASS");
+  console.log("PRC integrated browser ("+engine+"): real HTML/CSP and bridge, synthetic YT API and RPC, 3 viewports, external requests 0: PASS");
  }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
