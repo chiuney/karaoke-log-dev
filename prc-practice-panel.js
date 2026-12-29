@@ -27,8 +27,9 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  lead.value="0";
  const status=create(doc,"p","動画の再生位置を確認しています。","prc-simple-status");status.setAttribute("role","status");
  const seek=create(doc,"input");seek.type="range";seek.min="0";seek.step="0.1";seek.setAttribute("aria-label","再生位置");seek.className="prc-v15-seek";
+ const seekWrap=create(doc,"div",undefined,"prc-v15-seek-wrap"),markers=create(doc,"div",undefined,"prc-v15-markers");markers.setAttribute("aria-hidden","true");const band=create(doc,"span",undefined,"prc-v15-band"),markA=create(doc,"span",undefined,"prc-v15-marker"),markB=create(doc,"span",undefined,"prc-v15-marker");markers.append(band,markA,markB);seekWrap.append(seek,markers);
  const back=button(doc,"5秒戻す"),forward=button(doc,"5秒進む");const transport=create(doc,"div",undefined,"prc-v15-transport");transport.append(back,forward);
- const lyricsHost=create(doc,"div",undefined,"prc-session-lyrics");panel.append(lyricsHost,seek,timeText,options,transport,heading,hint,range,rangeStatus,clear,repeat,status);host.append(panel);
+ const lyricsHost=create(doc,"div",undefined,"prc-session-lyrics");panel.append(lyricsHost,seekWrap,timeText,options,transport,heading,hint,range,rangeStatus,clear,repeat,status);host.append(panel);
  let disposed=false,last=null,start=null,end=null,pending=null,ratesKey=null,manualStatus="",selectionKey="";
  const listeners=new Set();
  const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
@@ -55,6 +56,9 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   repeat.disabled=!enabled&&(!commandReady||!validRange());
   seek.disabled=back.disabled=forward.disabled=!commandReady;
   seek.max=usable?String(snapshot.duration):"0";if(doc.activeElement!==seek)seek.value=usable?String(snapshot.time):"0";
+  const pct=v=>Math.max(0,Math.min(100,v/snapshot.duration*100))+"%";
+  markA.hidden=!usable||start===null;markB.hidden=!usable||end===null;band.hidden=!usable||!validRange();
+  if(!markA.hidden)markA.style.left=pct(start);if(!markB.hidden)markB.style.left=pct(end);if(!band.hidden){band.style.left=pct(start);band.style.width=pct(end-start);}
   put(repeat,enabled?"繰り返し解除":"繰り返し開始");if(repeat.getAttribute("aria-pressed")!==String(enabled))repeat.setAttribute("aria-pressed",String(enabled));
   let rates=[];try{if(usable)rates=session.rates();}catch{}
   const observedRate=usable&&Number.isFinite(snapshot.rate)?snapshot.rate:null;
