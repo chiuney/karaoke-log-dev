@@ -19,11 +19,11 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
  const control=()=>active()&&(trial?trial.allows(bridge?.read()):contentControlAllowed()===true);
  function updateTrial(){
   if(!trialButton)return;
-  const enabled=trial.active(),label=enabled?"練習操作を無効にする":"本編を確認して練習操作を有効にする";
+  const enabled=trial.active(),label=enabled?"練習操作を無効にする":"練習を開始";
   if(trialButton.textContent!==label)trialButton.textContent=label;
   if(trialButton.getAttribute("aria-pressed")!==String(enabled))trialButton.setAttribute("aria-pressed",String(enabled));
   trialButton.disabled=!enabled&&!trial.canActivate(bridge?.read());
-  const note=enabled?"試験中：広告や読み込みで本編が中断された場合は解除してください。":"反復・速度変更は本編再生を確認してから有効にできます（試験）。";
+  const note=enabled?"試験中：広告や読み込みで本編が中断された場合は解除してください。":"動画を再生し、曲が始まったら練習を開始してください。";
   if(trialNote.textContent!==note)trialNote.textContent=note;
  }
  function close(restore=false){
