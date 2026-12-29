@@ -1,5 +1,5 @@
 import {createLyricsClient} from "./prc-lyrics-client.js";
-import {mountPracticeLyrics} from "./prc-practice-lyrics-view.js";
+import {mountPracticeLyrics} from "./prc-practice-lyrics-view.js?v=ux15-cache1";
 
 const name=v=>typeof v==="string"&&v.length<=300&&v.trim()&&!/[\x00-\x1f\x7f]/.test(v);
 const normalize=s=>s.normalize("NFKC").trim().toLowerCase();
