@@ -46,3 +46,12 @@
 - `storageCandidate` は既定false。実際の呼び出し元では有効化していない（DB未適用・詳細設計照合未完）。本番DB、隔離DB、実歌詞、外部API、通常製品画面は変更しない。
 - Node v24.24.0 合成/静的試験35件合格（前段28＋保存7）。SQLの記述に対する静的照合は実行したが、PostgreSQL本体/psqlがないため実SQL解析・実行・認可・ロック・カスケードのDB試験は未実施。`tests/prc-practice-storage-db-fixture.sql` は新規の専用ローカルクラスタ・DBだけを対象とし、実DBへの試験は禁止。実ブラウザー、既存全体回帰も未実施。
 - 次工程：過去の設計原文との照合または候補契約の明示承認、隔離DBの実スキーマ確認、専用DBのSQL/RPC認可・競合・削除試験、隔離画面での実動作検証。通常PRの本番疎通CIは起動しない。
+
+## 第4段階（2026-12-29）隔離DBレビュー・ロールバック実行試験
+- リポジトリ基準候補 `a744a45308de30fac9bf8bde952c235e47b5e5d2`。SQL候補のGit blob `b808cd9d6d3d4a8454e6fff2caf285e2312ac884` を変更せず実行試験。対象Supabaseはプロジェクトメタデータで確認した `karaoke-log-test`（project ref `mpewcakridmkfwefcilm`）、PostgreSQL 17.12。通常・本番DBには接続しない。
+- 実スキーマの歌唱履歴、曲、共通動画/退役、会員/機能認可、公開ラッパー、既存BCP認可をカタログ照合。想定UUID/FK/列、非公開スキーマ、authenticatedのschema usageが存在。既存 `require_active_member()` からBCP候補 `check_candidate` が有効会員行をFOR UPDATEで取得し、session_binding・session・世代・期限を照合することを確認。既存関数は変更しない。
+- セキュリティレビュー：私有テーブル直接権限なし/RLS有効、内部definerと公開invoker、auth.uid()/本人履歴/機能認可/セッション制約、現行動画の同一性と期限/退役、設定行ロックとrevision CAS、外部キー連動削除、歌詞本文の列なしを確認。DBのみでは実動画長の上限保証ができない点、実HTTPでの認可経路・真の並列処理・実ログイン・ユーザー設定復元の実機動作は未確認。情報源：Supabase公式 Database functions / Securing your API（2026-12-29閲覧）、実カタログ。
+- `tests/prc-practice-isolated-rollback.sql` は実スキーマ検証テンプレート。対象プロジェクトを事前確認し、候補SQLから外側BEGIN/COMMITを除いた本文だけを指定位置に差し込み、テンプレートのトランザクション/ROLLBACKを維持して実行した。テンプレートSHA256 `9af75205478bfe02b48c6662bbab9e9b12d6120eab7b721ab8446068e44b1155`、実行SQL SHA256 `4dee37fe1559fe85553a168dc21f6246230d29ae6026502a1f79b4c4338e3c33`。既存データは一切変更せず、合成ユーザー・会員・セッション・バインディング・曲/履歴のみ作成。実JWT発行・Auth hookの実行・外部ネットワーク・実曲取得は行わない。
+- 結果：実PostgreSQL上のT01～T24全24シナリオ合格、追加ACL/RLS確認合格。初期、作成、設定ID保存、同一曲再利用、古いrevision拒否、余分な歌詞本文フィールド拒否、不正区間拒否、他人の履歴・非表示履歴・別動画拒否、本人間データ分離、他人の区間削除拒否、匿名/他人セッション/機能非対象/期限切れセッション拒否、更新、削除、100区間上限、動画期限/変更/退役拒否、会員停止拒否、auth.users削除連動を検証。順次CASであって実際の競合クライアント並列試験ではない。
+- 実行後 `PRC_ROLLBACK_REHEARSAL_COMPLETE`、scenario_count=24、draft_removed=true、fixture_removed=true。独立した読み取り再確認でも候補テーブル/関数なし、fixtureのauth.users/auth.sessions/memberships/records/songs/mapping/BCP関係行がすべて0、機能flag=dev維持。恒久適用なし・migration履歴追加なし・本番非接続。テスト用変更はロールバック済み。
+- 次段階：暫定契約の最終照合/承認、隔離DBへの正式適用とadvisors確認、実HTTP/認証クライアント・既存回帰・UI/UX実機確認。未適用のため保存ゲートは既定無効を維持。通常PRの本番疎通CIはまだ起動しない。
