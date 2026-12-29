@@ -70,6 +70,21 @@ export function installPracticeVideoStyles(doc=document){
  .prc-session-lyrics .prc-lyrics-follow{width:auto;color:var(--accent,#376e65)}
  .prc-session-fallback{margin:0;background:transparent;color:var(--accent,#376e65);border-color:transparent}
  @media(max-width:360px){.prc-storage-row-actions{grid-template-columns:minmax(0,1fr)}}
+
+ /* v1.5 presentation only: keep the native player and command gates intact. */
+ .prc-simple:has(.prc-session-host){padding:12px}
+ .prc-simple-card:has(.prc-session-host){display:flex;flex-direction:column;gap:12px;background:transparent;border:0;padding:0;overflow:visible}
+ .prc-simple-card:has(.prc-session-host)>.prc-simple-player{order:2}
+ .prc-simple-card:has(.prc-session-host)>.prc-session-host{order:1;margin:0;padding:0;border:0;gap:8px}
+ .prc-session-panel{display:flex;flex-direction:column;gap:8px}
+ .prc-session-panel .prc-session-lyrics{order:-2;margin:0;padding:0;border:0;text-align:center}
+ .prc-session-panel .prc-session-clock{order:-1;margin:0;text-align:right}
+ .prc-session-panel .prc-session-range,.prc-session-panel .prc-session-options{margin:0}
+ .prc-session-panel .prc-session-options{grid-template-columns:minmax(0,1fr)}
+ .prc-session-panel .prc-session-options label:has(select[aria-label="助走"]),.prc-session-host>.prc-storage{display:none}
+ .prc-session-panel .prc-session-clear{margin:0 0 0 auto}
+ .prc-session-panel .prc-simple-status{margin:0}
+ .prc-simple-card:has(.prc-session-host)>.prc-simple-player iframe{min-height:200px}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
