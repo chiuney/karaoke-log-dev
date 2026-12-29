@@ -23,7 +23,7 @@ export function createPracticeBridgeFrame(doc){
  f.src=BRIDGE;return f;
 }
 
-export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>false,onReady=()=>{},onSnapshot=()=>{},onStale=()=>{},onError=()=>{},
+export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>false,onReady=()=>{},onSnapshot=()=>{},onStale=()=>{},onError=()=>{},onCommand=()=>{},
  win=frame?.ownerDocument?.defaultView,now=()=>win.performance.now()}={}){
  if(!frame||!win||win.location.origin!==ROOT||frame.src!==BRIDGE||frame.getAttribute("sandbox")!=="allow-scripts"||typeof videoId!=="string"||!VIDEO.test(videoId)||
  typeof allowed!=="function"||typeof commandAllowed!=="function")throw Error("INVALID_BRIDGE");
@@ -74,7 +74,7 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
   if(!controllable())throw Error("BRIDGE_CONTROL_NOT_AUTHORIZED");
   const s=current();if(![1,2,5].includes(s.state))throw Error("BRIDGE_PLAYER_NOT_CONTROLLABLE");
   if(op==="seek"&&(!Number.isFinite(value)||value<0||value>s.duration)||op==="rate"&&!s.rates.includes(value))throw Error("BRIDGE_INVALID_COMMAND");
-  send(op,value);
+  send(op,value);onCommand(op,value);
  }
  const player=Object.freeze({
   getVideoUrl:()=>"https://www.youtube.com/watch?v="+current().videoId,

@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=prc-pitch-v1';
+import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=prc-v2-owner-1';
 import {getPracticeVideoEndpoint} from './prc-video-client.js';
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const client=createClient(isolated?'https://mpewcakridmkfwefcilm.supabase.co':'https://hwvjkzxjxkxuyhhetbfl.supabase.co',isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
@@ -50,11 +50,16 @@ async function check(){
   const params=new URLSearchParams(location.hash.slice(1));
   const recordId=params.get('recordId');
   const projectOrigin=new URL(client.supabaseUrl).origin;
+  let ownerV2=false;
+  if(!isolated&&recordId&&getPracticeVideoEndpoint(projectOrigin)){
+   try{const {data:enabled,error:gateError}=await client.rpc('prc_practice_v2_enabled');ownerV2=!gateError&&enabled===true;}catch{}
+   if(id!==revision||document.hidden)return;
+  }
   if(recordId&&getPracticeVideoEndpoint(projectOrigin)){
    showSimpleHeader();
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId)){empty('分析画面から曲を選択してください。');return;}
    videoController=new AbortController();
-   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal,practiceCandidate:isolated,storageCandidate:isolated,trackName:params.get("song"),artistName:params.get("artist")});
+   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal,practiceCandidate:isolated||ownerV2,storageCandidate:isolated||ownerV2,ownerV2,trackName:params.get("song"),artistName:params.get("artist")});
   }else if(isolated&&!recordId){
    // Preserve the existing technical verification tools only in the isolated environment.
    header.classList.remove('prc-simple-header');

@@ -79,16 +79,17 @@ test("draft has private tables, explicit FK cascade/owner gate/revision and no l
  a.match(sql,/where id=section_id and settings_id=saved\.id/);a.match(sql,/grant execute on function public\.prc_practice_state\(uuid,text,text,integer,jsonb\) to authenticated/);
  a.doesNotMatch(sql,/lyrics?_(?:text|body|content)|plain_lyrics|synced_lyrics/i);
 });
-test("only the isolated entry point enables storage after video registration",()=>{
+test("production storage requires server-confirmed owner gate after video registration",()=>{
  const read=n=>fs.readFileSync(path.join(__dirname,"../"+n),"utf8");
  const access=read("practice-access.js"),integration=read("practice-video-integration.js"),storage=read("prc-practice-storage.js");
  a.match(access,/const isolated=location\.pathname\.endsWith\('\/practice-isolated\.html'\)/);
- a.match(access,/practiceCandidate:isolated,storageCandidate:isolated/);
+ a.match(access,/rpc\('prc_practice_v2_enabled'\);ownerV2=!gateError&&enabled===true/);
+ a.match(access,/practiceCandidate:isolated\|\|ownerV2,storageCandidate:isolated\|\|ownerV2,ownerV2/);
  a.match(integration,/storageCandidate=false/);
  a.match(integration,/if\(!practiceCandidate\|\|!active\(\)\|\|selected!==id\)return/);
  a.match(integration,/if\(storageCandidate===true\)\{/);
- a.match(storage,/if\(projectOrigin!==ISOLATED/);
- a.doesNotMatch(storage,/hwvjkzxjxkxuyhhetbfl/);
+ a.match(storage,/projectOrigin===ISOLATED\|\|projectOrigin===PRODUCTION&&ownerV2===true/);
+ a.match(storage,/new URL\(client.supabaseUrl\).origin!==projectOrigin/);
 });
 
 test("storage controls follow live range availability, selected-only update and two-step deletion",async()=>{
@@ -131,4 +132,22 @@ test("selected update conflict removes stale selection and requires explicit rel
  a.match(status.textContent,/再読み込み/);a.equal(list.children.length,0);a.equal(options.children[0].textContent,"再読み込み");
  a.equal(m.calls.length,3);m.setFail(null);options.children[0].click();await flush();
  a.equal(list.children[0].children[0].attrs["aria-pressed"],"false");a.equal(list.children[0].children.length,1);a.equal(m.calls.length,4);m.abort.abort();
+});
+
+test("production destination requires explicit owner confirmation, matching origin and server-side authorization",async()=>{
+ const {createPracticeStorage}=await mod,m=mock(),production="https://hwvjkzxjxkxuyhhetbfl.supabase.co";
+ const params={...m.params,client:{...m.client,supabaseUrl:production},projectOrigin:production};
+ a.throws(()=>createPracticeStorage(params),/INVALID_STORAGE/);
+ a.throws(()=>createPracticeStorage({...params,client:m.client,ownerV2:true}),/INVALID_STORAGE/);
+ const s=createPracticeStorage({...params,ownerV2:true});
+ a.deepEqual(await s.load(),empty());
+ m.setFail({code:"42501"});await a.rejects(s.load(),/STORAGE_UNAVAILABLE/);
+ a.equal(s.getState(),null);
+ const sql=fs.readFileSync(path.join(__dirname,"../database-drafts/prc-practice-settings-production.sql"),"utf8");
+ a.match(sql,/count\(\*\) from karaoke_v13\.memberships m[\s\S]*?\)=1/);
+ a.match(sql,/f\.release_status='dev'/);a.match(sql,/m\.user_id=auth\.uid\(\) and m\.role='admin'/);
+ a.match(sql,/from auth\.sessions s/);a.match(sql,/s\.user_id=auth\.uid\(\)/);a.match(sql,/s\.not_after>pg_catalog\.now\(\)/);
+ a.match(sql,/or not karaoke_v13\.prc_practice_v2_enabled\(\)/);
+ a.match(sql,/public\.prc_practice_v2_enabled\(\)\s*returns boolean language sql stable security invoker set search_path=''/i);
+ a.match(sql,/revoke all on function public\.prc_practice_v2_enabled\(\) from public,anon,authenticated,service_role/);
 });

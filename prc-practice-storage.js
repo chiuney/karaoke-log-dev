@@ -1,6 +1,6 @@
-// Isolated deployed candidate contract; still requires the isolated caller gate.
-// No production destination, direct table access or lyric text.
-const ISOLATED="https://mpewcakridmkfwefcilm.supabase.co";
+// Fixed isolated/production origins. Production also requires the server-confirmed
+// owner-only rollout flag. Both RPCs independently enforce server authorization.
+const ISOLATED="https://mpewcakridmkfwefcilm.supabase.co",PRODUCTION="https://hwvjkzxjxkxuyhhetbfl.supabase.co";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,VIDEO=/^[A-Za-z0-9_-]{11}$/;
 const RATES=[.25,.5,.75,1,1.25,1.5,1.75,2],LEADS=[0,1,2],MAX_INT=2147483647,MAX_SECTIONS=100;
 const validId=x=>typeof x==="string"&&UUID.test(x);
@@ -28,9 +28,9 @@ function checkedState(v,videoId){
  if(!v.settingsSaved&&(settings.rate!==1||settings.leadSeconds!==0||settings.lyricId!==null))throw Error("PRC_INVALID_RESPONSE");
  return Object.freeze({videoId,revision:v.revision,settingsSaved:v.settingsSaved,settings,sections:Object.freeze(sections)});
 }
-export function createPracticeStorage({client,projectOrigin,recordId,videoId,allowed,signal}={}){
- if(projectOrigin!==ISOLATED||!client||typeof client.rpc!=="function"||typeof client.supabaseUrl!=="string"||
-    new URL(client.supabaseUrl).origin!==ISOLATED||!validId(recordId)||typeof videoId!=="string"||!VIDEO.test(videoId)||
+export function createPracticeStorage({client,projectOrigin,recordId,videoId,allowed,signal,ownerV2=false}={}){
+ if(!(projectOrigin===ISOLATED||projectOrigin===PRODUCTION&&ownerV2===true)||!client||typeof client.rpc!=="function"||typeof client.supabaseUrl!=="string"||
+    new URL(client.supabaseUrl).origin!==projectOrigin||!validId(recordId)||typeof videoId!=="string"||!VIDEO.test(videoId)||
     typeof allowed!=="function"||!signal)throw Error("PRC_INVALID_STORAGE");
  let state=null,busy=false,disposed=false;
  const active=()=>{try{return !disposed&&!signal.aborted&&allowed()===true;}catch{return false;}};

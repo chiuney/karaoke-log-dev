@@ -1,5 +1,5 @@
 import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
-import {mountVideoPicker} from "./prc-video-picker.js?v=rev215-practice-ui-v2";
+import {mountVideoPicker} from "./prc-video-picker.js?v=prc-v2-owner-1";
 import {preparePracticePitch,mountPracticePitch} from "./prc-practice-pitch.js?v=prc-pitch-v1";
 
 export function installPracticeVideoStyles(doc=document){
@@ -37,6 +37,8 @@ export function installPracticeVideoStyles(doc=document){
  .prc-session-fallback{margin-top:12px}
  /* Candidate-only responsive controls; ordinary player selectors are unchanged. */
  .prc-session-host{display:flex;flex-direction:column;gap:16px}
+ .prc-owner-trial .prc-session-button{width:100%;min-height:44px}
+ .prc-owner-trial .prc-session-button[aria-pressed=true]{background:var(--surface-accent,#eaf0eb);border-color:var(--accent,#376e65)}
  .prc-session-panel,.prc-storage,.prc-session-panel *,.prc-storage *{box-sizing:border-box;min-width:0}
  .prc-session-panel h3,.prc-storage h3{font-size:var(--font-heading,18px);margin:0 0 8px;color:var(--ink,#22312e)}
  .prc-session-clock{font-size:var(--font-score,16px);font-weight:var(--font-semibold,600);margin:0 0 12px}
@@ -91,7 +93,7 @@ export function createPracticeVideoFrame(doc,id,pitch=null){
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -137,14 +139,13 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
-  // The deployed isolated candidate is enabled only by its own caller.
-  // Normal callers leave this false; no production destination can be constructed.
+  // Production storage requires the server-verified owner-only release gate.
   if(storageCandidate===true){
    const {createPracticeStorage}=await import("./prc-practice-storage.js");
    if(!active()||selected!==id||disposePractice)return;
-   storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal});
+   storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
   }
-  disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,
+  disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
    allowed:()=>active()&&selected===id,restoreNative:()=>{if(active()&&selected===id)showNative(id);}});
  }
  return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showNative,

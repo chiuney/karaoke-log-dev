@@ -1,5 +1,4 @@
-# Retry only this candidate after the exact opaque-sandbox blocker assertion correction.
-name: PRC isolated synthetic browser verification
+name: PRC owner release targeted synthetic verification
 on:
   push:
     branches: ['candidate/prc-v2-core-20261229']
@@ -7,14 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  browser:
-    if: github.ref == 'refs/heads/candidate/prc-v2-core-20261229'
+  owner-release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, webkit]
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,14 +16,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install pinned synthetic browser runtime
-        run: |
+      - run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
-          npx playwright install --with-deps ${{ matrix.engine }}
-      - name: Verify integrated practice screen with synthetic fixtures only
+          npx playwright install --with-deps chromium
+      - name: Verify actual production entry with synthetic auth and player
         env:
-          PRC_BROWSER_ENGINE: ${{ matrix.engine }}
+          PRC_TARGET_PRODUCTION: '1'
+          PRC_BROWSER_ENGINE: chromium
         run: node tests/prc-practice-integrated-browser.cjs
-      - name: Verify synthetic lyrics interaction
-        if: matrix.engine == 'chromium'
-        run: node tests/prc-practice-lyrics-browser.cjs
+      - name: Verify existing video picker and non-owner path
+        run: node tests/prc-video-picker-browser.cjs

@@ -59,7 +59,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   }
   rate.value=observedRate===null?"":String(observedRate);
   rate.disabled=!commandReady||rates.length===0;
-  put(status,manualStatus||(!usable?"動画の再生位置を確認しています。":!canControl()?"反復と速度変更は安全性確認後に利用できます。":""));
+  put(status,manualStatus||(!usable?"動画の再生位置を確認しています。":!canControl()?"反復と速度変更は有効化後に利用できます。":""));
   status.hidden=!status.textContent;
   const keyState=JSON.stringify([usable,validRange(),start,end,usable?snapshot.duration:null,usable?snapshot.rate:null,getLead(),commandReady]);
   if(keyState!==selectionKey){selectionKey=keyState;for(const listener of listeners)listener();}
