@@ -2,7 +2,7 @@ import {activeLyricIndex,intervalFromLyricRows} from "./prc-practice-core.js";
 
 // Reusable lyrics view. The owner/rights/alignment policy remains with the
 // caller. No fetch, storage, HTML injection, or player commands here.
-export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs=0,allowed,onSection}={}){
+export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs=0,allowed,onSection,onSeekPhrase=null}={}){
  if(!host?.ownerDocument||typeof allowed!=="function"||typeof onSection!=="function"||
     !Number.isFinite(duration)||duration<=0||!Number.isSafeInteger(offsetMs))throw Error("INVALID_LYRIC_VIEW");
  const valid=()=>{try{return allowed()===true;}catch{return false;}};
@@ -50,7 +50,12 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
   }
   followButton=doc.createElement("button");followButton.type="button";followButton.className="prc-session-button prc-lyrics-follow";followButton.textContent="自動追従：オン";followButton.setAttribute("aria-pressed","true");
   followButton.addEventListener("click",()=>setFollow(!follow),{signal:controller.signal});
-  section.append(list,status,followButton);
+  const previous=doc.createElement("button"),next=doc.createElement("button");previous.type=next.type="button";previous.className=next.className="prc-v15-lyric-nav";previous.textContent="⌃";next.textContent="⌄";previous.setAttribute("aria-label","前の歌詞");next.setAttribute("aria-label","次の歌詞");
+  function move(delta){if(disposed||!valid()||typeof onSeekPhrase!=="function")return;const indices=[...buttons.keys()];const target=delta<0?indices.filter(i=>i<current).pop():indices.find(i=>i>current);if(target!==undefined)onSeekPhrase({index:target,timeMs:rows[target].timeMs+offsetMs});}
+  previous.disabled=next.disabled=typeof onSeekPhrase!=="function";
+  previous.addEventListener("click",()=>move(-1),{signal:controller.signal});next.addEventListener("click",()=>move(1),{signal:controller.signal});
+  let touchY=null;list.addEventListener("touchstart",e=>{touchY=e.touches.length===1?e.touches[0].clientY:null;},{passive:true,signal:controller.signal});list.addEventListener("touchend",e=>{if(touchY===null)return;const dy=e.changedTouches[0]?.clientY-touchY;touchY=null;if(follow&&Math.abs(dy)>=40)move(dy<0?1:-1);},{passive:true,signal:controller.signal});
+  section.append(previous,list,next,status,followButton);
  }else{
   const p=doc.createElement("p");p.style.whiteSpace="pre-wrap";
   p.textContent=plain||"歌詞がありません。";section.append(p);
