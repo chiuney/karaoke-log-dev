@@ -40,11 +40,11 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
  if(rows){
   status.textContent="開始位置と終了位置の歌詞を選択できます。";
   list=doc.createElement("div");list.className="prc-lyrics-lines";
-  Object.assign(list.style,{maxHeight:"16rem",overflowY:"auto",position:"relative"});
+  Object.assign(list.style,{maxHeight:"130px",overflowY:"auto",position:"relative"});
   for(let i=0;i<rows.length;i++){
    if(!rows[i].lines.length)continue;
    const b=doc.createElement("button");b.type="button";b.className="prc-lyrics-line";b.textContent=rows[i].lines.join("\n");
-   Object.assign(b.style,{display:"block",width:"100%",minHeight:"44px",whiteSpace:"pre-wrap",textAlign:"left",overflowWrap:"anywhere",font:"inherit"});
+   Object.assign(b.style,{display:"block",width:"100%",minHeight:"44px",whiteSpace:"pre-wrap",textAlign:"center",overflowWrap:"anywhere",font:"inherit"});
    b.setAttribute("aria-pressed","false");
    b.addEventListener("click",()=>select(i),{signal:controller.signal});buttons.set(i,b);list.append(b);
   }
@@ -64,15 +64,17 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
   if(disposed||!valid()){destroy();return;}
   if(!rows)return;
   const idx=Number.isFinite(videoTime)&&videoTime>=0&&videoTime<=duration?activeLyricIndex(rows,videoTime,offsetMs):-1;
-  if(idx===current)return;
+  if(idx===current&&idx!==-1)return;
   const old=buttons.get(current);old?.removeAttribute("aria-current");old?.style.removeProperty("font-weight");
   current=idx;const b=buttons.get(current);
-  if(!b)return;
+  if(!b){scrollCurrent();return;}
   b.setAttribute("aria-current","true");b.style.fontWeight="700";
   scrollCurrent();
  }
  function scrollCurrent(){
-  const b=buttons.get(current);if(!follow||!list||!b)return;
+  const b=buttons.get(current);if(!list)return;
+  for(const [i,el] of buttons){el.hidden=follow&&(i<Math.max(0,current)||i>Math.max(0,current)+1);el.style.display=el.hidden?"none":"block";}
+  if(!follow||!b)return;
   const top=b.offsetTop,bottom=top+b.offsetHeight;
   if(top<list.scrollTop)list.scrollTop=top;
   else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;
@@ -83,5 +85,6 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
   if(followButton){followButton.textContent=follow?"自動追従：オン":"自動追従：オフ";followButton.setAttribute("aria-pressed",String(follow));}
   scrollCurrent();
  }
+ scrollCurrent();
  return Object.freeze({setPosition,setFollow,clearSelection(){resetSelection();if(rows)status.textContent="開始位置と終了位置の歌詞を選択できます。";},destroy});
 }
