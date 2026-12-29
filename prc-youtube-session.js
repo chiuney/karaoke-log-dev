@@ -57,6 +57,15 @@ export function createYoutubePracticeSession({player,videoId,allowed,visible,con
   const action=control.manualSeek(seconds);
   try{player.seekTo(seconds,true);}catch(e){failed=true;control.disable();throw e;}return action;
  }
+ // Only a direct UI gesture calls this method; automatic loop logic never plays or pauses.
+ function togglePlayback(){
+  const s=snapshot();
+  if(!s||![1,2].includes(s.state))throw Error("PLAYER_UNAVAILABLE");
+  if(!canControl())throw Error("CONTENT_CONTROL_NOT_AUTHORIZED");
+  const op=s.state===1?"pauseVideo":"playVideo";
+  if(typeof player[op]!=="function")throw Error("PLAYER_UNAVAILABLE");
+  player[op]();
+ }
  function rates(){
   return snapshot()?availablePracticeRates(player.getAvailablePlaybackRates()):[];
  }
@@ -66,7 +75,7 @@ export function createYoutubePracticeSession({player,videoId,allowed,visible,con
   try{player.setPlaybackRate(rate);}catch(e){failed=true;control.disable();throw e;}
   // Do not claim rate was accepted; read the actual rate on subsequent ticks.
  }
- return Object.freeze({configure,toggle,tick,seek,rates,setRate,
+ return Object.freeze({configure,toggle,tick,seek,rates,setRate,togglePlayback,
   getState:control.getState,
   onPlayerError(){failed=true;control.disable();},
   destroy(){disposed=true;control.disable();}
