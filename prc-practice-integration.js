@@ -28,8 +28,8 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   bridge=createPracticeBridge({frame,videoId,allowed:active,commandAllowed:control,onSnapshot:update,onStale:update,onError:()=>close(true)});
   session=createYoutubePracticeSession({player:bridge.player,videoId,allowed:active,visible:()=>!doc.hidden,contentControlAllowed:control});
   card.append(host);
-  panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control});
-  lyrics=mountPracticeLyricsFlow({host:panel.lyricsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:panel.setSection,onReference:id=>{selectedLyricId=id;}});
+  panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control,onRangeEdit:()=>lyrics?.clearSelection()});
+  lyrics=mountPracticeLyricsFlow({host:panel.lyricsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),onReference:id=>{selectedLyricId=id;}});
   if(storage)savedView=mountPracticeStorage({host,storage,panel,allowed:active,signal,
    getLyricId:()=>rightsApproved()===true?selectedLyricId:null,onSavedLyricId:id=>lyrics.setPreferredId(id)});
   fallback.addEventListener("click",()=>close(true));host.append(fallback);

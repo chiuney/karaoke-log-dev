@@ -79,7 +79,7 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
  }
  function destroy(){if(disposed)return;disposed=true;clear();section.remove();}
  update(null);
- return Object.freeze({update,destroy,setPreferredId(id){
+ return Object.freeze({update,destroy,clearSelection(){view?.clearSelection();},setPreferredId(id){
   preferredId=Number.isSafeInteger(id)&&id>0?id:null;
   if(permitted()&&!record&&!controller&&choiceMetadata.length)renderChoices();
  }});

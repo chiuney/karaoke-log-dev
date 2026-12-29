@@ -35,6 +35,39 @@ export function installPracticeVideoStyles(doc=document){
  .prc-lyrics-choices{display:grid;gap:6px;margin:8px 0}
  .prc-session-lyrics{margin-top:16px}
  .prc-session-fallback{margin-top:12px}
+ /* Candidate-only responsive controls; ordinary player selectors are unchanged. */
+ .prc-session-host{display:flex;flex-direction:column;gap:16px}
+ .prc-session-panel,.prc-storage,.prc-session-panel *,.prc-storage *{box-sizing:border-box;min-width:0}
+ .prc-session-panel h3,.prc-storage h3{font-size:var(--font-heading,18px);margin:0 0 8px;color:var(--ink,#22312e)}
+ .prc-session-clock{font-size:var(--font-score,16px);font-weight:var(--font-semibold,600);margin:0 0 12px}
+ .prc-session-hint{margin:0;color:var(--muted,#5e6c66);font-size:var(--font-caption,12px);line-height:1.5}
+ .prc-session-range,.prc-session-options,.prc-storage-actions,.prc-storage-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .prc-session-panel .prc-session-button,.prc-storage .prc-session-button,.prc-session-fallback,.prc-session-panel select{font-size:var(--font-body,15px);width:100%;min-height:44px;line-height:1.4;cursor:pointer}
+ .prc-session-panel .prc-session-button:disabled,.prc-storage .prc-session-button:disabled,.prc-session-panel select:disabled{cursor:default;opacity:.55}
+ .prc-session-panel button:focus-visible,.prc-session-panel select:focus-visible,.prc-storage button:focus-visible,.prc-session-fallback:focus-visible{outline:2px solid var(--accent,#376e65);outline-offset:2px}
+ .prc-session-panel [data-prc-boundary]{font-variant-numeric:tabular-nums;text-align:center;background:var(--surface-subtle,#f8faf7);font-weight:var(--font-semibold,600)}
+ .prc-session-panel>.prc-session-clear{width:auto;border:0;background:transparent;color:var(--accent,#376e65);display:block;margin:0 0 4px auto;padding:8px 4px}
+ .prc-session-panel [data-prc-repeat]:not(:disabled){background:var(--accent,#376e65);border-color:var(--accent,#376e65);color:var(--on-accent,#fff);font-weight:var(--font-semibold,600)}
+ .prc-session-panel [data-prc-repeat][aria-pressed=true]{background:var(--surface-accent,#eaf0eb);border-color:var(--accent,#376e65);color:var(--accent,#376e65)}
+ .prc-session-options{margin:12px 0 0}
+ .prc-session-options label{font-size:var(--font-caption,12px);color:var(--muted,#5e6c66);display:grid;gap:4px}
+ .prc-session-options select{margin:0}
+ .prc-storage{border-top:1px solid var(--line,#dce2da);padding-top:16px}
+ .prc-storage-list{display:grid;gap:8px;margin-top:12px}
+ .prc-storage-settings,.prc-storage-empty,.prc-storage-confirm{font-size:var(--font-caption,12px);margin:0;color:var(--muted,#5e6c66);line-height:1.5}
+ .prc-storage-row{display:grid;gap:8px}
+ .prc-storage-row .prc-storage-pick{font-variant-numeric:tabular-nums;text-align:left;font-weight:var(--font-semibold,600)}
+ .prc-storage-row .prc-storage-pick[aria-pressed=true]{background:var(--surface-accent,#eaf0eb);color:var(--accent,#376e65);border-color:var(--accent,#376e65)}
+ .prc-storage-confirm{grid-column:1/-1}
+ .prc-storage-danger{color:#a23935!important}
+ .prc-session-lyrics{border-top:1px solid var(--line,#dce2da);padding-top:16px}
+ .prc-session-lyrics p{overflow-wrap:anywhere}
+ .prc-session-lyrics .prc-lyrics-line{border-color:transparent;background:transparent}
+ .prc-session-lyrics .prc-lyrics-line[aria-current=true]{color:var(--accent,#376e65);background:var(--surface-accent,#eaf0eb)}
+ .prc-session-lyrics .prc-lyrics-line[aria-pressed=true]{border-color:var(--accent,#376e65)}
+ .prc-session-lyrics .prc-lyrics-follow{width:auto;color:var(--accent,#376e65)}
+ .prc-session-fallback{margin:0;background:transparent;color:var(--accent,#376e65);border-color:transparent}
+ @media(max-width:360px){.prc-storage-row-actions{grid-template-columns:minmax(0,1fr)}}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);

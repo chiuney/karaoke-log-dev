@@ -90,3 +90,45 @@ test("only the isolated entry point enables storage after video registration",()
  a.match(storage,/if\(projectOrigin!==ISOLATED/);
  a.doesNotMatch(storage,/hwvjkzxjxkxuyhhetbfl/);
 });
+
+test("storage controls follow live range availability, selected-only update and two-step deletion",async()=>{
+ const {createPracticeStorage}=await mod,{mountPracticeStorage}=await viewMod,m=mock(),storage=createPracticeStorage(m.params),doc={createElement(){return new E(this);}},host=doc.createElement(),applied=[];
+ let interval=null,observed=null,change,unsubscribed=false;
+ const panel={getSaveableSection:()=>interval,getObservedSettings:()=>observed,applySavedSettings:()=>true,
+  setSection:v=>{applied.push(v);interval={...v,duration:10};change?.();return true;},subscribe:f=>{change=f;return()=>{unsubscribed=true;change=null;};}};
+ const view=mountPracticeStorage({host,storage,panel,allowed:()=>true,signal:m.abort.signal});
+ await flush();const [,status,options,list]=host.children[0].children;
+ a.equal(options.children[0].disabled,true);a.equal(options.children[1].disabled,true);
+ options.children[0].click();a.equal(m.calls.length,1);
+ observed={rate:1,leadSeconds:0};interval={start:1,end:2,duration:10};change();
+ a.equal(options.children[0].disabled,false);a.equal(options.children[1].disabled,false);
+ options.children[0].click();await flush();
+ a.equal(options.children[0].disabled,true);a.equal(options.children[0].textContent,"区間は保存済み");a.equal(list.children[0].children.length,1);
+ const choose=()=>list.children[0].children[0];
+ choose().click();a.equal(choose().attrs["aria-pressed"],"true");a.equal(applied.length,1);
+ let rowActions=list.children[0].children[1];
+ a.equal(rowActions.children[0].disabled,true);a.equal(rowActions.children[1].textContent,"削除");
+ interval={start:1,end:3,duration:10};change();a.equal(rowActions.children[0].disabled,false);
+ rowActions.children[0].click();await flush();
+ a.equal(m.calls.at(-1).payload.p_action,"update_section");a.equal(m.calls.at(-1).payload.p_payload.endMs,3000);
+ rowActions=list.children[0].children[1];let count=m.calls.length;
+ rowActions.children[1].click();a.equal(m.calls.length,count);
+ rowActions=list.children[0].children[1];a.equal(rowActions.children[2].textContent,"削除する");
+ rowActions.children[1].click();a.equal(m.calls.length,count);
+ list.children[0].children[1].children[1].click();list.children[0].children[1].children[2].click();await flush();
+ a.equal(m.calls.at(-1).payload.p_action,"delete_section");a.equal(list.children[0].textContent,"保存した区間はありません。");a.match(status.textContent,/削除しました/);
+ m.abort.abort();a.equal(unsubscribed,true);a.equal(host.children.length,0);view.destroy();
+});
+test("selected update conflict removes stale selection and requires explicit reload",async()=>{
+ const {createPracticeStorage}=await mod,{mountPracticeStorage}=await viewMod,m=mock(),storage=createPracticeStorage(m.params),doc={createElement(){return new E(this);}},host=doc.createElement();
+ let current={start:1,end:2,duration:10},change;
+ const panel={getSaveableSection:()=>current,getObservedSettings:()=>({rate:1,leadSeconds:0}),setSection:()=>true,subscribe:f=>{change=f;return()=>{};}};
+ mountPracticeStorage({host,storage,panel,allowed:()=>true,signal:m.abort.signal});
+ await flush();const [,status,options,list]=host.children[0].children;
+ options.children[0].click();await flush();list.children[0].children[0].click();
+ current={start:1,end:3,duration:10};change();m.setFail({code:"40001"});
+ list.children[0].children[1].children[0].click();await flush();
+ a.match(status.textContent,/再読み込み/);a.equal(list.children.length,0);a.equal(options.children[0].textContent,"再読み込み");
+ a.equal(m.calls.length,3);m.setFail(null);options.children[0].click();await flush();
+ a.equal(list.children[0].children[0].attrs["aria-pressed"],"false");a.equal(list.children[0].children.length,1);a.equal(m.calls.length,4);m.abort.abort();
+});

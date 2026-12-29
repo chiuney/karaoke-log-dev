@@ -13,7 +13,7 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
  const doc=host.ownerDocument,section=doc.createElement("section");
  section.className="prc-lyrics";section.setAttribute("aria-label","歌詞");
  const heading=doc.createElement("h3");heading.textContent="歌詞";section.append(heading);
- let disposed=false,current=-1,anchor=null,follow=true,list=null;
+ let disposed=false,current=-1,anchor=null,follow=true,list=null,followButton=null;
  const buttons=new Map();
  const controller=new AbortController();
  const status=doc.createElement("p");
@@ -25,7 +25,7 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
  function select(index){
   if(disposed||!valid()){destroy();return;}
   if(anchor===null){
-   resetSelection();anchor=index;buttons.get(index)?.setAttribute("aria-pressed","true");
+   resetSelection();anchor=index;setFollow(false);buttons.get(index)?.setAttribute("aria-pressed","true");
    status.textContent="終了位置の歌詞を選択してください。";return;
   }
   const first=Math.min(anchor,index),last=Math.max(anchor,index);
@@ -48,7 +48,9 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
    b.setAttribute("aria-pressed","false");
    b.addEventListener("click",()=>select(i),{signal:controller.signal});buttons.set(i,b);list.append(b);
   }
-  section.append(list,status);
+  followButton=doc.createElement("button");followButton.type="button";followButton.className="prc-session-button prc-lyrics-follow";followButton.textContent="自動追従：オン";followButton.setAttribute("aria-pressed","true");
+  followButton.addEventListener("click",()=>setFollow(!follow),{signal:controller.signal});
+  section.append(list,status,followButton);
  }else{
   const p=doc.createElement("p");p.style.whiteSpace="pre-wrap";
   p.textContent=plain||"歌詞がありません。";section.append(p);
@@ -67,11 +69,19 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
   current=idx;const b=buttons.get(current);
   if(!b)return;
   b.setAttribute("aria-current","true");b.style.fontWeight="700";
-  if(follow&&list){
-   const top=b.offsetTop,bottom=top+b.offsetHeight;
-   if(top<list.scrollTop)list.scrollTop=top;
-   else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;
-  }
+  scrollCurrent();
  }
- return Object.freeze({setPosition,setFollow(v){follow=v===true;},clearSelection(){resetSelection();if(rows)status.textContent="開始位置と終了位置の歌詞を選択できます。";},destroy});
+ function scrollCurrent(){
+  const b=buttons.get(current);if(!follow||!list||!b)return;
+  const top=b.offsetTop,bottom=top+b.offsetHeight;
+  if(top<list.scrollTop)list.scrollTop=top;
+  else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;
+ }
+ function setFollow(v){
+  if(disposed||!valid())return;
+  follow=v===true;
+  if(followButton){followButton.textContent=follow?"自動追従：オン":"自動追従：オフ";followButton.setAttribute("aria-pressed",String(follow));}
+  scrollCurrent();
+ }
+ return Object.freeze({setPosition,setFollow,clearSelection(){resetSelection();if(rows)status.textContent="開始位置と終了位置の歌詞を選択できます。";},destroy});
 }

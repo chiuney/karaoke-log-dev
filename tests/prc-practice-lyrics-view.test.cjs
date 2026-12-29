@@ -39,3 +39,15 @@ test("plain fallback literal and default-denied view",async()=>{
  const view=m({host,plain:"<b>架空歌詞</b>",duration:2,allowed:()=>true,onSection:()=>{}});
  a.equal(host.children[0].children[1].textContent,"<b>架空歌詞</b>");view.destroy();a.equal(host.children.length,0);
 });
+
+test("lyrics selection suspends follow; explicit button resumes current line without losing selection",async()=>{
+ const {mountPracticeLyrics:m}=await mod,{parseSyncedLyrics:p}=await core;
+ const host=doc.createElement("main"),rows=p(Array.from({length:8},(_,i)=>"[00:0"+i+"]合成行"+i).join("\n"));
+ const view=m({host,rows,duration:10,allowed:()=>true,onSection:()=>{}});
+ const [,list,,follow]=host.children[0].children;
+ a.equal(follow.attrs["aria-pressed"],"true");
+ list.children[0].click();a.equal(follow.attrs["aria-pressed"],"false");a.equal(list.children[0].attrs["aria-pressed"],"true");
+ view.setPosition(7);a.equal(list.scrollTop,0);a.equal(list.children[7].attrs["aria-current"],"true");
+ follow.click();a.equal(follow.attrs["aria-pressed"],"true");a.ok(list.scrollTop>0);a.equal(list.children[0].attrs["aria-pressed"],"true");
+ view.clearSelection();a.equal(list.children[0].attrs["aria-pressed"],"false");view.destroy();
+});
