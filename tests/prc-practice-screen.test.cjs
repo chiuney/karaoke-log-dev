@@ -27,13 +27,14 @@ test("sandbox bridge accepts only bound opaque channel and valid fresh snapshots
  let ready=0,observed=0,stale=0,errors=[],control=false;
  const f=createPracticeBridgeFrame(m.doc),b=createPracticeBridge({frame:f,videoId:id,allowed:()=>true,commandAllowed:()=>control,onReady:()=>ready++,onSnapshot:()=>observed++,onStale:()=>stale++,onError:e=>errors.push(e)});
  a.equal(f.getAttribute("sandbox"),"allow-scripts");
- f.events.load();a.deepEqual(m.sent[0],[{session:nonce,op:"init2",value:id},"*"]);
+ f.events.load();a.deepEqual(m.sent[0],[{session:nonce,op:"init3",value:id},"*"]);
  m.receive({op:"ready"},"https://chiuney.github.io");m.receive({op:"ready"},"null",{});m.receive({op:"ready",session:"wrong"});a.equal(ready,0);
  m.receive({op:"ready"});a.equal(ready,1);
  m.receive({...m.snap(),videoId:"zyxwvutsrqp"});m.receive({...m.snap(),duration:0});a.equal(observed,0);
  m.receive(m.snap());a.equal(observed,1);a.equal(b.player.getCurrentTime(),1);
- a.throws(()=>b.player.seekTo(0,true),/NOT_AUTHORIZED/);a.equal(m.sent.length,1);
+ a.throws(()=>b.player.seekTo(0,true),/NOT_AUTHORIZED/);a.throws(()=>b.player.pauseVideo(),/NOT_AUTHORIZED/);a.equal(m.sent.length,1);
  control=true;a.throws(()=>b.player.setPlaybackRate(2),/INVALID_COMMAND/);b.player.setPlaybackRate(.5);b.player.seekTo(0,true);a.deepEqual(m.sent.slice(1).map(x=>x[0].op),["rate","seek"]);
+ a.throws(()=>b.player.playVideo(),/NOT_CONTROLLABLE/);b.player.pauseVideo();m.receive({...m.snap(),state:2});b.player.playVideo();a.deepEqual(m.sent.slice(-2).map(x=>x[0].op),["pause","play"]);
  m.setTime(600);a.equal(b.read(),null);for(const f of m.timers.values())f();a.equal(stale,1);a.throws(()=>b.player.seekTo(0,true),/NO_CLOCK/);
  f.events.load();a.deepEqual(errors,["BRIDGE_NAVIGATED"]);a.equal(m.timers.size,0);
 });
@@ -83,7 +84,7 @@ test("integrated isolated composition defaults to no external commands/lyrics; m
  const stop=mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative:()=>restored++,lyricsProvider:{search(){requests++;}}});
  a.equal(typeof stop,"function");a.equal(preview.children.length,1);preview.children[0].events.load();m.receive({op:"ready"});m.receive(m.snap());
  const host=card.children[1],panel=host.children[0];a.equal(panel.children[10].disabled,true);a.equal(requests,0);a.equal(m.sent.length,1);
- host.children[1].click();a.equal(restored,1);a.equal(card.children.length,1);a.equal(preview.children.length,0);a.equal(m.timers.size,0);signal.abort();a.equal(restored,1);
+ host.children.at(-1).click();a.equal(restored,1);a.equal(card.children.length,1);a.equal(preview.children.length,0);a.equal(m.timers.size,0);signal.abort();a.equal(restored,1);
 });
 test("existing video-picker only notifies after existing registration or successful confirmation",async()=>{
  const {mountVideoPicker}=await import("../prc-video-picker.js"),m=mock();
@@ -119,4 +120,67 @@ test("A/B availability, clearing, observed-state subscription and manual versus 
  a.equal(panel.setSection({start:5,end:6}),true);a.equal(edits,3);
  clear.click();a.equal(edits,4);a.deepEqual(panel.getSelection(),{start:null,end:null,lead:0});a.equal(clear.disabled,true);
  feed(10);a.equal(aButton.disabled,true);panel.feed({snapshot:null});a.equal(bButton.disabled,true);unsub();const last=notifications;feed(1);a.equal(notifications,last);panel.destroy();
+});
+
+test("v3 real bridge sends bounded stage diagnostics and accepts only state-matched explicit transport; v2 unchanged",()=>{
+ const html=fs.readFileSync(require("node:path").join(__dirname,"../practice-youtube-bridge.html"),"utf8"),js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const vm=require("node:vm"),sent=[],commands=[],events={},parent={postMessage:d=>sent.push(d)};let options,state=2,duration=0;
+ const player={getVideoUrl:()=>"https://www.youtube.com/watch?v="+id,getCurrentTime:()=>1,getDuration:()=>duration,getPlayerState:()=>state,getPlaybackRate:()=>1,getAvailablePlaybackRates:()=>[.5,1],playVideo:()=>{commands.push("play");state=1;},pauseVideo:()=>{commands.push("pause");state=2;},seekTo:t=>commands.push(t),setPlaybackRate:r=>commands.push(r),destroy:()=>{}};
+ const ctx={window:{origin:"null"},parent,URL,document:{hidden:false,createElement:()=>({}),head:{append(){}}},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){},YT:{Player:function(_h,o){options=o;return player;}},addEventListener:(k,v)=>events[k]=v};
+ vm.runInNewContext(js,ctx);
+ const send=(op,value,origin="https://chiuney.github.io")=>events.message({source:parent,origin,data:{session:nonce,op,value}});
+ send("init3",id);a.deepEqual(sent.map(d=>d.code),["API_LOADING"]);ctx.window.onYouTubeIframeAPIReady();options.events.onReady();
+ a.equal(options.playerVars.autoplay,0);a.ok(sent.some(d=>d.code==="WAIT_DURATION"));a.deepEqual(commands,[]);
+ send("play",null);a.deepEqual(commands,[]);duration=10;options.events.onStateChange();a.ok(sent.some(d=>d.op==="snapshot"));
+ send("pause",null);a.deepEqual(commands,[]);send("play",null,"https://wrong.example");a.deepEqual(commands,[]);
+ send("play",null);send("play",null);send("pause",null);a.deepEqual(commands,["play","pause"]);ctx.document.hidden=true;send("play",null);a.deepEqual(commands,["play","pause"]);
+});
+test("bridge reports the exact last authenticated stage on timeout and integration restores with diagnostic",async()=>{
+ const {createPracticeBridgeFrame,createPracticeBridge}=await bridgeMod,m=mock();let status=[],error;
+ const frame=createPracticeBridgeFrame(m.doc);
+ createPracticeBridge({frame,videoId:id,allowed:()=>true,onStatus:x=>status.push(x),onError:x=>error=x});
+ frame.events.load();m.receive({op:"status",code:"API_LOADING"},"https://wrong.test");a.deepEqual(status,["INIT_SENT"]);
+ m.receive({op:"status",code:"API_LOADING"});a.deepEqual(status,["INIT_SENT","API_LOADING"]);m.receive({op:"status",code:"FORGED_DETAIL"});a.equal(status.at(-1),"API_LOADING");
+ [...m.timers.values()][0]();a.equal(error,"BRIDGE_TIMEOUT_API_LOADING");
+ const {mountRegisteredPractice}=await integrationMod,n=mock(),card=n.doc.createElement("div"),preview=n.doc.createElement("div"),signal=new AbortController();card.append(preview);let restored=[];
+ mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative:(...args)=>restored.push(args)});
+ preview.children[0].events.load();n.receive({op:"status",code:"API_LOADING"});n.receive({op:"error",code:"API_LOAD"});
+ a.deepEqual(restored,[["API_LOAD","API_LOADING"]]);a.equal(preview.children.length,0);a.equal(n.timers.size,0);signal.abort();
+});
+test("owner-authorized transport connects to bridge, adjusts a valid A/B interval, rejects crossing and stops on gate loss",async()=>{
+ const {mountRegisteredPractice}=await integrationMod,m=mock(),card=m.doc.createElement("div"),preview=m.doc.createElement("div"),signal=new AbortController();card.append(preview);
+ mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative(){},ownerTrial:true});
+ preview.children[0].events.load();m.receive({op:"ready"});m.receive({...m.snap(4),state:2});
+ const host=card.children[1],enable=host.children[0].children[0],panel=host.children[1],transport=panel.children[4],play=transport.children[1];
+ a.equal(enable.disabled,false);a.equal(play.disabled,true);enable.click();a.equal(play.disabled,false);play.click();a.equal(m.sent.at(-1)[0].op,"play");
+ m.receive({...m.snap(4),state:1});play.click();a.equal(m.sent.at(-1)[0].op,"pause");
+ const [start,end]=panel.children[7].children;start.click();m.receive({...m.snap(6),state:2});end.click();
+ const adjust=panel.children[11];const [,startRow,endRow]=adjust.children;
+ startRow.children[1].click();endRow.children[2].click();a.match(start.textContent,/0:03/);a.match(end.textContent,/0:07/);
+ m.receive({...m.snap(6),state:3});a.equal(play.disabled,true);a.equal(startRow.children[1].disabled,true);
+ signal.abort();a.equal(preview.children.length,0);
+});
+test("catalog uses only authenticated owner dashboard data, excludes hidden records, deduplicates and never reads a production sessionStorage song list",async()=>{
+ const vm=require("node:vm"),source=fs.readFileSync(require("node:path").join(__dirname,"../practice-access.js"),"utf8");
+ const functions=source.slice(source.indexOf("const RECORD="),source.indexOf("function clearPractice"));
+ const r1="12345678-1234-1234-1234-123456789abc",r2="12345678-1234-1234-1234-123456789abd",r3="12345678-1234-1234-1234-123456789abe";
+ let calls=0,readStorage=0;
+ const ctx={isolated:false,catalog:null,catalogController:null,client:{supabaseUrl:"https://fixture.invalid"},publishableKey:"synthetic",revision:1,document:{hidden:false},sessionStorage:{getItem(){readStorage++;throw Error("must not read");}},AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
+  calls++;a.equal(url,"https://fixture.invalid/functions/v1/owner-dashboard");a.match(options.headers.authorization,/^Bearer synthetic/);return {ok:true,json:async()=>({records:[{recordId:r1,song:"合成曲",artist:"合成作者",isVisible:true},{recordId:r2,song:"合成曲",artist:"合成作者",isVisible:true},{recordId:r3,song:"非表示",artist:"合成作者",isVisible:false}]})};}};
+ const get=vm.runInNewContext(functions+"\n;ownSongOptions",ctx);
+ const session={user:{id:"owner"},access_token:"synthetic"};const result=await get(session,r2,1);
+ a.equal(result.length,1);a.equal(result[0].recordId,r2);a.equal(readStorage,0);
+ await get(session,r1,1);a.equal(calls,1);await get({...session,user:{id:"second"}},r1,1);a.equal(calls,2);
+ await a.rejects(get({access_token:"synthetic"},r1,1),/CATALOG_AUTH_REQUIRED/);
+});
+
+test("registered video menu exposes retry but hides unsupported shared replacement and URL form",async()=>{
+ const {mountVideoPicker}=await import("../prc-video-picker.js"),m=mock(),host=m.doc.createElement("main"),preview=m.doc.createElement("div"),signal=new AbortController();
+ const oldDoc=global.document,oldObserver=global.MutationObserver;global.document=m.doc;global.MutationObserver=class{observe(){}disconnect(){}};
+ try{
+  const reloads=[];
+  const panel=mountVideoPicker(host,{api:{lookup:async()=>({kind:"registered",videoId:id})},recordId:"synthetic",allowed:()=>true,signal:signal.signal,preview,canConfirm:()=>true,onVideo(){},uiActions:{reloadVideo:v=>reloads.push(v)}});
+  await flush();const menu=panel.children[3],manual=panel.children[4];
+  a.equal(menu.hidden,false);a.equal(menu.children[1].hidden,true);a.equal(menu.children[2].hidden,false);a.equal(manual.hidden,true);menu.children[2].click();a.deepEqual(reloads,[id]);
+ }finally{signal.abort();global.document=oldDoc;global.MutationObserver=oldObserver;}
 });
