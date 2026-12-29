@@ -71,48 +71,55 @@ export function installPracticeVideoStyles(doc=document){
  .prc-session-fallback{margin:0;background:transparent;color:var(--accent,#376e65);border-color:transparent}
  @media(max-width:360px){.prc-storage-row-actions{grid-template-columns:minmax(0,1fr)}}
 
- /* v1.5 layout: compact, scoped to the actual practice screen. */
+ /* v1.5 practice layout */
  .prc-simple-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:0 12px}
  .prc-simple-header .prc-back{font-size:12px;line-height:1.3}
- .prc-simple-header h1{font-size:18px;margin:0;white-space:nowrap;text-align:center}
- .prc-simple-header #practice-song-context,.prc-simple-header .prc-v15-song-picker{grid-column:1/-1;margin:0;min-height:60px;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:600;overflow-wrap:anywhere}
+ .prc-simple-header h1{font-size:18px;margin:0;text-align:center;white-space:nowrap}
+ .prc-simple-header #practice-song-context,.prc-v15-song-picker,.prc-song-choice{grid-column:1/-1;box-sizing:border-box;margin:0;width:100%;min-height:60px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;color:var(--ink)}
+ .prc-song-choice{position:relative;padding:0}
+ .prc-song-choice #practice-song-context{border:0;padding-right:40px}
+ .prc-song-choice:after{content:"⌄";position:absolute;right:16px;top:18px;color:var(--accent);pointer-events:none}
+ .prc-song-choice select{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
  .prc-simple-header #practice-youtube-search{grid-column:1/-1;font-size:13px;color:var(--accent)}
  body:has(.prc-simple-player:not([hidden])) #practice-youtube-search{display:none}
  .prc-simple{padding:8px 12px 16px}
- .prc-simple-card:has(.prc-session-host){display:grid;gap:8px;background:none;border:0;padding:0;overflow:visible}
+ .prc-simple-card:has(.prc-session-host){display:flex;flex-direction:column;gap:8px;background:none;border:0;padding:0;overflow:visible}
  .prc-simple-card:has(.prc-session-host)>.prc-session-host{order:0;margin:0;padding:0;border:0;gap:8px}
+ .prc-simple-card:has(.prc-session-host)>.prc-v15-picker{order:1}
  .prc-simple-card:has(.prc-session-host)>.prc-simple-player{order:2}
- .prc-simple-card:has(.prc-session-host)>.prc-v15-picker{order:3}
- .prc-session-panel{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}
- .prc-session-panel>*{grid-column:1/-1;min-width:0}
- .prc-session-panel .prc-session-lyrics{margin:0;padding:8px;border:0;text-align:center;background:var(--card);border-radius:8px}
+ .prc-session-panel{display:grid;grid-template-columns:1fr;gap:4px;background:var(--card);border-radius:12px;padding:12px}
+ .prc-session-panel>*{min-width:0}
+ .prc-session-panel .prc-session-lyrics{margin:-12px -12px 4px;padding:8px;border:0;text-align:center;background:var(--paper)}
  .prc-session-lyrics p{margin:0;font-size:13px;line-height:1.5}
- .prc-session-panel .prc-session-clock{grid-column:1;margin:0;text-align:left;font-size:12px;font-weight:400}
- .prc-session-panel .prc-session-options{grid-column:2;margin:0;display:block}
+ .prc-session-panel .prc-session-clock{margin:0;text-align:right;font-size:12px;font-weight:400}
+ .prc-session-panel .prc-session-options{grid-row:4;grid-column:1;justify-self:start;z-index:1;margin:0;display:block;width:64px}
  .prc-session-panel .prc-session-options label:has(select[aria-label="助走"]){display:none}
- .prc-session-panel .prc-session-options label{display:flex;align-items:center;gap:4px}
- .prc-session-panel .prc-session-options select{width:auto;min-width:64px;padding:4px;font-size:13px}
- .prc-v15-seek-wrap{position:relative;min-width:0}
- .prc-v15-seek{display:block;width:100%;height:44px;margin:0;accent-color:var(--accent);box-sizing:border-box}
+ .prc-session-panel .prc-session-options label{font-size:0}
+ .prc-session-panel .prc-session-options select{width:64px;padding:4px;font-size:13px}
+ .prc-v15-seek-wrap{position:relative}
+ .prc-v15-seek{width:100%;height:44px;margin:0;accent-color:var(--accent)}
  .prc-v15-markers{position:absolute;left:9px;right:9px;top:29px;height:8px;pointer-events:none;color:var(--accent)}
- .prc-v15-band{position:absolute;top:2px;height:4px;background:currentColor;opacity:.35;border-radius:2px}
- .prc-v15-marker{position:absolute;top:0;height:8px;width:2px;background:currentColor;transform:translateX(-50%)}
- .prc-v15-transport{display:grid;grid-template-columns:1fr 54px 1fr;align-items:center;gap:12px;justify-items:center;margin:0 0 8px}
- .prc-session-panel .prc-v15-transport button{width:auto;min-width:64px;padding:6px 8px;min-height:44px;background:transparent;border:0;color:var(--accent);font-size:13px}
- .prc-session-panel .prc-v15-transport .prc-v15-play{width:54px;min-width:54px;height:54px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600}
- .prc-session-panel h3{margin:0;font-size:15px}
+ .prc-v15-band{position:absolute;top:2px;height:4px;background:currentColor;opacity:.35}
+ .prc-v15-marker{position:absolute;top:0;height:8px;width:2px;background:currentColor}
+ .prc-v15-transport{grid-row:4;grid-column:1;display:grid;grid-template-columns:64px 1fr 54px 1fr 64px;align-items:center;gap:2px}
+ .prc-v15-transport button:first-child{grid-column:2}
+ .prc-v15-transport button:nth-child(2){grid-column:3}
+ .prc-v15-transport button:last-child{grid-column:4}
+ .prc-session-panel .prc-v15-transport button{padding:2px;min-height:44px;border:0;background:transparent;color:var(--accent);font-size:12px}
+ .prc-session-panel .prc-v15-transport .prc-v15-play{width:54px;height:54px;border-radius:50%;background:var(--accent);color:var(--on-accent)}
+ .prc-session-panel h3{margin:4px 0 0;border-top:1px solid var(--line);padding-top:8px;font-size:15px}
  .prc-session-panel .prc-session-range{margin:0;gap:4px}
  .prc-session-range:has([data-prc-boundary="end"][hidden]){grid-template-columns:1fr}
- .prc-session-panel .prc-session-clear{margin:0 0 0 auto}
- .prc-session-panel .prc-simple-status,.prc-session-range-status{margin:0;font-size:12px}
- .prc-v15-adjust summary,.prc-v15-video-url summary{min-height:44px;display:flex;align-items:center;color:var(--accent);cursor:pointer}
- .prc-v15-adjust-row{display:grid;grid-template-columns:1fr 64px 64px;align-items:center;gap:8px}
- .prc-v15-video-url input{width:100%;min-height:44px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}
- .prc-v15-video-url button{min-height:44px;margin-top:8px}
- .prc-v15-lyric-nav{min-height:44px;width:44px;border:0;background:transparent;color:var(--accent)}
- .prc-v15-lyric-guide{font-size:12px;color:var(--muted);margin:0}
- .prc-owner-trial{display:grid;gap:4px;background:var(--surface-accent);border-radius:8px;padding:8px}
- .prc-owner-trial .prc-simple-status{margin:0}
+ .prc-session-panel [data-prc-boundary]{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:400}
+ .prc-session-panel .prc-session-range-status{background:var(--surface-accent);padding:8px;border-radius:8px;color:var(--accent);margin:0;font-size:12px}
+ .prc-session-panel .prc-simple-status{margin:0;font-size:12px}
+ .prc-v15-adjust summary,.prc-v15-video-url summary{min-height:44px;display:flex;align-items:center;color:var(--accent)}
+ .prc-v15-adjust-row{display:grid;grid-template-columns:1fr 64px 64px;gap:8px}
+ .prc-v15-video-url input{width:100%;min-height:44px}
+ .prc-v15-video-url button,.prc-v15-menu button,.prc-v15-menu a{min-height:44px}
+ .prc-v15-lyric-nav{min-height:44px;width:44px}
+ .prc-owner-trial{background:var(--card);padding:8px;border-radius:8px}
+ .prc-owner-trial .prc-simple-status{margin:4px 0 0}
  .prc-session-fallback{font-size:12px;min-height:44px}
  .prc-v15-picker{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}
  .prc-v15-picker>*{grid-column:1/-1}
@@ -120,35 +127,10 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-picker>.prc-v15-menu{grid-column:2;grid-row:1;justify-self:end}
  .prc-v15-menu summary{list-style:none;display:grid;place-items:center;min-width:44px;min-height:44px;font-size:24px;cursor:pointer}
  .prc-v15-menu summary::-webkit-details-marker{display:none}
- .prc-v15-menu a{display:block;color:var(--accent);min-height:44px;padding:8px}
- .prc-v15-picker .prc-v15-video-url{grid-column:1/-1}
-
- /* Mock v1.5: control card and video heading, independent of lyric availability. */
- .prc-session-panel{background:var(--card);border-radius:10px;padding:12px;grid-template-columns:1fr;gap:4px}
- .prc-session-panel .prc-session-lyrics{background:var(--paper);margin:-12px -12px 4px;padding:12px;border-radius:0}
- .prc-session-panel .prc-session-clock{grid-column:1;text-align:right}
- .prc-session-panel .prc-session-options{grid-column:1;grid-row:4;justify-self:start;z-index:1;max-width:64px}
- .prc-session-panel .prc-session-options label{font-size:0}
- .prc-session-panel .prc-session-options select{font-size:13px;min-width:58px}
- .prc-v15-transport{grid-row:4;grid-column:1;grid-template-columns:64px 1fr 54px 1fr 64px;gap:4px}
- .prc-v15-transport button:first-child{grid-column:2}
- .prc-v15-transport button:nth-child(2){grid-column:3}
- .prc-v15-transport button:last-child{grid-column:4}
- .prc-session-panel h3{border-top:1px solid var(--line);padding-top:8px;font-weight:500;grid-row:5;padding-right:112px}
- .prc-session-panel>.prc-session-clear{grid-row:5;grid-column:1;justify-self:end;font-size:12px;padding:4px;min-height:44px}
- .prc-session-panel:has([data-prc-repeat]:not([hidden])) .prc-session-range{display:none}
- .prc-session-panel:has([data-prc-repeat]:not([hidden])) .prc-session-range-status{padding-right:128px;grid-row:7;min-height:54px;display:flex;align-items:center}
- .prc-session-panel:has([data-prc-repeat]:not([hidden])) [data-prc-repeat]{grid-row:7;grid-column:1;justify-self:end;width:120px;margin-right:4px;font-size:12px}
- .prc-session-panel .prc-v15-adjust summary{justify-content:flex-end;font-size:13px}
- .prc-session-panel [data-prc-boundary]{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:400}
- .prc-session-panel .prc-session-range-status{background:var(--surface-accent);padding:8px;border-radius:8px;color:var(--accent)}
- .prc-simple-card:has(.prc-session-host)>.prc-v15-picker{order:1}
+ .prc-v15-menu a{display:block;color:var(--accent);padding:8px}
  .prc-v15-picker:has(.prc-v15-menu:not([hidden]))>.prc-v15-video-url:not([open]){display:none}
- .prc-simple-card:has(.prc-session-host) .prc-v15-picker>.prc-simple-status{font-size:12px}
- .prc-simple-card:has(.prc-session-host) .prc-v15-picker>.prc-v15-menu{min-height:44px}
- .prc-session-host:has(.prc-owner-trial button[aria-pressed="false"]) .prc-session-panel{display:none}
- .prc-owner-trial{background:var(--card);padding:12px}
- .prc-session-host:has(.prc-owner-trial button[aria-pressed="false"]) .prc-session-fallback{display:none}
+ .prc-session-host button,.prc-session-host select{box-sizing:border-box;min-width:44px;min-height:44px}
+ @media(max-width:360px){.prc-v15-transport{grid-template-columns:64px minmax(44px,1fr) 54px minmax(44px,1fr) 0px}.prc-session-panel .prc-v15-transport button{min-width:44px}}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
