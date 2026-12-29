@@ -1,11 +1,11 @@
-// Browser-only test of the actual isolated HTML/CSP, access module and candidate UI.
+// Browser-only test of the actual production or isolated HTML/CSP, access module and candidate UI.
 // Every network request is intercepted. The opaque bridge, Auth/RPC and shared-video
 // endpoint are synthetic; no media, lyrics, credentials or actual server requests.
 const {chromium,webkit}=require("playwright");
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,".."),base="https://chiuney.github.io/karaoke-log-dev/";
 const production=process.env.PRC_TARGET_PRODUCTION==="1",entryFile=production?"practice-preview.html":"practice-isolated.html";
-const isolation=production?"https://hwvjkzxjxkyhhetbfl.supabase.co":"https://mpewcakridmkfwefcilm.supabase.co",video="abcdefghijk",record="12345678-1234-1234-1234-123456789abc";
+const isolation=production?"https://hwvjkzxjxkxuyhhetbfl.supabase.co":"https://mpewcakridmkfwefcilm.supabase.co",video="abcdefghijk",record="12345678-1234-1234-1234-123456789abc";
 const entry=base+entryFile+"#"+new URLSearchParams({song:"合成曲",artist:"合成作者",recordId:record});
 const moduleFiles=new Set(["practice-access.js","practice-video-integration.js","prc-video-client.js","prc-video-picker.js","prc-practice-pitch.js","prc-practice-integration.js","prc-practice-bridge.js","prc-practice-panel.js","prc-practice-storage-view.js","prc-practice-storage.js","prc-youtube-session.js","prc-practice-core.js","prc-practice-lyrics-flow.js","prc-practice-lyrics-view.js","prc-lyrics-client.js","prc-practice-owner-trial.js"]);
 const syntheticBridge=`<!doctype html><meta charset="utf-8"><body style="background:#232323;color:white;display:grid;place-items:center;height:90vh;font:16px sans-serif">合成プレーヤー<script>
@@ -69,7 +69,7 @@ async function run(){
   });
   const page=await context.newPage();page.on("pageerror",e=>pageErrors.push(e.message));
   await page.goto(entry);
-  await page.getByText("1:00.0 / 3:00.0",{exact:true}).waitFor({timeout:15000});
+  try{await page.getByText("1:00.0 / 3:00.0",{exact:true}).waitFor({timeout:15000});}catch(e){console.error("fixture diagnostics",{status:await page.locator("body").innerText().then(t=>t.slice(0,1000)),denied,lookup,pageErrors,frames:page.frames().map(f=>f.url())});throw e;}
   const start=page.getByRole("button",{name:"現在位置を開始 A に設定"}),end=page.getByRole("button",{name:"現在位置を終了 B に設定"});
   const save=page.locator(".prc-storage-actions button").first(),settings=page.getByRole("button",{name:"設定を保存",exact:true});
   await settings.waitFor();

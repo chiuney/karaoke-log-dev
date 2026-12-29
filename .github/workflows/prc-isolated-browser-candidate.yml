@@ -1,3 +1,4 @@
+# Correct production fixture origin; capture synthetic diagnostics on timeout.
 name: PRC owner release targeted synthetic verification
 on:
   push:
