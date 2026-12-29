@@ -1,5 +1,5 @@
 import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
-import {mountVideoPicker} from "./prc-video-picker.js?v=prc-v2-owner-1";
+import {mountVideoPicker} from "./prc-video-picker.js?v=ux15-cache1";
 import {preparePracticePitch,mountPracticePitch} from "./prc-practice-pitch.js?v=prc-pitch-v1";
 
 export function installPracticeVideoStyles(doc=document){
@@ -181,7 +181,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  }
  async function onRegistered(id){
   if(!practiceCandidate||!active()||selected!==id)return;
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js");
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=ux15-cache1");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
