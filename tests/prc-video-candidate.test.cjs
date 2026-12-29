@@ -60,3 +60,13 @@ test("REV-222 recorded search result, variant exclusion and exact priority",()=>
  assert.deepEqual(classifyCandidates("ネタンデルタール人","back number",[...rows,item("aaaaaaaaaaa","ネタンデルタール人","back number")]),{classification:"match",candidateIds:["aaaaaaaaaaa"]});
  assert.deepEqual(classifyCandidates("曲","歌手",[item("aaaaaaaaaaa","別曲","歌手 - Topic"),item("bbbbbbbbbbb","English","Other - Topic")]).candidateIds,[]);
 });
+
+test("REV-222 cross-script unrelated recording is never an exact match; lower-ranked unrelated recordings are excluded",()=>{
+ const {classifyCandidates,selectCandidate}=require("../lib/prc-video-candidate.cjs");
+ const unrelated=item("aaaaaaaaaaa","Completely Different Song","back number - Topic");
+ const target=item("a8rWWGdg2pw","Netanderthal Jin","back number - Topic");
+ assert.equal(selectCandidate("ネタンデルタール人","back number",[unrelated]),null);
+ assert.deepEqual(classifyCandidates("ネタンデルタール人","back number",[target,unrelated]),{classification:"review",candidateIds:[target.id.videoId]});
+ // Ranking cannot establish identity: even an unrelated first result must remain review-only.
+ assert.deepEqual(classifyCandidates("ネタンデルタール人","back number",[unrelated,target]),{classification:"review",candidateIds:[unrelated.id.videoId]});
+});
