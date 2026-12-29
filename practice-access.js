@@ -30,7 +30,12 @@ function showSimpleHeader(){
   context.hidden=!valid;
  }
  const search=document.getElementById('practice-youtube-search');
- if(search)search.hidden=true;
+ if(search){
+  const valid=song&&artist&&song.length<=300&&artist.length<=300&&!/[\x00-\x1f\x7f]/.test(song+artist);
+  search.hidden=!valid;
+  if(valid){const url=new URL("https://www.youtube.com/results");url.searchParams.set("search_query",song+" "+artist);search.href=url.href;search.textContent="YouTubeで動画を探す";}
+ }
+
  if(opener)opener.hidden=true;
 }
 function empty(message){
