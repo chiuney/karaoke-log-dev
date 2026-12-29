@@ -135,7 +135,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  }
  async function onRegistered(id){
   if(!practiceCandidate||!active()||selected!==id)return;
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js");
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-direct-1");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;

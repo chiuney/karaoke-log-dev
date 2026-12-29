@@ -1,4 +1,5 @@
 import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js";
+import {createDirectPracticeFrame,createDirectPracticePlayer} from "./prc-practice-direct-player.js";
 import {createYoutubePracticeSession} from "./prc-youtube-session.js";
 import {mountPracticePanel} from "./prc-practice-panel.js";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";
@@ -10,7 +11,7 @@ import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js";
 export function mountRegisteredPractice({card,preview,videoId,trackName,artistName,allowed,signal,restoreNative,
  contentControlAllowed=()=>false,rightsApproved=()=>false,lyricsProvider,storage,ownerTrial=false}={}){
  if(!card?.ownerDocument||!preview||typeof allowed!=="function"||typeof restoreNative!=="function"||!signal||signal.aborted||allowed()!==true)return null;
- const doc=card.ownerDocument,frame=createPracticeBridgeFrame(doc),host=doc.createElement("div"),fallback=doc.createElement("button");
+ const doc=card.ownerDocument,frame=ownerTrial===true?createDirectPracticeFrame(doc,videoId):createPracticeBridgeFrame(doc),host=doc.createElement("div"),fallback=doc.createElement("button");
  host.className="prc-session-host";fallback.type="button";fallback.className="prc-session-button prc-session-fallback";fallback.textContent="標準プレーヤーに戻す";
  let disposed=false,bridge=null,session=null,panel=null,lyrics=null,savedView=null,selectedLyricId=null;
  const trial=ownerTrial===true?createOwnerTrialPolicy({videoId,now:()=>doc.defaultView.performance.now()}):null;
@@ -31,6 +32,7 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   trial?.stop();bridge?.destroy();session?.destroy();savedView?.destroy();storage?.destroy();lyrics?.destroy();panel?.destroy();host.remove();frame.remove();
   if(restore&&!signal.aborted&&card.isConnected&&allowed()===true)restoreNative();
  }
+ function activeAfterClose(){return !signal.aborted&&card.isConnected&&allowed()===true;}
  function abort(){close(false);}
  function update(){
   if(!active()){close(false);return;}
@@ -40,7 +42,7 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   panel.feed(result);lyrics.update(result.snapshot);updateTrial();
  }
  try{
-  bridge=createPracticeBridge({frame,videoId,allowed:active,commandAllowed:control,onSnapshot:update,onStale:update,onError:()=>close(true),onCommand:(op,value)=>trial?.command(op,value)});
+  bridge=(ownerTrial===true?createDirectPracticePlayer:createPracticeBridge)({frame,videoId,allowed:active,commandAllowed:control,onSnapshot:update,onStale:update,onError:()=>{close(true);if(activeAfterClose()){const notice=doc.createElement("p");notice.className="prc-simple-status";notice.setAttribute("role","status");notice.textContent="練習用プレイヤーを初期化できなかったため、標準プレイヤーを表示しています。";card.append(notice);}},onCommand:(op,value)=>trial?.command(op,value)});
   session=createYoutubePracticeSession({player:bridge.player,videoId,allowed:active,visible:()=>!doc.hidden,contentControlAllowed:control});
   card.append(host);
   if(trial){

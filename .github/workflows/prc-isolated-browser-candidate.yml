@@ -1,5 +1,4 @@
-# Correct production fixture origin; capture synthetic diagnostics on timeout.
-name: PRC owner release targeted synthetic verification
+name: PRC direct owner player regression
 on:
   push:
     branches: ['candidate/prc-v2-core-20261229']
@@ -7,9 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  owner-release:
+  direct-owner-player:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,11 +22,9 @@ jobs:
           node-version: '22'
       - run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
-          npx playwright install --with-deps chromium
-      - name: Verify actual production entry with synthetic auth and player
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Verify direct player and unchanged storage with synthetic fixtures
         env:
           PRC_TARGET_PRODUCTION: '1'
-          PRC_BROWSER_ENGINE: chromium
+          PRC_BROWSER_ENGINE: ${{ matrix.engine }}
         run: node tests/prc-practice-integrated-browser.cjs
-      - name: Verify existing video picker and non-owner path
-        run: node tests/prc-video-picker-browser.cjs

@@ -5,7 +5,7 @@ const clientModule=toData(fs.readFileSync("prc-video-client.js","utf8"));
 const picker=toData(fs.readFileSync("prc-video-picker.js","utf8"));
 const pitchModule=toData(fs.readFileSync("prc-practice-pitch.js","utf8"));
 const integration=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=prc-v2-owner-1",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchModule));
-const access=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-v2-owner-1",integration).replace("./prc-video-client.js",clientModule));
+const access=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-direct-1",integration).replace("./prc-video-client.js",clientModule));
 const recordId="12345678-1234-1234-1234-123456789abc",origin="https://mpewcakridmkfwefcilm.supabase.co";
 const first="aaaaaaaaaaa",second="bbbbbbbbbbb",winner="ccccccccccc";
 // Use the deployed HTML shell and actual theme, omitting scripts/CSP only in
@@ -128,7 +128,7 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   const pair={videoId:first,lengthMs:4000,rightsVerified:true,alignmentVerified:true,publicationVerified:true,notes};
   const pitchFixture=toData(fs.readFileSync("prc-practice-pitch.js","utf8").replace("const approvedPairs=Object.freeze([]);","const approvedPairs=Object.freeze("+JSON.stringify([pair])+");"));
   const integrationFixture=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=prc-v2-owner-1",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchFixture));
-  const accessFixture=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-v2-owner-1",integrationFixture).replace("./prc-video-client.js",clientModule));
+  const accessFixture=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-direct-1",integrationFixture).replace("./prc-video-client.js",clientModule));
   const p=await browser.newPage({viewport:{width:375,height:812}});
   await p.route("https://chiuney.github.io/**",r=>r.fulfill({body:fixtureHtml,contentType:"text/html"}));
   await p.route("https://www.youtube.com/**",r=>r.fulfill({body:"<html><body>synthetic player</body></html>",contentType:"text/html"}));
