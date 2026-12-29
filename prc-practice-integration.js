@@ -57,8 +57,7 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   }
   panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control,onRangeEdit:()=>lyrics?.clearSelection()});
   lyrics=mountPracticeLyricsFlow({host:panel.lyricsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),onReference:id=>{selectedLyricId=id;}});
-  if(storage)savedView=mountPracticeStorage({host,storage,panel,allowed:active,signal,
-   getLyricId:()=>rightsApproved()===true?selectedLyricId:null,onSavedLyricId:id=>lyrics.setPreferredId(id)});
+  // v1.5 does not expose saved practice settings or ranges. Existing stored data is retained.
   fallback.addEventListener("click",()=>close(true));host.append(fallback);
   signal.addEventListener("abort",abort,{once:true});
   preview.replaceChildren(frame);
