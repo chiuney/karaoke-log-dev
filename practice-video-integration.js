@@ -97,6 +97,15 @@ export function installPracticeVideoStyles(doc=document){
  .prc-session-panel .prc-session-clock{order:0;font-variant-numeric:tabular-nums}
  .prc-session-panel .prc-session-options{order:0}
  .prc-session-panel .prc-session-lyrics{min-width:0}
+ .prc-v15-transport{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}
+ .prc-session-panel .prc-v15-play{min-height:54px;background:var(--accent,#376e65);color:var(--on-accent,#fff);font-weight:600}
+ .prc-v15-adjust summary,.prc-v15-video-url summary{min-height:44px;display:flex;align-items:center;color:var(--accent,#376e65);cursor:pointer}
+ .prc-v15-adjust-row{display:grid;grid-template-columns:1fr 64px 64px;align-items:center;gap:8px;margin:4px 0}
+ .prc-v15-video-url input{width:100%;min-height:44px;font:inherit;padding:8px;border:1px solid var(--line,#dce2da);border-radius:8px}
+ .prc-v15-video-url button{min-height:44px;margin-top:8px}
+ .prc-v15-lyric-nav{min-height:44px;width:44px;border:0;background:transparent;color:var(--accent,#376e65)}
+ .prc-simple-card:has(.prc-session-host)>section{order:3}
+ .prc-session-range:has([data-prc-boundary="end"][hidden]){grid-template-columns:1fr}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
