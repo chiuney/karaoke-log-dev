@@ -126,15 +126,20 @@ export function installPracticeVideoStyles(doc=document){
  /* Mock v1.5: control card and video heading, independent of lyric availability. */
  .prc-session-panel{background:var(--card);border-radius:10px;padding:12px;grid-template-columns:1fr;gap:4px}
  .prc-session-panel .prc-session-lyrics{background:var(--paper);margin:-12px -12px 4px;padding:12px;border-radius:0}
- .prc-session-panel .prc-session-clock{grid-column:1;display:flex;justify-content:space-between}
- .prc-session-panel .prc-session-options{grid-column:1;grid-row:4;justify-self:start;z-index:1}
+ .prc-session-panel .prc-session-clock{grid-column:1;text-align:right}
+ .prc-session-panel .prc-session-options{grid-column:1;grid-row:4;justify-self:start;z-index:1;max-width:64px}
  .prc-session-panel .prc-session-options label{font-size:0}
  .prc-session-panel .prc-session-options select{font-size:13px;min-width:58px}
  .prc-v15-transport{grid-row:4;grid-column:1;grid-template-columns:64px 1fr 54px 1fr 64px;gap:4px}
  .prc-v15-transport button:first-child{grid-column:2}
  .prc-v15-transport button:nth-child(2){grid-column:3}
  .prc-v15-transport button:last-child{grid-column:4}
- .prc-session-panel h3{border-top:1px solid var(--line);padding-top:8px;font-weight:500}
+ .prc-session-panel h3{border-top:1px solid var(--line);padding-top:8px;font-weight:500;grid-row:5;padding-right:112px}
+ .prc-session-panel>.prc-session-clear{grid-row:5;grid-column:1;justify-self:end;font-size:12px;padding:4px;min-height:44px}
+ .prc-session-panel:has([data-prc-repeat]:not([hidden])) .prc-session-range{display:none}
+ .prc-session-panel:has([data-prc-repeat]:not([hidden])) .prc-session-range-status{padding-right:128px;grid-row:7;min-height:54px;display:flex;align-items:center}
+ .prc-session-panel:has([data-prc-repeat]:not([hidden])) [data-prc-repeat]{grid-row:7;grid-column:1;justify-self:end;width:120px;margin-right:4px;font-size:12px}
+ .prc-session-panel .prc-v15-adjust summary{justify-content:flex-end;font-size:13px}
  .prc-session-panel [data-prc-boundary]{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:400}
  .prc-session-panel .prc-session-range-status{background:var(--surface-accent);padding:8px;border-radius:8px;color:var(--accent)}
  .prc-simple-card:has(.prc-session-host)>.prc-v15-picker{order:1}
