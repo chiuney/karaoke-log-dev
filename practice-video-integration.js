@@ -1,5 +1,5 @@
 import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
-import {mountVideoPicker} from "./prc-video-picker.js?v=ux15-layout3";
+import {mountVideoPicker} from "./prc-video-picker.js?v=prc-repair1";
 import {preparePracticePitch,mountPracticePitch} from "./prc-practice-pitch.js?v=prc-pitch-v1";
 
 export function installPracticeVideoStyles(doc=document){
@@ -79,7 +79,10 @@ export function installPracticeVideoStyles(doc=document){
  .prc-song-choice{position:relative;padding:0}
  .prc-song-choice #practice-song-context{border:0;padding-right:40px}
  .prc-song-choice:after{content:"⌄";position:absolute;right:16px;top:18px;color:var(--accent);pointer-events:none}
- .prc-song-choice select{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+ .prc-v15-song-picker{appearance:auto;-webkit-appearance:menulist;font:inherit;min-width:0;min-height:60px;cursor:pointer;opacity:1;position:static}
+ .prc-simple-header [data-prc-catalog-status]{grid-column:1/-1}
+ .prc-video-diagnostic{display:grid;gap:4px;margin-top:8px}
+ .prc-video-diagnostic button{width:100%;min-height:44px}
  .prc-simple-header #practice-youtube-search{grid-column:1/-1;font-size:13px;color:var(--accent)}
  body:has(.prc-simple-player:not([hidden])) #practice-youtube-search{display:none}
  .prc-simple{padding:8px 12px 16px}
@@ -163,12 +166,15 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  const section=doc.createElement("section");
  section.className="prc-simple";
  section.setAttribute("aria-label","YouTube動画");
- const card=doc.createElement("div"),preview=doc.createElement("div");
+ const card=doc.createElement("div"),preview=doc.createElement("div"),diagnostic=doc.createElement("div"),diagnosticText=doc.createElement("p"),retryPractice=doc.createElement("button");
  card.className="prc-simple-card";
  preview.className="prc-simple-player";
  preview.hidden=true;
- card.append(preview);section.append(card);host.append(section);
- let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null;
+ diagnostic.className="prc-video-diagnostic";diagnostic.hidden=true;
+ diagnosticText.className="prc-simple-status";diagnosticText.setAttribute("role","status");
+ retryPractice.type="button";retryPractice.className="prc-session-button";retryPractice.textContent="練習プレーヤーを再試行";retryPractice.hidden=true;
+ diagnostic.append(diagnosticText,retryPractice);card.append(preview,diagnostic);section.append(card);host.append(section);
+ let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null,mounting=false,nativeTimeout=null;
  const active=()=>allowed()&&!signal.aborted&&card.isConnected;
  const canConfirm=id=>{
   if(!id||!active()||preview.hidden||selected!==id)return false;
@@ -176,8 +182,14 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(!frame||!frame.isConnected||loadedFrame!==frame)return false;
   try{const url=new URL(frame.src);return url.origin==="https://www.youtube.com"&&url.pathname==="/embed/"+id&&url.searchParams.get("autoplay")==="0";}catch{return false;}
  };
- signal.addEventListener("abort",()=>{disposePractice?.();disposePractice=null;disposePitch?.();disposePitch=null;selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
- function showNative(id){
+ signal.addEventListener("abort",()=>{clearTimeout(nativeTimeout);disposePractice?.();disposePractice=null;disposePitch?.();disposePitch=null;selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
+ function clearDiagnostic(){diagnostic.hidden=true;diagnosticText.textContent="";retryPractice.hidden=true;}
+ function showDiagnostic(message,retry=false){
+  diagnostic.hidden=false;diagnosticText.textContent=message;retryPractice.hidden=!retry;
+ }
+ function showNative(id,{reason=null,stage=null,keepDiagnostic=false}={}){
+  clearTimeout(nativeTimeout);
+  if(!keepDiagnostic)clearDiagnostic();
   if(!active())throw Error("forbidden");
   disposePractice?.();disposePractice=null;
   disposePitch?.();disposePitch=null;
@@ -186,29 +198,50 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   selected=id;loadedFrame=null;
   frame.addEventListener("load",()=>{
    if(active()&&frame===preview.querySelector("iframe")&&selected===id){
-    loadedFrame=frame;
+    clearTimeout(nativeTimeout);loadedFrame=frame;
     preview.dispatchEvent(new Event("prc-preview-ready"));
    }
   },{signal});
   preview.hidden=false;
   if(pitch)disposePitch=mountPracticePitch({doc,card,frame,videoId:id,pitch,allowed:()=>active()&&selected===id&&preview.querySelector("iframe")===frame});
   preview.replaceChildren(frame);
+  if(reason){
+   const safe=x=>typeof x==="string"&&/^[A-Z0-9_]{1,80}$/.test(x)?x:"UNKNOWN";
+   showDiagnostic("練習プレーヤーに接続できませんでした（"+safe(reason)+" / "+safe(stage)+"）。標準プレーヤーに切り替えました。動画が表示されない場合は動画メニューから再読み込みできます。",true);
+  }
+  // iframe load also fires when an embedded page fails. It is not proof of playback.
+  nativeTimeout=setTimeout(()=>{if(active()&&frame===preview.querySelector("iframe")&&loadedFrame!==frame&&!reason)showDiagnostic("動画の読み込みを確認できませんでした（NATIVE_LOAD_TIMEOUT）。動画メニューから再読み込みできます。");},10000);
+ }
+ function showVideo(id,{registered=false}={}){
+  if(registered&&practiceCandidate){
+   // An existing registration goes directly to the practice bridge. Do not
+   // start a native embed only to replace it before the user can interact.
+   clearTimeout(nativeTimeout);clearDiagnostic();selected=id;loadedFrame=null;preview.hidden=false;preview.replaceChildren();return;
+  }
+  showNative(id);
  }
  async function onRegistered(id){
   if(!practiceCandidate||!active()||selected!==id)return;
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=ux15-cache1");
+  if(mounting||disposePractice)return;
+  mounting=true;clearTimeout(nativeTimeout);clearDiagnostic();let setupStage="MODULE_LOAD";
+  try{
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-repair1");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
   // Production storage requires the server-verified owner-only release gate.
   if(storageCandidate===true){
-   const {createPracticeStorage}=await import("./prc-practice-storage.js");
+   setupStage="STORAGE_LOAD";const {createPracticeStorage}=await import("./prc-practice-storage.js");
    if(!active()||selected!==id||disposePractice)return;
-   storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
+   setupStage="STORAGE_INIT";storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
   }
-  disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
-   allowed:()=>active()&&selected===id,restoreNative:()=>{if(active()&&selected===id)showNative(id);}});
+  setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
+   allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。",true);}}});
+  }catch{if(active()&&selected===id)showNative(id,{reason:"PRACTICE_INIT",stage:setupStage});}
+  finally{mounting=false;}
  }
- return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showNative,
-  ...(practiceCandidate?{onRegistered}:{})});
+ retryPractice.addEventListener("click",()=>{if(active()&&selected&&practiceCandidate&&!disposePractice)void onRegistered(selected);},{signal});
+ return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showVideo,
+   uiActions:{reloadVideo:(_id)=>{if(active()&&selected===_id){showNative(_id);if(practiceCandidate)showDiagnostic("標準プレーヤーを再読み込みしました。",true);}}},
+   ...(practiceCandidate?{onRegistered}:{})});
 }
