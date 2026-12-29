@@ -1,6 +1,6 @@
 // Mount after the existing feature gate. The explicit registration button,
 // not an additional checkbox, is the user's confirmation of the current video.
-export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered}){
+export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered,uiActions={}}){
  const panel=document.createElement("section"),status=document.createElement("p"),next=document.createElement("button"),confirm=document.createElement("button"),actions=document.createElement("div");
  status.className="prc-simple-status";
  status.setAttribute("role","status");
@@ -11,7 +11,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  confirm.dataset.videoConfirm="";
  actions.append(next,confirm);
  const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
- panel.append(status,actions,retry);host.append(panel);
+ const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);panel.append(status,actions,retry,manual);host.append(panel);
  let candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
@@ -19,6 +19,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   const pending=!registered&&!!current();
   actions.hidden=!pending;
   retry.hidden=!failed||busy;
+  summary.textContent=registered?"動画を変更":"動画のURLを貼り付ける";submit.disabled=busy||typeof uiActions.registerUrl!=="function";
   next.hidden=!pending||candidates.length<2;
   confirm.hidden=!pending;
   next.disabled=busy;
@@ -65,6 +66,8 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }catch{if(live())status.textContent="動画を登録できませんでした。";}
   finally{busy=false;if(live())update();}
  },{signal});
+ cancel.addEventListener("click",()=>{manual.open=false;url.value="";},{signal});
+ submit.addEventListener("click",()=>{if(live()&&!submit.disabled&&url.reportValidity()&&url.value.trim())uiActions.registerUrl(url.value.trim(),{registered});},{signal});
  retry.addEventListener("click",()=>{void load();},{signal});
  update();void load();
  return panel;
