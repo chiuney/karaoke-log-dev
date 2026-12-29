@@ -221,7 +221,8 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   showNative(id);
  }
  async function onRegistered(id){
-  if(!practiceCandidate||!active()||selected!==id||mounting||disposePractice)return;
+  if(!practiceCandidate||!active()||selected!==id)return;
+  if(mounting||disposePractice)return;
   mounting=true;clearTimeout(nativeTimeout);clearDiagnostic();let setupStage="MODULE_LOAD";
   try{
   const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-repair1");
