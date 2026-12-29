@@ -70,7 +70,8 @@ async function run(){
   const page=await context.newPage();page.on("pageerror",e=>pageErrors.push(e.message));
   await page.goto(entry);
   await page.locator(".prc-session-panel").waitFor({state:"attached"});
-  const frame=page.frames().find(f=>f.url().startsWith(base+"practice-youtube-bridge.html"));assert.ok(frame);
+  await page.locator("iframe[src*=\"practice-youtube-bridge.html\"]").waitFor({state:"attached"});
+  const frame=await page.locator("iframe[src*=\"practice-youtube-bridge.html\"]").elementHandle().then(h=>h.contentFrame());assert.ok(frame);await frame.waitForURL(url=>url.href.startsWith(base+"practice-youtube-bridge.html"));
   assert.equal(await page.locator("iframe").count(),1);
   assert.equal(await page.locator("iframe").getAttribute("sandbox"),"allow-scripts");
   if(production){
