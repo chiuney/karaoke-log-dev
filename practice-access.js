@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=ux15-layout2';
+import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=ux15-layout3';
 import {getPracticeVideoEndpoint} from './prc-video-client.js';
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const client=createClient(isolated?'https://mpewcakridmkfwefcilm.supabase.co':'https://hwvjkzxjxkxuyhhetbfl.supabase.co',isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
@@ -26,7 +26,7 @@ function showSimpleHeader(){
  const song=params.get('song'),artist=params.get('artist'),context=document.getElementById('practice-song-context');
  if(context){
   const valid=song&&artist&&song.length<=300&&artist.length<=300&&!/[\x00-\x1f\x7f]/.test(song+artist);
-  context.textContent=valid?song+' ／ '+artist:'';
+  context.replaceChildren();if(valid){const title=document.createElement('strong'),subtitle=document.createElement('small');title.textContent=song;subtitle.textContent=artist;subtitle.style.display='block';subtitle.style.fontWeight='400';subtitle.style.color='var(--muted)';context.append(title,subtitle);}
   context.hidden=!valid;
  }
  let options=[];try{options=JSON.parse(sessionStorage.getItem("prc-v15-song-options")||"[]");}catch{}
