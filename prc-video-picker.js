@@ -11,7 +11,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  confirm.dataset.videoConfirm="";
  actions.append(next,confirm);
  const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
- const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menu.className="prc-v15-menu";menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";const change=document.createElement('button');change.type='button';change.textContent='動画を変更';change.addEventListener('click',()=>{menu.open=false;manual.open=true;},{signal});menu.append(menuLabel,change,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
+ const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menu.className="prc-v15-menu";menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";const change=document.createElement('button');change.type='button';change.textContent='動画を変更';change.addEventListener('click',()=>{menu.open=false;manual.open=true;},{signal});const reload=document.createElement('button');reload.type='button';reload.textContent='動画を再読み込み';reload.addEventListener('click',()=>{if(live()&&typeof uiActions.reloadVideo==='function'){menu.open=false;uiActions.reloadVideo(current());}},{signal});menu.append(menuLabel,change,reload,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
  let reviews=new Map(),candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
@@ -19,7 +19,10 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   const pending=!registered&&!!current();
   actions.hidden=!pending;menu.hidden=!registered||!current();if(!menu.hidden)openYoutube.href='https://www.youtube.com/watch?v='+encodeURIComponent(current());
   retry.hidden=!failed||busy;
-  summary.textContent=registered?"動画を変更":"動画のURLを貼り付ける";submit.disabled=busy||typeof uiActions.registerUrl!=="function";
+  summary.textContent=registered?"動画を変更":"動画のURLを貼り付ける";
+  const canRegisterUrl=typeof uiActions.registerUrl==="function";
+  manual.hidden=!canRegisterUrl;change.hidden=!canRegisterUrl;submit.disabled=busy||!canRegisterUrl;
+  reload.hidden=typeof uiActions.reloadVideo!=="function";reload.disabled=busy;
   next.hidden=!pending||candidates.length<2;
   confirm.hidden=!pending;
   next.disabled=busy;
@@ -31,7 +34,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  signal.addEventListener("abort",dispose,{once:true});
  preview.addEventListener("prc-preview-ready",update,{signal});
  async function show(){
-  await onVideo(current());
+  await onVideo(current(),{registered});
   if(live())status.textContent=registered?"登録済みの動画":(candidates.length>1?`候補 ${index+1}/${candidates.length}：`:"")+(reviews.has(current())?"曲名の表記が異なります。動画が同じ曲か確認してください。":"動画の内容を確認してから登録してください。");
  }
  function notifyRegistered(){
