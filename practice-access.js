@@ -47,13 +47,14 @@ async function check(){
   const {data:features,error:rpcError}=await client.rpc('get_my_features');
   if(id!==revision||document.hidden||rpcError||!Array.isArray(features)||!features.includes('singing_practice'))return;
   gate.hidden=true;host.hidden=false;header.hidden=false;if(fallbackBack)fallbackBack.hidden=true;
-  const recordId=new URLSearchParams(location.hash.slice(1)).get('recordId');
+  const params=new URLSearchParams(location.hash.slice(1));
+  const recordId=params.get('recordId');
   const projectOrigin=new URL(client.supabaseUrl).origin;
   if(recordId&&getPracticeVideoEndpoint(projectOrigin)){
    showSimpleHeader();
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId)){empty('分析画面から曲を選択してください。');return;}
    videoController=new AbortController();
-   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal});
+   connectPracticeVideo({client,projectOrigin,host,recordId,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal,practiceCandidate:isolated,trackName:params.get("song"),artistName:params.get("artist")});
   }else if(isolated&&!recordId){
    // Preserve the existing technical verification tools only in the isolated environment.
    header.classList.remove('prc-simple-header');

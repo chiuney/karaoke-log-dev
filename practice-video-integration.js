@@ -22,6 +22,19 @@ export function installPracticeVideoStyles(doc=document){
  .prc-simple-pitch{display:block;width:100%;background:var(--surface-accent,#eef2ef);border-radius:var(--radius-control,8px);margin-bottom:12px;overflow:hidden}
  .prc-simple-pitch .prc-note{fill:#526f64}
  .prc-simple-pitch .prc-note.active{fill:#244b43;stroke:#fff;stroke-width:1}
+ .prc-session-host{margin-top:16px;border-top:1px solid var(--line,#dce2da);padding-top:12px}
+ .prc-session-panel h3,.prc-session-lyrics h3{font-size:16px;margin:0 0 8px}
+ .prc-session-clock{font-variant-numeric:tabular-nums;color:var(--muted,#5e6c66);margin:8px 0}
+ .prc-session-range,.prc-session-options{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+ .prc-session-range button,.prc-session-options label{flex:1 1 120px}
+ .prc-session-button,.prc-session-options select,.prc-lyrics-line{min-height:44px;border:1px solid var(--line,#dce2da);border-radius:var(--radius-control,8px);padding:8px;color:var(--ink,#22312e);background:var(--card,#fff);font:inherit;overflow-wrap:anywhere}
+ .prc-session-panel>button,.prc-session-options select,.prc-session-fallback,.prc-lyrics-choices button{display:block;width:100%}
+ .prc-session-panel>button[aria-pressed=true],.prc-lyrics-line[aria-pressed=true]{background:var(--surface-accent,#eef2ef);border-color:var(--accent,#376e65)}
+ .prc-session-button:disabled,.prc-session-options select:disabled{opacity:.5}
+ .prc-lyrics-line[aria-current=true]{color:var(--accent,#376e65);background:var(--surface-accent,#eef2ef)}
+ .prc-lyrics-choices{display:grid;gap:6px;margin:8px 0}
+ .prc-session-lyrics{margin-top:16px}
+ .prc-session-fallback{margin-top:12px}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
@@ -45,7 +58,7 @@ export function createPracticeVideoFrame(doc,id,pitch=null){
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -59,7 +72,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  preview.className="prc-simple-player";
  preview.hidden=true;
  card.append(preview);section.append(card);host.append(section);
- let selected=null,loadedFrame=null,disposePitch=null;
+ let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null;
  const active=()=>allowed()&&!signal.aborted&&card.isConnected;
  const canConfirm=id=>{
   if(!id||!active()||preview.hidden||selected!==id)return false;
@@ -67,11 +80,12 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(!frame||!frame.isConnected||loadedFrame!==frame)return false;
   try{const url=new URL(frame.src);return url.origin==="https://www.youtube.com"&&url.pathname==="/embed/"+id&&url.searchParams.get("autoplay")==="0";}catch{return false;}
  };
- signal.addEventListener("abort",()=>{disposePitch?.();disposePitch=null;selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
- return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo(id){
+ signal.addEventListener("abort",()=>{disposePractice?.();disposePractice=null;disposePitch?.();disposePitch=null;selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
+ function showNative(id){
   if(!active())throw Error("forbidden");
+  disposePractice?.();disposePractice=null;
   disposePitch?.();disposePitch=null;
-  const pitch=preparePracticePitch(doc,id,pitchLookup);
+  const pitch=practiceCandidate?null:preparePracticePitch(doc,id,pitchLookup);
   const frame=createPracticeVideoFrame(doc,id,pitch);
   selected=id;loadedFrame=null;
   frame.addEventListener("load",()=>{
@@ -83,5 +97,15 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   preview.hidden=false;
   if(pitch)disposePitch=mountPracticePitch({doc,card,frame,videoId:id,pitch,allowed:()=>active()&&selected===id&&preview.querySelector("iframe")===frame});
   preview.replaceChildren(frame);
- }});
+ }
+ async function onRegistered(id){
+  if(!practiceCandidate||!active()||selected!==id)return;
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js");
+  if(!active()||selected!==id||disposePractice)return;
+  disposePitch?.();disposePitch=null;
+  disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,
+   allowed:()=>active()&&selected===id,restoreNative:()=>{if(active()&&selected===id)showNative(id);}});
+ }
+ return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showNative,
+  ...(practiceCandidate?{onRegistered}:{})});
 }

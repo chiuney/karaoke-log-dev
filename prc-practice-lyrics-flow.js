@@ -1,0 +1,79 @@
+import {createLyricsClient} from "./prc-lyrics-client.js";
+import {mountPracticeLyrics} from "./prc-practice-lyrics-view.js";
+
+const name=v=>typeof v==="string"&&v.length<=300&&v.trim()&&!/[\x00-\x1f\x7f]/.test(v);
+const normalize=s=>s.normalize("NFKC").trim().toLowerCase();
+const matching=(a,b)=>name(a)&&name(b)&&normalize(a)===normalize(b);
+
+// Only an eligible, selected video can start this flow. Rights policy is
+// fail-closed; even a search is forbidden until it is explicitly authorized.
+export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,rightsApproved=()=>false,provider,onSection,onReference=()=>{}}={}){
+ if(!host?.ownerDocument||typeof allowed!=="function"||typeof rightsApproved!=="function"||typeof onSection!=="function")throw Error("INVALID_LYRICS_FLOW");
+ const doc=host.ownerDocument,section=doc.createElement("section"),heading=doc.createElement("h3"),status=doc.createElement("p"),choices=doc.createElement("div"),display=doc.createElement("div");
+ heading.textContent="歌詞";status.className="prc-simple-status";status.setAttribute("role","status");choices.className="prc-lyrics-choices";
+ section.append(heading,status,choices,display);host.append(section);
+ let disposed=false,started=false,controller=null,view=null,record=null,confirmed=false,last=null,client=provider;
+ const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
+ const permitted=()=>{try{return active()&&rightsApproved()===true;}catch{return false;}};
+ function clear(){heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;record=null;confirmed=false;choices.replaceChildren();display.replaceChildren();onReference(null);}
+ function button(label,fn){const b=doc.createElement("button");b.type="button";b.className="prc-session-button";b.textContent=label;b.addEventListener("click",fn);choices.append(b);return b;}
+ function renderRecord(){
+  view?.destroy();view=null;display.replaceChildren();
+  if(!permitted()||!record||!last)return;
+  const value=record;
+  // Present text before synchronization is accepted. Acknowledgement is
+  // not proof that an arbitrary recording has matching timings.
+  const rows=confirmed?value.rows:null;
+  const preview=value.plain??value.rows?.map(r=>r.lines.join("\n")).join("\n")??null;
+  view=mountPracticeLyrics({host:display,rows,plain:preview,duration:last.duration,
+   allowed:permitted,onSection:interval=>{if(!confirmed||!permitted()||onSection(interval)===false)throw Error("LYRIC_SECTION_REJECTED");}});
+  heading.hidden=true;view.setPosition(last.time);
+ }
+ async function choose(meta){
+  if(!permitted()||controller||record)return;
+  const current=new AbortController();controller=current;choices.replaceChildren();
+  status.textContent="歌詞を取得中…";
+  try{
+   const value=await client.getById(meta.id,{signal:current.signal});
+   if(!permitted()||controller!==current||current.signal.aborted)return;
+   if(value.id!==meta.id||!matching(value.trackName,trackName)||!matching(value.artistName,artistName)||
+      value.albumName!==meta.albumName||value.duration!==meta.duration||value.instrumental)throw Error("LYRIC_METADATA_MISMATCH");
+   record=value;confirmed=false;onReference(value.id);
+   status.textContent=value.rows?"歌詞のタイミングを動画と確認してください。":"同期情報がないため、歌詞のみ表示します。";
+   renderRecord();
+   if(value.rows)button("タイミングを確認して同期表示",()=>{
+    if(!permitted()||record!==value||!last||confirmed)return;
+    if(value.rows.some(r=>r.timeMs>last.duration*1000)){status.textContent="動画の長さと歌詞が一致しません。";return;}
+    confirmed=true;choices.replaceChildren();status.textContent="";renderRecord();
+   });
+  }catch{if(permitted()&&controller===current){record=null;view?.destroy();view=null;heading.hidden=false;display.replaceChildren();onReference(null);status.textContent="歌詞を取得できませんでした。";}}
+  finally{if(controller===current)controller=null;}
+ }
+ async function search(){
+  if(started||!permitted()||!last)return;
+  started=true;
+  if(!name(trackName)||!name(artistName)){status.textContent="曲名・アーティスト名を確認できません。";return;}
+  const current=new AbortController();controller=current;status.textContent="歌詞候補を検索中…";
+  try{
+   client??=createLyricsClient({rightsApproved:permitted});
+   const items=await client.search({trackName,artistName,signal:current.signal});
+   if(!permitted()||controller!==current||current.signal.aborted)return;
+   const matches=items.filter(m=>matching(m.trackName,trackName)&&matching(m.artistName,artistName)&&!m.instrumental&&(m.hasSyncedLyrics||m.hasPlainLyrics));
+   if(!matches.length){status.textContent="一致する歌詞が見つかりませんでした。";return;}
+   status.textContent="動画と同じバージョンの歌詞を選択してください。";
+   for(const m of matches)button(m.trackName+" ／ "+m.artistName+(m.albumName?" ／ "+m.albumName:"")+"（"+Math.round(m.duration)+"秒）",()=>void choose(m));
+  }catch{if(permitted()&&controller===current)status.textContent="歌詞候補を取得できませんでした。";}
+  finally{if(controller===current)controller=null;}
+ }
+ function update(snapshot){
+  if(!active()){destroy();return;}
+  if(!permitted()){if(started||controller||view||record)clear();last=null;started=false;status.textContent="歌詞表示は利用条件の確認後に有効になります。";return;}
+  last=snapshot&&Number.isFinite(snapshot.duration)&&snapshot.duration>0&&Number.isFinite(snapshot.time)?snapshot:null;
+  if(!last){view?.setPosition(null);return;}
+  if(view)view.setPosition(last.time);
+  if(!started)void search();
+ }
+ function destroy(){if(disposed)return;disposed=true;clear();section.remove();}
+ update(null);
+ return Object.freeze({update,destroy});
+}
