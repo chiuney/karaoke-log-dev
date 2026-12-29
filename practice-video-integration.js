@@ -129,6 +129,8 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-menu summary::-webkit-details-marker{display:none}
  .prc-v15-menu a{display:block;color:var(--accent);padding:8px}
  .prc-v15-picker:has(.prc-v15-menu:not([hidden]))>.prc-v15-video-url:not([open]){display:none}
+ .prc-session-host button,.prc-session-host select{box-sizing:border-box;min-width:44px;min-height:44px}
+ @media(max-width:360px){.prc-v15-transport{grid-template-columns:64px minmax(44px,1fr) 54px minmax(44px,1fr) 0px}.prc-session-panel .prc-v15-transport button{min-width:44px}}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
