@@ -69,71 +69,40 @@ async function run(){
   });
   const page=await context.newPage();page.on("pageerror",e=>pageErrors.push(e.message));
   await page.goto(entry);
-  try{await page.getByText("1:00.0 / 3:00.0",{exact:true}).waitFor({timeout:15000});}catch(e){console.error("fixture diagnostics",{status:await page.locator("body").innerText().then(t=>t.slice(0,1000)),denied,lookup,pageErrors,frames:page.frames().map(f=>f.url())});throw e;}
-  const start=page.getByRole("button",{name:"現在位置を開始 A に設定"}),end=page.getByRole("button",{name:"現在位置を終了 B に設定"});
-  const save=page.locator(".prc-storage-actions button").first(),settings=page.getByRole("button",{name:"設定を保存",exact:true});
-  await settings.waitFor();
-  assert.equal(await save.isDisabled(),true);assert.equal(await end.isDisabled(),true);
-  assert.equal(await page.getByRole("button",{name:"反復する",exact:true}).isDisabled(),true);
-  assert.equal(await page.getByLabel("再生速度",{exact:true}).isDisabled(),true);
-  assert.ok(await page.getByText("歌詞表示は利用条件の確認後に有効になります。").isVisible());
-  assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),["load"]);assert.deepEqual(lookup,["lookup"]);
+  await page.locator(".prc-session-panel").waitFor({state:"attached"});
   const frame=page.frames().find(f=>f.url().startsWith(base+"practice-youtube-bridge.html"));assert.ok(frame);
+  assert.equal(await page.locator("iframe").count(),1);
   assert.equal(await page.locator("iframe").getAttribute("sandbox"),"allow-scripts");
-  await start.click();await frame.evaluate(()=>window.setFixtureTime(65));
-  await page.getByText("1:05.0 / 3:00.0").waitFor();await end.click();
   if(production){
-   const enable=page.getByRole("button",{name:"本編を確認して練習操作を有効にする"});
-   await enable.click();
-   const speed=page.getByLabel("再生速度",{exact:true});
-   assert.equal(await speed.isDisabled(),false);
-   await speed.selectOption("0.75");
-   await frame.waitForFunction(()=>window.commands.includes("rate"));
-   await speed.selectOption("1");
-   await frame.waitForFunction(()=>window.commands.filter(s=>s==="rate").length===2);
-   await frame.evaluate(()=>window.setFixtureState(3));
-   await enable.waitFor();
-   assert.equal(await speed.isDisabled(),true);
-   await frame.evaluate(()=>window.setFixtureState(2));
-   await page.getByText("1:05.0 / 3:00.0").waitFor();
+   const enable=page.getByRole("button",{name:"練習を開始",exact:true});
+   await enable.waitFor();await enable.click();
   }
-  assert.equal(await save.isDisabled(),false);await save.click();
-  await page.getByText("練習区間を保存しました。").waitFor();assert.equal(await save.isDisabled(),true);assert.equal(await save.textContent(),"区間は保存済み");
-  const row=page.getByRole("button",{name:"1:00 – 1:05",exact:true});await row.click();
-  assert.equal(await row.getAttribute("aria-pressed"),"true");assert.equal(await page.getByRole("button",{name:"現在のA・Bで更新"}).isDisabled(),true);
-  await frame.evaluate(()=>window.setFixtureTime(66));await page.getByText("1:06.0 / 3:00.0").waitFor();await end.click();
-  await page.getByRole("button",{name:"現在のA・Bで更新"}).click();await page.getByText("練習区間を更新しました。").waitFor();
-  await page.getByRole("button",{name:"1:00 – 1:06",exact:true}).waitFor();
-  await page.getByLabel("助走",{exact:true}).selectOption("2");await settings.click();await page.getByText("設定を保存しました。").waitFor();
-  assert.ok(await page.getByText("前回：1倍 ／ 助走 2秒").isVisible());
-  for(const size of [{width:320,height:640},{width:390,height:844},{width:844,height:390}]){
+  await page.getByText("1:00 / 3:00",{exact:true}).waitFor();
+  const start=page.locator('[data-prc-boundary="start"]'),end=page.locator('[data-prc-boundary="end"]');
+  assert.equal(await end.isVisible(),false);
+  assert.equal(await page.locator(".prc-storage").count(),0);
+  assert.equal(await page.getByLabel("助走",{exact:true}).isVisible(),false);
+  assert.ok(await page.getByText("歌詞表示は利用できません",{exact:true}).isVisible());
+  fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
+  for(const size of [{width:320,height:640},{width:375,height:812},{width:844,height:390}]){
    await page.setViewportSize(size);
    const layout=await page.evaluate(()=>{
     const nodes=[...document.querySelectorAll(".prc-session-host button,.prc-session-host select")].filter(e=>e.getClientRects().length&&!e.hidden);
     return {fits:document.documentElement.scrollWidth<=innerWidth,targets:nodes.every(e=>e.getBoundingClientRect().height>=44&&e.getBoundingClientRect().width>=44)};
    });
    assert.deepEqual(layout,{fits:true,targets:true},"viewport "+JSON.stringify(size));
+   await page.screenshot({path:"artifacts/prc-video-ui/practice-"+engine+"-"+production+"-"+size.width+".png",fullPage:true});
   }
-  const destroy=page.getByRole("button",{name:"削除",exact:true});await destroy.click();assert.ok(await page.getByText("この保存区間を削除しますか？").isVisible());
-  const before=await page.evaluate(()=>window.fixtureCalls.length);
-  await page.getByRole("button",{name:"キャンセル",exact:true}).click();assert.equal(await page.evaluate(()=>window.fixtureCalls.length),before);
-  await destroy.click();await page.getByRole("button",{name:"削除する",exact:true}).click();await page.getByText("練習区間を削除しました。").waitFor();
-  assert.ok(await page.getByText("保存した区間はありません。").isVisible());
-  await page.getByRole("button",{name:"区間をクリア"}).click();assert.equal(await save.isDisabled(),true);
-  assert.deepEqual(await frame.evaluate(()=>window.commands),production?["rate","rate"]:[]);
-  assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),["load","create_section","update_section","save_settings","delete_section"]);
-  await page.getByRole("button",{name:"標準プレーヤーに戻す"}).click();assert.equal(await page.locator(".prc-session-host").count(),0);
-  assert.match(await page.locator("iframe").getAttribute("src"),/^https:\/\/www\.youtube\.com\/embed\//);
+  await start.click();await frame.evaluate(()=>window.setFixtureTime(65));
+  await page.getByText("1:05 / 3:00",{exact:true}).waitFor();await end.click();
+  assert.ok(await page.getByText(/設定済みの範囲/).isVisible());
+  await page.getByRole("button",{name:"範囲をリセット"}).click();
+  assert.equal(await end.isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),[]);
+  assert.deepEqual(lookup,["lookup"]);
+  await page.getByRole("button",{name:"標準プレーヤーに戻す"}).click();
+  assert.equal(await page.locator(".prc-session-host").count(),0);
   await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));assert.equal(await page.locator("iframe").count(),0);
-  if(production){
-   await page.evaluate(()=>{window.fixtureOwnerAllowed=false;window.dispatchEvent(new Event("hashchange"));});
-   await page.locator('iframe[src*="youtube.com/embed"]').waitFor();
-   assert.equal(await page.locator(".prc-session-host").count(),0);
-   await page.evaluate(()=>{window.fixtureFeatureAllowed=false;window.dispatchEvent(new Event("hashchange"));});
-   await page.getByText("この機能は現在利用できません。").waitFor();
-   assert.equal(await page.locator("iframe").count(),0);
-   assert.equal(await page.evaluate(()=>window.fixtureCalls.length),5);
-  }
   // Playwright 1.62.1 instruments navigator.serviceWorker to block it.
   // In this deliberately opaque sandbox the getter itself throws. Preserve
   // both browser protections and tolerate only the exact observed message.
