@@ -4,8 +4,8 @@ const toData=x=>"data:text/javascript;base64,"+Buffer.from(x).toString("base64")
 const clientModule=toData(fs.readFileSync("prc-video-client.js","utf8"));
 const picker=toData(fs.readFileSync("prc-video-picker.js","utf8"));
 const pitchModule=toData(fs.readFileSync("prc-practice-pitch.js","utf8"));
-const integration=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=ux15-layout3",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchModule));
-const access=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=ux15-rebuild1",integration).replace("./prc-video-client.js",clientModule));
+const integration=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=prc-repair1",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchModule));
+const access=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-repair1",integration).replace("./prc-video-client.js",clientModule));
 const recordId="12345678-1234-1234-1234-123456789abc",origin="https://mpewcakridmkfwefcilm.supabase.co";
 const first="aaaaaaaaaaa",second="bbbbbbbbbbb",winner="ccccccccccc";
 // Use the deployed HTML shell and actual theme, omitting scripts/CSP only in
@@ -24,7 +24,7 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   await page.setContent('<main></main>');
   await page.evaluate(async ({url,origin,recordId,first,second,winner})=>{
    window.calls=[];window.allowed=true;
-   window.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>body.action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}};};
+   window.fetch=async(url,opts)=>{if(String(url).endsWith("/functions/v1/owner-dashboard"))return {ok:true,json:async()=>({records:[{recordId:"12345678-1234-1234-1234-123456789abc",song:"試験曲",artist:"試験歌手",isVisible:true}]})};const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>body.action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}};};
    const {connectPracticeVideo}=await import(url);const client={supabaseUrl:origin,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}})}};
    window.controller=new AbortController();
    connectPracticeVideo({client,projectOrigin:origin,host:document.querySelector("main"),recordId,allowed:()=>window.allowed,signal:window.controller.signal});
@@ -71,8 +71,8 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
     window.calls=[];window.legacyOpened=0;window.featureChecks=0;
     window.KaraokeSynthetic={open(){window.legacyOpened++;},close(){}};
     const production="https://hwvjkzxjxkxuyhhetbfl.supabase.co",isolation="https://mpewcakridmkfwefcilm.supabase.co";
-    window.fixtureClient={supabaseUrl:variant==="isolated_developer"?isolation:production,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}}),onAuthStateChange(){}},rpc:async(name)=>{if(name==='prc_practice_v2_enabled')return {data:false};window.featureChecks++;return {data:variant==="denied"?[]:["singing_practice"]};}};
-    window.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>["review","expired_review"].includes(variant)?(body.action==="lookup"?{kind:"review",reviewCandidates:[{videoId:first,expires:Date.now()+(variant==="expired_review"&&window.calls.length===1?-1000:600000),proof:"a".repeat(64)}]}:{kind:"registered",videoId:first}):variant==="not_found"?{kind:"not_found"}:variant==="candidate"?{kind:"candidate",videoId:first,candidateIds:[first]}:{kind:"registered",videoId:first}};};
+    window.fixtureClient={supabaseUrl:variant==="isolated_developer"?isolation:production,auth:{getSession:async()=>({data:{session:{access_token:"synthetic",user:{id:"synthetic-owner"}}}}),onAuthStateChange(){}},rpc:async(name)=>{if(name==='prc_practice_v2_enabled')return {data:false};window.featureChecks++;return {data:variant==="denied"?[]:["singing_practice"]};}};
+    window.fetch=async(url,opts)=>{if(String(url).endsWith("/functions/v1/owner-dashboard"))return {ok:true,json:async()=>({records:[{recordId:"12345678-1234-1234-1234-123456789abc",song:"試験曲",artist:"試験歌手",isVisible:true}]})};const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>["review","expired_review"].includes(variant)?(body.action==="lookup"?{kind:"review",reviewCandidates:[{videoId:first,expires:Date.now()+(variant==="expired_review"&&window.calls.length===1?-1000:600000),proof:"a".repeat(64)}]}:{kind:"registered",videoId:first}):variant==="not_found"?{kind:"not_found"}:variant==="candidate"?{kind:"candidate",videoId:first,candidateIds:[first]}:{kind:"registered",videoId:first}};};
     await import(url);
    },{url:access,variant,first});
    await p.waitForFunction(()=>window.featureChecks===1);
@@ -119,7 +119,7 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
     assert.equal(await p.locator("iframe").count(),0);assert.equal(await p.evaluate(()=>window.calls.length),0);
     assert.equal(await p.evaluate(()=>window.legacyOpened),0);
    }else if(variant==="no_record"){
-    await p.getByText("分析画面から曲を選択してください。").waitFor();
+    await p.getByText("練習する曲を選択してください。").waitFor();
     assert.equal(await p.locator("iframe").count(),0);assert.equal(await p.evaluate(()=>window.calls.length),0);
     assert.equal(await p.evaluate(()=>window.legacyOpened),0);
    }else{
@@ -133,8 +133,8 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   const notes={schema:"prc-notes-v1",title:"試験曲",coverage:"complete",videoId:first,lengthMs:4000,timeUnit:"ms",pitchUnit:"midi",records:[{start:0,duration:500,pitch:60},{start:1000,duration:500,pitch:62}]};
   const pair={videoId:first,lengthMs:4000,rightsVerified:true,alignmentVerified:true,publicationVerified:true,notes};
   const pitchFixture=toData(fs.readFileSync("prc-practice-pitch.js","utf8").replace("const approvedPairs=Object.freeze([]);","const approvedPairs=Object.freeze("+JSON.stringify([pair])+");"));
-  const integrationFixture=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=ux15-layout3",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchFixture));
-  const accessFixture=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=ux15-rebuild1",integrationFixture).replace("./prc-video-client.js",clientModule));
+  const integrationFixture=toData(fs.readFileSync("practice-video-integration.js","utf8").replace("./prc-video-client.js",clientModule).replace("./prc-video-picker.js?v=prc-repair1",picker).replace("./prc-practice-pitch.js?v=prc-pitch-v1",pitchFixture));
+  const accessFixture=toData(fs.readFileSync("practice-access.js","utf8").replace("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm",toData("export const createClient=()=>window.fixtureClient;")).replace("./practice-video-integration.js?v=prc-repair1",integrationFixture).replace("./prc-video-client.js",clientModule));
   const p=await browser.newPage({viewport:{width:375,height:812}});
   await p.route("https://chiuney.github.io/**",r=>r.fulfill({body:fixtureHtml,contentType:"text/html"}));
   await p.route("https://www.youtube.com/**",r=>r.fulfill({body:"<html><body>synthetic player</body></html>",contentType:"text/html"}));
@@ -142,8 +142,8 @@ fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   await p.addScriptTag({content:rawHtml.match(/<script>([\s\S]*?)<\/script>/)[1]});
   await p.evaluate(async ({url,recordId,first,second,winner})=>{
    window.calls=[];window.features=0;
-   window.fetch=async(_,opts)=>{const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>body.action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}};};
-   window.fixtureClient={supabaseUrl:"https://hwvjkzxjxkxuyhhetbfl.supabase.co",auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}}),onAuthStateChange(){}},rpc:async(name)=>{if(name==='prc_practice_v2_enabled')return {data:false};window.features++;return {data:["singing_practice"]};}};
+   window.fetch=async(url,opts)=>{if(String(url).endsWith("/functions/v1/owner-dashboard"))return {ok:true,json:async()=>({records:[{recordId:"12345678-1234-1234-1234-123456789abc",song:"試験曲",artist:"試験歌手",isVisible:true}]})};const body=JSON.parse(opts.body);window.calls.push(body);return {ok:true,json:async()=>body.action==="lookup"?{kind:"candidate",videoId:first,candidateIds:[first,second]}:{kind:"registered",videoId:winner}};};
+   window.fixtureClient={supabaseUrl:"https://hwvjkzxjxkxuyhhetbfl.supabase.co",auth:{getSession:async()=>({data:{session:{access_token:"synthetic",user:{id:"synthetic-owner"}}}}),onAuthStateChange(){}},rpc:async(name)=>{if(name==='prc_practice_v2_enabled')return {data:false};window.features++;return {data:["singing_practice"]};}};
    window.emit=(info,variant="valid")=>{
     const f=document.querySelector("iframe"),widgetId=new URL(f.src).searchParams.get("widgetid");
     window.dispatchEvent(new MessageEvent("message",{source:variant==="source"?window:f.contentWindow,origin:variant==="origin"?"https://evil.example":"https://www.youtube.com",data:JSON.stringify({channel:"widget",id:variant==="widget"?"99999":widgetId,event:"infoDelivery",info})}));
