@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=ux15-cache1';
+import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=ux15-rebuild1';
 import {getPracticeVideoEndpoint} from './prc-video-client.js';
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const client=createClient(isolated?'https://mpewcakridmkfwefcilm.supabase.co':'https://hwvjkzxjxkxuyhhetbfl.supabase.co',isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
@@ -26,20 +26,20 @@ function showSimpleHeader(){
  const song=params.get('song'),artist=params.get('artist'),context=document.getElementById('practice-song-context');
  if(context){
   const valid=song&&artist&&song.length<=300&&artist.length<=300&&!/[\x00-\x1f\x7f]/.test(song+artist);
-  context.textContent=valid?song+' ／ '+artist:'';
+  context.replaceChildren();if(valid){const title=document.createElement('strong'),subtitle=document.createElement('small');title.textContent=song;subtitle.textContent=artist;subtitle.style.display='block';subtitle.style.fontWeight='400';subtitle.style.color='var(--muted)';context.append(title,subtitle);}
   context.hidden=!valid;
  }
  let options=[];try{options=JSON.parse(sessionStorage.getItem("prc-v15-song-options")||"[]");}catch{}
  if(!Array.isArray(options))options=[];
  options=options.filter(x=>x&&typeof x.song==="string"&&typeof x.artist==="string"&&typeof x.recordId==="string"&&/^[0-9a-f-]{36}$/i.test(x.recordId));
- header.querySelector("[data-prc-song-picker]")?.remove();
+ header.querySelector("[data-prc-song-picker]")?.remove();const oldWrap=header.querySelector(".prc-song-choice");if(oldWrap){if(context)oldWrap.before(context);oldWrap.remove();}
  if(options.length){
   const picker=document.createElement("select");picker.dataset.prcSongPicker="";picker.className="prc-v15-song-picker";picker.setAttribute("aria-label","練習する曲");
   const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="曲を選択";placeholder.disabled=true;picker.append(placeholder);
   for(const item of options){const o=document.createElement("option");o.value=item.recordId;o.textContent=item.song+" ／ "+item.artist;picker.append(o);}
   picker.value=options.some(x=>x.recordId===params.get("recordId"))?params.get("recordId"):"";
   picker.addEventListener("change",()=>{const item=options.find(x=>x.recordId===picker.value);if(item)location.replace("#"+new URLSearchParams(item));});
-  context?.after(picker);if(context&&picker.value)context.hidden=true;
+  if(context&&picker.value){const wrap=document.createElement("div");wrap.className="prc-song-choice";context.before(wrap);wrap.append(context,picker);context.hidden=false;}else context?.after(picker);
  }
  const search=document.getElementById('practice-youtube-search');
  if(search){

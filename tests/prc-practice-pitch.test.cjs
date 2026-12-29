@@ -20,6 +20,6 @@ test("legacy inline sync export and CSP remain valid in both HTML entries",()=>{
   const source=fs.readFileSync(name,"utf8"),script=source.match(/<script>([\s\S]*?)<\/script>/)[1];
   assert.ok(source.includes("sha256-"+crypto.createHash("sha256").update(script).digest("base64")));
   assert.match(script,/pitch:Object\.freeze\(\{importYoutubeNotes,syncNotesMatch,createYoutubeSync\}\)/);
-  assert.match(source,/practice-access\.js\?v=(?:prc-pitch-v1|prc-v2-owner-1|ux15-cache1)/);
+  assert.match(source,/practice-access\.js\?v=(?:prc-pitch-v1|prc-v2-owner-1|ux15-rebuild1)/);
  }
 });
