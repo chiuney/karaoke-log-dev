@@ -73,3 +73,9 @@
 - CSSは候補固有クラスの範囲で、狭い画面の折り返し、左右2列、文字切れ防止、選択状態、タップ領域・フォーカス表示を調整。既存DB/RPC、認証、通常画面のルート、CSP、公開Pagesは変更しない。
 - Node合成/静的試験40/40合格（第5段階36＋新規4）。区間の保存有無/重複・選択対象限定更新・削除確認/取消・競合後再読込、A/B選択通知とクリア、歌詞の追従再開を追加検証。
 - `tests/prc-practice-integrated-browser.cjs` は実HTML/CSP・アクセスモジュール・候補UIをPlaywrightで動かす試験。Auth/RPC・動画ルックアップ・sandboxのメディア観測は合成で、ネットワーク要求はすべて遮断またはfixtureで応答。320/390/844px幅で横溢れ・44px操作領域、保存/更新/削除/区間クリア、権限既定閉鎖・許可のないコマンド送信なし・標準プレイヤー復帰/離脱を確認する予定。ローカル環境はchromium起動スクリプトのみ存在し本体欠落のため実行開始できなかった。実ブラウザー結果は別途記録、実iPhone/Google OAuth/実動画/実歌詞は未確認。
+
+### 第6段階の実ブラウザー検証結果
+- 公開リポジトリ、標準Ubuntu 24.04 GitHub-hosted runners、Playwright 1.62.1固定。候補ブランチだけに対し専用ワークフローを追加（push先とワークフローファイルの変更に限定、contents:read、schedule/通常PR/デプロイ/シークレット/成果物アップロードなし）。既存本番疎通CIを発火させていない。ツールチェーン導入の通信とアプリの通信は区別する。
+- 初回 run https://github.com/chiuney/karaoke-log-dev/actions/runs/52482451214 は両エンジンで統合操作・3画面幅・離脱の確認を通過した後、PlaywrightのService Workerブロック処理がopaque sandboxのnavigator.serviceWorker getterで拒否された1件をpageerrorとして検出し失敗。Playwright 1.62.1の実装と両ログを照合し、sandbox allow-scriptsのみ・serviceWorkers:blockを維持したまま厳密な既知エラーメッセージ2種だけ許容（1件まで）、それ以外のpageerrorと想定外の要求を拒否する試験側の修正を行った。製品コードの変更はない。
+- 再試験 run https://github.com/chiuney/karaoke-log-dev/actions/runs/52482816578 （head `b1a1207622d6d183f5289912668d10d8b0542387`）：Chromium 151.0.7922.34・WebKit 26.5の両ジョブ成功、統合ブラウザー試験は各3画面幅（320×640、390×844、844×390 CSS px）で合格。Chromiumの歌詞ビュー実ブラウザー試験も合格。操作・描画レイアウト・既定閉鎖・保存CRUDは合成fixture。両統合試験はopaque sandboxの既知拒否各1件・その他pageerror 0、アプリの想定外通信0件、歌詞試験も外部通信0件。iPhone Safariやホーム画面追加、実Auth・実動画・実歌詞への接続ではない。
+- 本番/隔離DB・公開Pages・mainは今回変更なし。次は隔離実機用配備経路の決定（通常公開先を無断で切替えない）、実際のログイン・動画・保存操作、広告/読み込み安全性、歌詞利用条件/接続確認。実端末での最終デザイン確認は残る。
