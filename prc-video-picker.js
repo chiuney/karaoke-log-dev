@@ -12,7 +12,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  actions.append(next,confirm);
  const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
  const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menu.className="prc-v15-menu";menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";const change=document.createElement('button');change.type='button';change.textContent='動画を変更';change.addEventListener('click',()=>{menu.open=false;manual.open=true;},{signal});menu.append(menuLabel,change,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
- let candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
+ let reviews=new Map(),candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
  function update(){
@@ -32,7 +32,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  preview.addEventListener("prc-preview-ready",update,{signal});
  async function show(){
   await onVideo(current());
-  if(live())status.textContent=registered?"登録済みの動画":(candidates.length>1?`候補 ${index+1}/${candidates.length}：`:"")+"動画の内容を確認してから登録してください。";
+  if(live())status.textContent=registered?"登録済みの動画":(candidates.length>1?`候補 ${index+1}/${candidates.length}：`:"")+(reviews.has(current())?"曲名の表記が異なります。動画が同じ曲か確認してください。":"動画の内容を確認してから登録してください。");
  }
  function notifyRegistered(){
   if(live()&&registered&&typeof onRegistered==="function"){
@@ -40,11 +40,11 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }
  }
  async function load(){
-  if(!live()||busy)return;busy=true;failed=false;update();status.textContent="動画を読み込み中…";
+  if(!live()||busy)return;busy=true;failed=false;reviews.clear();candidates=[];update();status.textContent="動画を読み込み中…";
   try{
    const result=await api.lookup(recordId);if(!live())return;
    if(result.kind==="not_found"){failed=true;status.textContent="練習する動画が見つかりませんでした。";return;}
-   registered=result.kind==="registered";candidates=registered?[result.videoId]:result.candidateIds;index=0;await show();notifyRegistered();
+   registered=result.kind==="registered";reviews=new Map((result.reviewCandidates??[]).map(x=>[x.videoId,x]));candidates=registered?[result.videoId]:result.kind==="review"?[...reviews.keys()]:result.candidateIds;index=0;await show();notifyRegistered();
   }catch{if(live()){candidates=[];failed=true;status.textContent="動画を取得できませんでした。";}}
   finally{busy=false;if(live())update();}
  }
@@ -56,14 +56,14 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  },{signal});
  confirm.addEventListener("click",async()=>{
   if(!live()||busy||registered||!current()||!canConfirm(current()))return;
-  const selected=current();busy=true;update();
+  const selected=current(),review=reviews.get(selected);if(review&&review.expires<=Date.now()){await load();return;}busy=true;update();
   try{
-   const result=await api.confirm(recordId,selected);if(!live())return;
+   const result=await (review?api.confirm(recordId,selected,{confirmed:true,expires:review.expires,proof:review.proof}):api.confirm(recordId,selected));if(!live())return;
    registered=true;candidates=[result.videoId];index=0;
    if(result.videoId!==selected)await show();
    if(live())status.textContent=result.videoId===selected?"動画を登録しました。":"先に登録された共通動画を表示しました。";
    notifyRegistered();
-  }catch{if(live())status.textContent="動画を登録できませんでした。";}
+  }catch{if(live()){if(review){reviews.clear();candidates=[];failed=true;status.textContent="動画を再取得して確認してください。";}else status.textContent="動画を登録できませんでした。";}}
   finally{busy=false;if(live())update();}
  },{signal});
  cancel.addEventListener("click",()=>{manual.open=false;url.value="";},{signal});
