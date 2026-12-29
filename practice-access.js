@@ -36,6 +36,11 @@ function showSimpleHeader(){
   if(valid){const url=new URL("https://www.youtube.com/results");url.searchParams.set("search_query",song+" "+artist);search.href=url.href;search.textContent="YouTubeで動画を探す";}
  }
 
+ const back=header.querySelector("a.prc-back");
+ if(back){let sameApp=false;try{const from=new URL(document.referrer);sameApp=from.origin===location.origin&&from.pathname===new URL("./",location.href).pathname;}catch{}
+ back.textContent=sameApp?"‹ 前の画面に戻る":"‹ カラオケログへ戻る";
+ back.onclick=sameApp&&history.length>1?e=>{e.preventDefault();history.back();}:null;
+ }
  if(opener)opener.hidden=true;
 }
 function empty(message){
