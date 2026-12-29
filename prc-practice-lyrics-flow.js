@@ -12,10 +12,10 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
  const doc=host.ownerDocument,section=doc.createElement("section"),heading=doc.createElement("h3"),status=doc.createElement("p"),choices=doc.createElement("div"),display=doc.createElement("div");
  heading.textContent="歌詞";status.className="prc-simple-status";status.setAttribute("role","status");choices.className="prc-lyrics-choices";
  section.append(heading,status,choices,display);host.append(section);
- let disposed=false,started=false,controller=null,view=null,record=null,confirmed=false,last=null,client=provider;
+ let disposed=false,started=false,controller=null,view=null,record=null,confirmed=false,last=null,client=provider,preferredId=null,choiceMetadata=[];
  const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
  const permitted=()=>{try{return active()&&rightsApproved()===true;}catch{return false;}};
- function clear(){heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;record=null;confirmed=false;choices.replaceChildren();display.replaceChildren();onReference(null);}
+ function clear(){heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;record=null;confirmed=false;choiceMetadata=[];choices.replaceChildren();display.replaceChildren();onReference(null);}
  function button(label,fn){const b=doc.createElement("button");b.type="button";b.className="prc-session-button";b.textContent=label;b.addEventListener("click",fn);choices.append(b);return b;}
  function renderRecord(){
   view?.destroy();view=null;display.replaceChildren();
@@ -49,6 +49,10 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
   }catch{if(permitted()&&controller===current){record=null;view?.destroy();view=null;heading.hidden=false;display.replaceChildren();onReference(null);status.textContent="歌詞を取得できませんでした。";}}
   finally{if(controller===current)controller=null;}
  }
+ function renderChoices(){
+  choices.replaceChildren();
+  for(const m of choiceMetadata)button((m.id===preferredId?"前回の歌詞：":"")+m.trackName+" ／ "+m.artistName+(m.albumName?" ／ "+m.albumName:"")+"（"+Math.round(m.duration)+"秒）",()=>void choose(m));
+ }
  async function search(){
   if(started||!permitted()||!last)return;
   started=true;
@@ -61,7 +65,7 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
    const matches=items.filter(m=>matching(m.trackName,trackName)&&matching(m.artistName,artistName)&&!m.instrumental&&(m.hasSyncedLyrics||m.hasPlainLyrics));
    if(!matches.length){status.textContent="一致する歌詞が見つかりませんでした。";return;}
    status.textContent="動画と同じバージョンの歌詞を選択してください。";
-   for(const m of matches)button(m.trackName+" ／ "+m.artistName+(m.albumName?" ／ "+m.albumName:"")+"（"+Math.round(m.duration)+"秒）",()=>void choose(m));
+   choiceMetadata=matches;renderChoices();
   }catch{if(permitted()&&controller===current)status.textContent="歌詞候補を取得できませんでした。";}
   finally{if(controller===current)controller=null;}
  }
@@ -75,5 +79,8 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
  }
  function destroy(){if(disposed)return;disposed=true;clear();section.remove();}
  update(null);
- return Object.freeze({update,destroy});
+ return Object.freeze({update,destroy,setPreferredId(id){
+  preferredId=Number.isSafeInteger(id)&&id>0?id:null;
+  if(permitted()&&!record&&!controller&&choiceMetadata.length)renderChoices();
+ }});
 }

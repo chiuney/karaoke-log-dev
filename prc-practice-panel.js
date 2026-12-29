@@ -1,5 +1,5 @@
 // Candidate panel mounted only after the existing video-registration gate.
-// UI state is transient; no fictitious "saved" status or storage.
+// The separately mounted storage candidate owns persistence.
 const time=s=>Number.isFinite(s)&&s>=0;
 const fmt=s=>time(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+"."+Math.floor(s*10)%10:"--:--";
 function create(doc,tag,txt,className){const e=doc.createElement(tag);if(txt!==undefined)e.textContent=txt;if(className)e.className=className;return e;}
@@ -89,7 +89,26 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  repeat.addEventListener("click",begin,{signal:ctrl.signal});
  lead.addEventListener("change",()=>{if(!active())return;stop();manualStatus="";update();},{signal:ctrl.signal});
  rate.addEventListener("change",()=>{if(!canControl())return;try{session.setRate(Number(rate.value));manualStatus="";}catch{manualStatus="再生速度を変更できませんでした。";}update();},{signal:ctrl.signal});
+ function getSaveableSection(){
+  if(!active()||!validRange())return null;
+  return Object.freeze({start,end,duration:last.duration});
+ }
+ function getObservedSettings(){
+  if(!active()||!last||!Number.isFinite(last.rate))return null;
+  return Object.freeze({rate:last.rate,leadSeconds:getLead()});
+ }
+ function applySavedSettings(settings){
+  if(!active()||!settings||!leadOptions.includes(settings.leadSeconds))return false;
+  stop();lead.value=String(settings.leadSeconds);manualStatus="";
+  // Restore the lead independently. Rate is an explicit user action,
+  // only if the actual current player supports it and controls are authorized.
+  if(last?.rate===settings.rate){update();return true;}
+  if(!last||!canControl()){manualStatus="助走を復元しました。再生速度は現在変更できません。";update();return false;}
+  try{if(!session.rates().includes(settings.rate))throw Error("UNAVAILABLE_RATE");session.setRate(settings.rate);}
+  catch{manualStatus="助走を復元しました。再生速度は現在変更できません。";update();return false;}
+  manualStatus="助走を復元しました。再生速度を確認しています。";update();return true;
+ }
  function destroy(){if(disposed)return;disposed=true;stop();ctrl.abort();panel.remove();}
  update();
- return Object.freeze({feed,setSection,lyricsHost,destroy,getSelection:()=>Object.freeze({start,end,lead:getLead()})});
+ return Object.freeze({feed,setSection,lyricsHost,destroy,getSaveableSection,getObservedSettings,applySavedSettings,getSelection:()=>Object.freeze({start,end,lead:getLead()})});
 }

@@ -58,7 +58,7 @@ export function createPracticeVideoFrame(doc,id,pitch=null){
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -103,7 +103,15 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   const {mountRegisteredPractice}=await import("./prc-practice-integration.js");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
-  disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,
+  let storage;
+  // Explicit separate gate for the unapplied storage draft. The normal
+  // caller leaves it false. No production destination can be constructed.
+  if(storageCandidate===true){
+   const {createPracticeStorage}=await import("./prc-practice-storage.js");
+   if(!active()||selected!==id||disposePractice)return;
+   storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal});
+  }
+  disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,
    allowed:()=>active()&&selected===id,restoreNative:()=>{if(active()&&selected===id)showNative(id);}});
  }
  return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showNative,
