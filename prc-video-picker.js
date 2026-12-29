@@ -2,7 +2,7 @@
 // not an additional checkbox, is the user's confirmation of the current video.
 export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered,uiActions={}}){
  const panel=document.createElement("section"),status=document.createElement("p"),next=document.createElement("button"),confirm=document.createElement("button"),actions=document.createElement("div");
- status.className="prc-simple-status";
+ panel.className="prc-v15-picker";status.className="prc-simple-status";
  status.setAttribute("role","status");
  actions.className="prc-simple-actions";
  next.type=confirm.type="button";
@@ -11,7 +11,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  confirm.dataset.videoConfirm="";
  actions.append(next,confirm);
  const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
- const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";menu.append(menuLabel,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
+ const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menu.className="prc-v15-menu";menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";menu.append(menuLabel,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
  let candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
