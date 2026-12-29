@@ -18,17 +18,18 @@ function mock(){
  setInterval:(f)=>{timers.set(++timerId,f);return timerId;},clearInterval:i=>timers.delete(i)};
  const source={postMessage:(...args)=>sent.push(args)};
  const doc={defaultView:win,hidden:false,createElement(t){const el=new Element(this,t);if(t==="iframe")el.contentWindow=source;return el;}};
- const receive=(d,origin="null",src=source)=>events.message?.({data:{session:nonce,...d},source:src,origin});
+ const receive=(d,origin="https://chiuney-karaoke-player.github.io",src=source)=>events.message?.({data:{session:nonce,...d},source:src,origin});
  const snap=(t=1)=>({op:"snapshot",videoId:id,time:t,duration:10,state:1,rate:1,rates:[.5,1]});
  return {win,doc,sent,timers,events,receive,snap,setTime:t=>time=t,source};
 }
-test("sandbox bridge accepts only bound opaque channel and valid fresh snapshots; default commands closed",async()=>{
+test("sandbox bridge accepts only bound dedicated-origin channel and valid fresh snapshots; default commands closed",async()=>{
  const {createPracticeBridgeFrame,createPracticeBridge}=await bridgeMod,m=mock();
  let ready=0,observed=0,stale=0,errors=[],control=false;
  const f=createPracticeBridgeFrame(m.doc),b=createPracticeBridge({frame:f,videoId:id,allowed:()=>true,commandAllowed:()=>control,onReady:()=>ready++,onSnapshot:()=>observed++,onStale:()=>stale++,onError:e=>errors.push(e)});
- a.equal(f.getAttribute("sandbox"),"allow-scripts");
- f.events.load();a.deepEqual(m.sent[0],[{session:nonce,op:"init3",value:id},"*"]);
- m.receive({op:"ready"},"https://chiuney.github.io");m.receive({op:"ready"},"null",{});m.receive({op:"ready",session:"wrong"});a.equal(ready,0);
+ a.equal(f.getAttribute("sandbox"),"allow-scripts allow-same-origin");
+ a.equal(f.src,"https://chiuney-karaoke-player.github.io/practice-youtube-bridge-v4.html");
+ f.events.load();a.deepEqual(m.sent[0],[{session:nonce,op:"init3",value:id},"https://chiuney-karaoke-player.github.io"]);
+ m.receive({op:"ready"},"https://chiuney.github.io");m.receive({op:"ready"},"null");m.receive({op:"ready"},"https://chiuney-karaoke-player.github.io",{});m.receive({op:"ready",session:"wrong"});a.equal(ready,0);
  m.receive({op:"ready"});a.equal(ready,1);
  m.receive({...m.snap(),videoId:"zyxwvutsrqp"});m.receive({...m.snap(),duration:0});a.equal(observed,0);
  m.receive(m.snap());a.equal(observed,1);a.equal(b.player.getCurrentTime(),1);
@@ -183,4 +184,22 @@ test("registered video menu exposes retry but hides unsupported shared replaceme
   await flush();const menu=panel.children[3],manual=panel.children[4];
   a.equal(menu.hidden,false);a.equal(menu.children[1].hidden,true);a.equal(menu.children[2].hidden,false);a.equal(manual.hidden,true);menu.children[2].click();a.deepEqual(reloads,[id]);
  }finally{signal.abort();global.document=oldDoc;global.MutationObserver=oldObserver;}
+});
+
+
+test("v4 bridge runs only on the dedicated origin and exact parent, enforces nonce and no autoplay",()=>{
+ const html=fs.readFileSync(require("node:path").join(__dirname,"../practice-youtube-bridge-v4.html"),"utf8"),js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ a.ok(html.includes("'sha256-"+crypto.createHash("sha256").update(js).digest("base64")+"'"));
+ const vm=require("node:vm"),sent=[],commands=[],events={},parent={postMessage:(d,o)=>sent.push([d,o])};let options;
+ const host="https://chiuney-karaoke-player.github.io",root="https://chiuney.github.io";
+ const player={getVideoUrl:()=>"https://www.youtube.com/watch?v="+id,getCurrentTime:()=>1,getDuration:()=>10,getPlayerState:()=>2,getPlaybackRate:()=>1,getAvailablePlaybackRates:()=>[.5,1],playVideo:()=>commands.push("play"),pauseVideo:()=>commands.push("pause"),seekTo:t=>commands.push(t),setPlaybackRate:r=>commands.push(r),destroy:()=>{}};
+ const ctx={window:{origin:"null"},parent,URL,document:{hidden:false,createElement:()=>({}),head:{append(){}}},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){},YT:{Player:function(_h,o){options=o;return player;}},addEventListener:(k,v)=>events[k]=v};
+ vm.runInNewContext(js,ctx);a.equal(events.message,undefined);
+ ctx.window.origin=root;vm.runInNewContext(js,ctx);a.equal(events.message,undefined);
+ ctx.window.origin=host;vm.runInNewContext(js,ctx);
+ const send=(op,value,origin=root,source=parent,session=nonce)=>events.message({source,origin,data:{session,op,value}});
+ send("init3",id,"https://wrong.example");send("init3",id,root,{});send("init2",id);send("init3",id,root,parent,"bad");a.equal(ctx.window.onYouTubeIframeAPIReady,undefined);
+ send("init3",id);ctx.window.onYouTubeIframeAPIReady();options.events.onReady();a.equal(options.playerVars.origin,host);a.equal(options.playerVars.autoplay,0);a.ok(sent.some(([d])=>d.op==="ready"));a.ok(sent.every(([,o])=>o===root));
+ send("rate",.5,"https://wrong.example");send("play",null,root,parent,"bad");a.deepEqual(commands,[]);send("rate",.5);send("play",null);a.deepEqual(commands,[.5,"play"]);
+ ctx.document.hidden=true;send("seek",1);a.deepEqual(commands,[.5,"play"]);
 });

@@ -1,4 +1,4 @@
-import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js?v=prc-repair1";
+import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js?v=prc-origin-v4";
 import {createYoutubePracticeSession} from "./prc-youtube-session.js?v=prc-repair1";
 import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-repair1";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";

@@ -1,7 +1,9 @@
-// Sandboxed same-site bridge, with its own opaque origin. The auth-bearing
-// parent never executes the external YouTube API script.
+// Sandboxed separate-origin bridge. The auth-bearing parent never executes
+// the external YouTube API script or grants it access to app-origin storage.
 const ROOT="https://chiuney.github.io";
-const BRIDGE=ROOT+"/karaoke-log-dev/practice-youtube-bridge.html?v=prc-v3-repair1";
+const BRIDGE_ORIGIN="https://chiuney-karaoke-player.github.io";
+const BRIDGE=BRIDGE_ORIGIN+"/practice-youtube-bridge-v4.html";
+const SANDBOX="allow-scripts allow-same-origin";
 const VIDEO=/^[A-Za-z0-9_-]{11}$/;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const STAGES=new Set(["API_LOADING","API_SCRIPT_LOADED","API_READY","PLAYER_CREATED","PLAYER_READY","WAIT_VIDEO_ID","WAIT_DURATION","WAIT_CLOCK","WAIT_RATE","SNAPSHOT_SENT"]);
@@ -17,8 +19,9 @@ export function createPracticeBridgeFrame(doc){
  const f=doc.createElement("iframe");
  f.title="YouTube公式プレーヤー";
  f.referrerPolicy="strict-origin-when-cross-origin";
- // Never grant allow-same-origin, top-navigation, popups, forms or storage.
- f.setAttribute("sandbox","allow-scripts");
+ // Only this distinct, dedicated origin receives allow-same-origin.
+ // Never grant top-navigation, popups or forms.
+ f.setAttribute("sandbox",SANDBOX);
  f.setAttribute("allow","encrypted-media; picture-in-picture; fullscreen");
  f.allowFullscreen=true;
  f.src=BRIDGE;return f;
@@ -26,7 +29,7 @@ export function createPracticeBridgeFrame(doc){
 
 export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>false,onReady=()=>{},onSnapshot=()=>{},onStale=()=>{},onError=()=>{},onCommand=()=>{},onStatus=()=>{},
  win=frame?.ownerDocument?.defaultView,now=()=>win.performance.now()}={}){
- if(!frame||!win||win.location.origin!==ROOT||frame.src!==BRIDGE||frame.getAttribute("sandbox")!=="allow-scripts"||typeof videoId!=="string"||!VIDEO.test(videoId)||
+ if(!frame||!win||win.location.origin!==ROOT||frame.src!==BRIDGE||frame.getAttribute("sandbox")!==SANDBOX||typeof videoId!=="string"||!VIDEO.test(videoId)||
  typeof allowed!=="function"||typeof commandAllowed!=="function")throw Error("INVALID_BRIDGE");
  const session=sessionId(win.crypto);if(!UUID.test(session))throw Error("INVALID_BRIDGE_SESSION");
  let disposed=false,loaded=false,ready=false,last=null,receivedAt=0,stale=false,timeout=null,poll=null,source=null,stage="FRAME_LOADING";
@@ -40,10 +43,10 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
  function status(next){if(stage===next)return;stage=next;try{onStatus(next);}catch{fail("BRIDGE_CALLBACK");}}
  function fail(reason){if(disposed)return;destroy();onError(reason);}
  function send(op,value){
-  if(!authorized()||!loaded||frame.src!==BRIDGE||frame.getAttribute("sandbox")!=="allow-scripts"||frame.contentWindow!==source||!source)throw Error("BRIDGE_UNAVAILABLE");
-  // Opaque origin cannot be a targetOrigin. Bind exact WindowProxy, nonce,
-  // fixed sandbox and fixed URL; send only video ID or numeric command.
-  source.postMessage({op,session,value},"*");
+  if(!authorized()||!loaded||frame.src!==BRIDGE||frame.getAttribute("sandbox")!==SANDBOX||frame.contentWindow!==source||!source)throw Error("BRIDGE_UNAVAILABLE");
+  // Bind exact WindowProxy, origin, nonce, sandbox and fixed URL.
+  // Send only video ID or numeric command.
+  source.postMessage({op,session,value},BRIDGE_ORIGIN);
  }
  function load(){
   if(!authorized()){destroy();return;}
@@ -53,7 +56,7 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
  }
  function receive(e){
   if(!authorized()){destroy();return;}
-  if(!loaded||frame.src!==BRIDGE||frame.getAttribute("sandbox")!=="allow-scripts"||e.source!==source||e.source!==frame.contentWindow||e.origin!=="null")return;
+  if(!loaded||frame.src!==BRIDGE||frame.getAttribute("sandbox")!==SANDBOX||e.source!==source||e.source!==frame.contentWindow||e.origin!==BRIDGE_ORIGIN)return;
   const d=e.data;if(!d||d.session!==session)return;
   if(d.op==="error"&&keys(d,"code,op,session")&&typeof d.code==="string"&&/^[A-Z0-9_]{1,50}$/.test(d.code)){fail(d.code);return;}
   if(d.op==="status"&&keys(d,"code,op,session")&&STAGES.has(d.code)){status(d.code);return;}
