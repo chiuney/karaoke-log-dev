@@ -106,6 +106,16 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-lyric-nav{min-height:44px;width:44px;border:0;background:transparent;color:var(--accent,#376e65)}
  .prc-simple-card:has(.prc-session-host)>section{order:3}
  .prc-session-range:has([data-prc-boundary="end"][hidden]){grid-template-columns:1fr}
+ .prc-simple-header{padding:8px 12px 0}
+ .prc-simple-header h1{margin:0;font-size:var(--font-heading,18px)}
+ .prc-simple-header #practice-song-context{padding:8px 0;overflow-wrap:anywhere;font-size:var(--font-body,15px)}
+ .prc-v15-lyric-guide{font-size:var(--font-caption,12px);color:var(--muted,#5e6c66);margin:0}
+ .prc-v15-transport button{padding:6px 4px;min-width:0}
+ .prc-session-panel h3{margin:0;font-size:var(--font-body,15px)}
+ .prc-v15-seek{accent-color:var(--accent,#376e65)}
+ .prc-v15-markers{color:var(--accent,#376e65)}
+ .prc-session-panel .prc-session-options label{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+ .prc-session-panel .prc-session-options select{width:auto;min-width:76px}
  .prc-simple [hidden]{display:none!important}
  `;
  doc.head.append(style);
