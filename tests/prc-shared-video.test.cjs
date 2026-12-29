@@ -36,3 +36,35 @@ test("lookup verifies localized original recording metadata; confirmation repeat
  assert.deepEqual(await service.confirm("member",id,"aaaaaaaaaaa"),{kind:"registered",videoId:"aaaaaaaaaaa"});assert.equal(verifies,4);
  assert.deepEqual(await service.lookup("member",id),{kind:"registered",videoId:"aaaaaaaaaaa"});assert.equal(searches,1);assert.equal(verifies,4);
 });
+
+test("REV-222 signed review binds actor, song and video; no additional search",async()=>{
+ if(!globalThis.crypto)globalThis.crypto=require("node:crypto").webcrypto;
+ let row=null,searches=0;
+ const snippet={title:"Netanderthal Jin",channelTitle:"back number - Topic"},vid="a8rWWGdg2pw";
+ const service=createService({authorize:async a=>a==="member"||a==="other",reviewKey:"0123456789abcdef".repeat(4),clock:()=>now,repository:{isRetired:async()=>false,getSong:async()=>({title:"ネタンデルタール人",artist:"back number"}),getMapping:async()=>row,insertFirst:async v=>row??=v},search:async()=>{searches++;return [{id:{videoId:vid},snippet}]},verify:async id=>({id,snippet})});
+ const result=await service.lookup("member",id);assert.equal(result.kind,"review");
+ const review={...result.reviewCandidates[0],confirmed:true};
+ await assert.rejects(service.confirm("member",id,vid),/invalid_candidate/);
+ await assert.rejects(service.confirm("other",id,vid,review),/invalid_candidate/);
+ await assert.rejects(service.confirm("member",id,"bbbbbbbbbbb",review),/invalid_candidate/);
+ await assert.rejects(service.confirm("member","22345678-1234-1234-1234-123456789abc",vid,review),/invalid_candidate/);
+ await assert.rejects(service.confirm("member",id,vid,{...review,proof:"0".repeat(64)}),/invalid_candidate/);
+ assert.equal(row,null);
+ assert.deepEqual(await service.confirm("member",id,vid,review),{kind:"registered",videoId:vid});
+ assert.equal(searches,1);
+});
+
+test("REV-222 dedicated key absence, invalid key, different key and expiration",async()=>{
+ if(!globalThis.crypto)globalThis.crypto=require("node:crypto").webcrypto;
+ let row=null,time=now;
+ const snippet={title:"Netanderthal Jin",channelTitle:"back number - Topic"},vid="a8rWWGdg2pw";
+ const make=reviewKey=>createService({authorize:async()=>true,reviewKey,clock:()=>time,repository:{isRetired:async()=>false,getSong:async()=>({title:"ネタンデルタール人",artist:"back number"}),getMapping:async()=>row,insertFirst:async v=>row??=v},search:async()=>[{id:{videoId:vid},snippet}],verify:async id=>({id,snippet})});
+ const good=make("0123456789abcdef".repeat(4)),other=make("fedcba9876543210".repeat(4));
+ const review={...(await good.lookup("member",id)).reviewCandidates[0],confirmed:true};
+ for(const bad of [make(undefined),make("invalid"),other])await assert.rejects(bad.confirm("member",id,vid,review),/invalid_candidate/);
+ assert.deepEqual(await make(undefined).lookup("member",id),{kind:"not_found"});
+ time+=600001;await assert.rejects(good.confirm("member",id,vid,review),/invalid_candidate/);
+ assert.equal(row,null);
+ const fresh={...(await good.lookup("member",id)).reviewCandidates[0],confirmed:true};
+ assert.deepEqual(await good.confirm("member",id,vid,fresh),{kind:"registered",videoId:vid});
+});

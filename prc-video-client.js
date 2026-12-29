@@ -12,20 +12,24 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
  const url=new URL(endpoint);
  if(url.protocol!=="https:"||url.origin!==projectOrigin||new URL(client.supabaseUrl).origin!==projectOrigin||
     url.href!==getPracticeVideoEndpoint(projectOrigin)||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
- async function call(action,recordId,videoId){
+ async function call(action,recordId,videoId,review){
   if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
   if(action==="confirm"&&!validId(videoId))throw Error("invalid_video");
   const {data,error}=await client.auth.getSession();
   if(error||!data.session?.access_token)throw Error("unauthorized");
-  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId}),cache:"no-store",redirect:"error",credentials:"omit"});
+  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId,review}),cache:"no-store",redirect:"error",credentials:"omit"});
   if(!response.ok)throw Error("video_unavailable");
   const result=await response.json();
   if(result.kind==="not_found"&&action==="lookup")return result;
+  if(action==="lookup"&&result.kind==="review"){
+   const items=result.reviewCandidates;if(!Array.isArray(items)||items.length<1||items.length>10||!items.every(x=>validId(x?.videoId)&&Number.isSafeInteger(x.expires)&&typeof x.proof==="string"&&/^[0-9a-f]{64}$/i.test(x.proof))||new Set(items.map(x=>x.videoId)).size!==items.length)throw Error("invalid_response");
+   return {kind:"review",reviewCandidates:items.map(({videoId,expires,proof})=>({videoId,expires,proof}))};
+  }
   if(!validId(result.videoId))throw Error("invalid_response");
   if(result.kind==="registered")return {kind:result.kind,videoId:result.videoId};
   if(action!=="lookup"||result.kind!=="candidate"||!Array.isArray(result.candidateIds)||result.candidateIds.length<1||result.candidateIds.length>10||
     result.candidateIds[0]!==result.videoId||!result.candidateIds.every(validId)||new Set(result.candidateIds).size!==result.candidateIds.length)throw Error("invalid_response");
   return {kind:result.kind,videoId:result.videoId,candidateIds:result.candidateIds};
  }
- return {lookup:id=>call("lookup",id),confirm:(id,video)=>call("confirm",id,video)};
+ return {lookup:id=>call("lookup",id),confirm:(id,video,review)=>call("confirm",id,video,review)};
 }
