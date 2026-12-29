@@ -32,7 +32,7 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
  async function choose(meta){
   if(!permitted()||controller||record)return;
   const current=new AbortController();controller=current;choices.replaceChildren();
-  status.textContent="歌詞を取得中…";
+  status.textContent="歌詞を読み込み中…";
   try{
    const value=await client.getById(meta.id,{signal:current.signal});
    if(!permitted()||controller!==current||current.signal.aborted)return;
@@ -57,21 +57,21 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
   if(started||!permitted()||!last)return;
   started=true;
   if(!name(trackName)||!name(artistName)){status.textContent="曲名・アーティスト名を確認できません。";return;}
-  const current=new AbortController();controller=current;status.textContent="歌詞候補を検索中…";
+  const current=new AbortController();controller=current;status.textContent="歌詞を読み込み中…";
   try{
    client??=createLyricsClient({rightsApproved:permitted});
    const items=await client.search({trackName,artistName,signal:current.signal});
    if(!permitted()||controller!==current||current.signal.aborted)return;
    const matches=items.filter(m=>matching(m.trackName,trackName)&&matching(m.artistName,artistName)&&!m.instrumental&&(m.hasSyncedLyrics||m.hasPlainLyrics));
-   if(!matches.length){status.textContent="一致する歌詞が見つかりませんでした。";return;}
+   if(!matches.length){status.textContent="歌詞表示に未対応";return;}
    status.textContent="動画と同じバージョンの歌詞を選択してください。";
    choiceMetadata=matches;renderChoices();
-  }catch{if(permitted()&&controller===current)status.textContent="歌詞候補を取得できませんでした。";}
+  }catch{if(permitted()&&controller===current)status.textContent="歌詞を取得できませんでした。";}
   finally{if(controller===current)controller=null;}
  }
  function update(snapshot){
   if(!active()){destroy();return;}
-  if(!permitted()){if(started||controller||view||record)clear();last=null;started=false;status.textContent="歌詞表示は利用条件の確認後に有効になります。";return;}
+  if(!permitted()){if(started||controller||view||record)clear();heading.hidden=true;last=null;started=false;status.textContent="歌詞表示は利用できません";return;}
   last=snapshot&&Number.isFinite(snapshot.duration)&&snapshot.duration>0&&Number.isFinite(snapshot.time)?snapshot:null;
   if(!last){view?.setPosition(null);return;}
   if(view)view.setPosition(last.time);
