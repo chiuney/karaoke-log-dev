@@ -154,9 +154,9 @@ async function run(){
    await page.setViewportSize(size);
    const layout=await page.evaluate(()=>{
     const nodes=[...document.querySelectorAll(".prc-session-host button,.prc-session-host select")].filter(e=>e.getClientRects().length&&!e.hidden);
-    return {fits:document.documentElement.scrollWidth<=innerWidth,targets:nodes.every(e=>e.getBoundingClientRect().height>=44&&e.getBoundingClientRect().width>=44)};
+    return {fits:document.documentElement.scrollWidth<=innerWidth,targets:nodes.every(e=>e.getBoundingClientRect().height>=44&&e.getBoundingClientRect().width>=44),undersized:nodes.filter(e=>e.getBoundingClientRect().height<44||e.getBoundingClientRect().width<44).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))};
    });
-   assert.deepEqual(layout,{fits:true,targets:true},"viewport "+JSON.stringify(size));
+   assert.deepEqual(layout,{fits:true,targets:true,undersized:[]},"viewport "+JSON.stringify(size)+" "+JSON.stringify(layout.undersized));
    await page.screenshot({path:"artifacts/prc-video-ui/practice-"+engine+"-"+production+"-"+size.width+".png",fullPage:true});
   }
   await page.setViewportSize({width:375,height:812});await start.click();await page.screenshot({path:"artifacts/prc-video-ui/start-"+engine+"-"+production+".png",fullPage:true});await frame.evaluate(()=>window.setFixtureTime(65));
