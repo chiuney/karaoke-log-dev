@@ -119,7 +119,8 @@ async function run(){
    await frame.evaluate(()=>{window.setFixtureTime(0);window.setFixtureState(-1);});
    await page.locator(".prc-session-clock span").first().filter({hasText:/^0:00$/}).waitFor();
    await play.click();await page.getByRole("button",{name:"一時停止",exact:true}).waitFor();
-   await page.waitForFunction(()=>!document.querySelector('select[aria-label="再生速度"]').disabled);
+   // Speed can be chosen before playback; wait for the independent stable-clock gate.
+   await page.waitForFunction(()=>!document.querySelector('input[aria-label="再生位置"]').disabled);
    await play.click();await page.getByRole("button",{name:"再生",exact:true}).waitFor();
    await frame.evaluate(()=>window.setFixtureTime(60));
    fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});await page.screenshot({path:"artifacts/prc-video-ui/waiting-"+engine+".png",fullPage:true});
