@@ -1,3 +1,5 @@
+import {selectWithContext} from "./prc-video-context.js";
+import {verifyFetchedMeta} from "./prc-lyrics-selector.js";
 import {icon} from "./prc-ui-icons.js";
 import {diag} from "./prc-diagnostic.js?v=diag3";
 import {createLyricsClient} from "./prc-lyrics-client.js?v=prc-functionfix1";
@@ -7,25 +9,9 @@ const name=v=>typeof v==="string"&&v.length<=300&&v.trim()&&!/[\x00-\x1f\x7f]/.t
 const normalize=s=>s.normalize("NFKC").trim().toLowerCase();
 const matching=(a,b)=>name(a)&&name(b)&&normalize(a)===normalize(b);
 const near=(m,duration)=>Math.abs(m.duration-duration)<=2;
-const variant=m=>/(?:\b(?:live|remix|remaster(?:ed)?|acoustic|karaoke|instrumental|cover|edit|demo)\b|ライブ|リミックス|リマスター|アコースティック|カラオケ|インスト|カバー)/i.test(m.albumName||"");
-// Rank metadata only; even an exact duration does not prove recording identity.
-export function rankLyricsCandidates(items,trackName,artistName,duration){
- const seen=new Set();
- return items.filter(m=>{
-  if(!m||!Number.isSafeInteger(m.id)||m.id<1||seen.has(m.id)||!matching(m.trackName,trackName)||!matching(m.artistName,artistName)||m.instrumental||!(m.hasSyncedLyrics||m.hasPlainLyrics)||!Number.isFinite(m.duration)||m.duration<=0)return false;
-  seen.add(m.id);return true;
- }).sort((a,b)=>{
-  const tier=m=>near(m,duration)&&m.hasSyncedLyrics?0:near(m,duration)?1:m.hasSyncedLyrics?2:3;
-  return tier(a)-tier(b)||
-   (tier(a)<2?Number(variant(a))-Number(variant(b)):0)||
-   Math.abs(a.duration-duration)-Math.abs(b.duration-duration)||
-   Number(variant(a))-Number(variant(b))||Number(b.hasSyncedLyrics)-Number(a.hasSyncedLyrics)||a.id-b.id;
- });
-}
-
 // Only an eligible, selected video can start this flow. Rights policy is
 // fail-closed; even a search is forbidden until application access is explicitly authorized.
-export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artistName,allowed,rightsApproved=()=>false,provider,automatic=false,onSection,onSeekPhrase=null,canSeekPhrase=()=>false,onReference=()=>{}}={}){
+export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artistName,videoId,getVideoMetadata,verifiedChannels=[],reviewedVideoEvidence=[],allowed,rightsApproved=()=>false,provider,automatic=false,onSection,onSeekPhrase=null,canSeekPhrase=()=>false,onReference=()=>{}}={}){
  if(!host?.ownerDocument||typeof allowed!=="function"||typeof rightsApproved!=="function"||typeof onSection!=="function")throw Error("INVALID_LYRICS_FLOW");
  const doc=host.ownerDocument,section=doc.createElement("section"),heading=doc.createElement("h3"),status=doc.createElement("p"),choices=doc.createElement("div"),display=doc.createElement("div");
  section.className="prc-v16-lyrics-flow";heading.textContent="歌詞";status.className="prc-simple-status";status.setAttribute("role","status");choices.className="prc-lyrics-choices";
@@ -43,10 +29,11 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
   if(event.key==="Escape"&&settingsOpen){setSettingsOpen(false);settings.focus?.({preventScroll:true});event.preventDefault();}
  },{signal:settingsEvents.signal});
 
+ let decisionResult=null,selectionState="idle",generation=0,pendingCandidates=null,deferredReview=false;
  let disposed=false,started=false,controller=null,view=null,record=null,confirmed=false,last=null,client=provider,preferredId=null,choiceMetadata=[],renderedDuration=null,choosing=false,offsetMs=0,trialSync=false;
  const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
  const permitted=()=>{try{return active()&&rightsApproved()===true;}catch{return false;}};
- function clear(){heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;renderedDuration=null;record=null;confirmed=false;offsetMs=0;trialSync=false;choosing=false;choiceMetadata=[];choices.replaceChildren();display.replaceChildren();settings.hidden=true;setSettingsOpen(false);onReference(null);}
+ function clear(){generation++;pendingCandidates=null;deferredReview=false;decisionResult=null;selectionState="idle";heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;renderedDuration=null;record=null;confirmed=false;offsetMs=0;trialSync=false;choosing=false;choiceMetadata=[];choices.replaceChildren();display.replaceChildren();settings.hidden=true;setSettingsOpen(false);onReference(null);}
  function button(label,fn){const b=doc.createElement("button");b.type="button";b.className="prc-session-button";b.textContent=label;b.addEventListener("click",fn);choices.append(b);return b;}
  function renderRecord(){
   view?.destroy();view=null;renderedDuration=null;display.replaceChildren();
@@ -92,25 +79,26 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
    if(!permitted()||controller||!last)return;choosing=true;renderChoices();
   });
  }
- async function choose(meta){
+ async function choose(meta,{auto=false}={}){
   if(!permitted()||controller||!last)return;
-  const current=new AbortController();controller=current;choices.replaceChildren();choosing=false;
-  status.textContent="歌詞を読み込み中…";
+  const expectedDuration=last.duration;const current=new AbortController();controller=current;choices.replaceChildren();choosing=false;
+  selectionState="loading";status.textContent="歌詞を読み込み中…";
   try{
    const value=await client.getById(meta.id,{signal:current.signal});
    if(!permitted()||controller!==current||current.signal.aborted)return;
-   if(value.id!==meta.id||!matching(value.trackName,trackName)||!matching(value.artistName,artistName)||
-      value.albumName!==meta.albumName||value.duration!==meta.duration||value.instrumental||(!value.plain&&!value.rows?.length))throw Error("LYRIC_METADATA_MISMATCH");
-   record=value;confirmed=false;offsetMs=0;trialSync=false;diag('lyrics_flow',{result:'ready',synced:canSync(value)||autoTrial(value)});onReference(value.id);
+   if(!last||(auto&&last.duration!==expectedDuration)){selectionState=record?"manual":"needs_review";choosing=true;renderChoices();return;}
+   if(!verifyFetchedMeta(meta,value)||(!value.plain&&!value.rows?.length))throw Error("LYRIC_METADATA_MISMATCH");
+   record=value;selectionState=auto?"auto_provisional":"manual";confirmed=false;offsetMs=0;trialSync=false;diag('lyrics_flow',{result:'ready',synced:canSync(value)||autoTrial(value)});onReference(value.id);
    renderRecord();renderActions();
-  }catch(e){diag('lyrics_flow',{result:'error',code:e?.message});if(permitted()&&controller===current){status.textContent="歌詞を取得できませんでした。";renderActions();}}
+  }catch(e){diag('lyrics_flow',{result:'error',code:'LYRIC_REQUEST_FAILED'});if(permitted()&&controller===current){selectionState="failed";status.textContent="歌詞を取得できませんでした。";renderActions();}}
   finally{if(controller===current)controller=null;}
  }
  function renderChoices(){
   choices.replaceChildren();settings.hidden=false;setSettingsOpen(true);
-  if(!last)return;
+  if(!last){deferredReview=true;return;}
+  deferredReview=false;
   status.textContent="表示する歌詞を変更";
-  const ranked=rankLyricsCandidates(choiceMetadata,trackName,artistName,last.duration);
+  const ranked=choiceMetadata;
   for(const [i,m] of ranked.entries()){
    const delta=Math.round(m.duration-last.duration);
    const label=(m.id===record?.id?"✓ ":"")+(m.albumName||m.trackName);
@@ -122,21 +110,35 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
  }
  async function search(){
   if(started||!permitted()||!last)return;
-  started=true;
+  started=true;selectionState="loading";const requestGeneration=++generation;
   if(!name(trackName)||!name(artistName)){status.textContent="曲名・アーティスト名を確認できません。";return;}
   const initialDuration=last.duration;const current=new AbortController();controller=current;status.textContent="歌詞を読み込み中…";
   try{
    client??=createLyricsClient({rightsApproved:permitted});
+   // Metadata uses only the authenticated, registered-video adapter. It is
+   // absent in legacy/prod and remains a safe manual-selection case.
+   let detail=null;
+   try{detail=await getVideoMetadata?.();}catch{detail={id:videoId,metadataFailed:true};}
+   if(!permitted()||controller!==current||current.signal.aborted||generation!==requestGeneration)return;
    const items=await client.search({trackName,artistName,signal:current.signal});
-   if(!permitted()||controller!==current||current.signal.aborted)return;
-   choiceMetadata=rankLyricsCandidates(items,trackName,artistName,last?.duration??initialDuration);
-   diag('lyrics_search',{count:items.length,matches:choiceMetadata.length,durationMatches:last?choiceMetadata.filter(m=>near(m,last.duration)).length:0});
-   for(const [index,m] of choiceMetadata.entries())diag('lyrics_candidate',{index,duration:m.duration,delta:m.duration-(last?.duration??initialDuration),hasSynced:m.hasSyncedLyrics,hasPlain:m.hasPlainLyrics});
-   if(!choiceMetadata.length){status.textContent="歌詞表示に未対応";return;}
-  }catch(e){diag('lyrics_flow',{result:'error',code:e?.message});if(permitted()&&controller===current)status.textContent="歌詞を取得できませんでした。";return;}
+   if(!permitted()||controller!==current||current.signal.aborted||generation!==requestGeneration)return;
+   pendingCandidates={detail,items,requestGeneration};
+  }catch(e){diag('lyrics_flow',{result:'error',code:'LYRIC_REQUEST_FAILED'});if(permitted()&&controller===current){selectionState="failed";status.textContent="歌詞を取得できませんでした。";}return;}
   finally{if(controller===current)controller=null;}
-  if(!permitted()||!last||!choiceMetadata.length)return;
-  if(automatic)void choose(choiceMetadata[0]);else{choosing=true;renderChoices();}
+  applyPending();
+ }
+ function applyPending(){
+  if(!pendingCandidates||!last||!permitted()||controller)return;
+  const {detail,items,requestGeneration}=pendingCandidates;pendingCandidates=null;
+  if(generation!==requestGeneration)return;
+  decisionResult=selectWithContext({context:{videoId,generation:requestGeneration,duration:last.duration,trackName,artistName},
+   response:detail?{state:detail.metadataFailed?"failed":"ok",generation:requestGeneration,videoId:detail.id,video:detail}:null,verifiedChannels,reviewedVideoEvidence,items,retainFarForManual:true});
+  choiceMetadata=decisionResult.candidates;selectionState=choiceMetadata.length?"needs_review":decisionResult.state;
+  diag('lyrics_search',{count:items.length,matches:choiceMetadata.length,durationMatches:choiceMetadata.filter(m=>near(m,last.duration)).length});
+  for(const [index,m] of choiceMetadata.entries())diag('lyrics_candidate',{index,duration:m.duration,delta:m.deltaSec,hasSynced:m.hasSyncedLyrics,hasPlain:m.hasPlainLyrics});
+  if(!choiceMetadata.length){status.textContent="歌詞表示に未対応";return;}
+  const autoMeta=automatic&&decisionResult.state==="auto_provisional"?choiceMetadata.find(x=>x.id===decisionResult.selectedId):null;
+  if(autoMeta&&near(autoMeta,last.duration))void choose(autoMeta,{auto:true});else{choosing=true;renderChoices();}
  }
  function update(snapshot){
   if(!active()){destroy();return;}
@@ -144,11 +146,14 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
   last=snapshot&&Number.isFinite(snapshot.duration)&&snapshot.duration>0&&Number.isFinite(snapshot.time)?snapshot:null;
   if(!last){view?.setPosition(null);return;}
   if(record&&(!view||renderedDuration!==last.duration)){if(!canSync(record))confirmed=false;renderRecord();if(!choosing&&!controller)renderActions();}else if(view)view.setPosition(last.time);
-  if(!started)void search();else if(automatic&&!record&&!controller&&!choosing&&choiceMetadata.length&&status.textContent==="歌詞を読み込み中…")void choose(rankLyricsCandidates(choiceMetadata,trackName,artistName,last.duration)[0]);
+  if(!started)void search();else applyPending();
+  if(deferredReview&&!controller)renderChoices();
  }
  function destroy(){if(disposed)return;disposed=true;settingsEvents.abort();clear();settingsBody.remove();section.remove();}
  update(null);
- return Object.freeze({update,destroy,clearSelection(){view?.clearSelection();},setPreferredId(id){
+ return Object.freeze({update,destroy,getDecision(){return {selectionState,selectedId:record?.id??null,decision:decisionResult?structuredClone(decisionResult):null,
+  syncState:!record?.rows?.length?"none":hasUsableRows(record)&&(canSync(record)||trialSync||autoTrial(record))?"provisional":"unverified",
+  canOperateLyrics:!!(record&&permitted()&&hasUsableRows(record)&&(canSync(record)||trialSync||autoTrial(record))&&canSeekPhrase()),canSelectSection:!!(record&&confirmed&&canSync(record))};},clearSelection(){view?.clearSelection();},setPreferredId(id){
   preferredId=Number.isSafeInteger(id)&&id>0?id:null;
   if(permitted()&&choosing&&!controller&&choiceMetadata.length)renderChoices();
  }});

@@ -474,7 +474,7 @@ export function installPracticeVideoStyles(doc=document){
  .prc-offset-stepper .prc-offset-value strong{font-size:var(--font-score)}
  .prc-offset-stepper small{font-size:11px;line-height:1.3}
  .prc-session-lyrics .prc-lyrics-lines[data-follow=true]{min-height:84px}
- .prc-session-lyrics .prc-lyrics-line{min-height:44px!important}
+ .prc-session-lyrics .prc-lyrics-line{min-height:42px!important}
  .prc-session-lyrics .prc-lyrics:has(.prc-v15-lyric-nav:not([hidden])){grid-template-rows:44px auto 44px}
  .prc-session-lyrics .prc-simple-status{line-height:1.3;margin:0;padding:0}
  .prc-simple-card:has(.prc-session-host){gap:0}
@@ -597,6 +597,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    setupStage="STORAGE_INIT";storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
   }
   setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
+   getVideoMetadata:()=>active()&&selected===id?api.metadata(recordId,id):null,
    rightsApproved:()=>ownerV2===true&&lyricsTrial===true&&active()&&selected===id,
    allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。",true);}}});
   }catch{if(active()&&selected===id)showNative(id,{reason:"PRACTICE_INIT",stage:setupStage});}

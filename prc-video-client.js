@@ -14,12 +14,18 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
     url.href!==getPracticeVideoEndpoint(projectOrigin)||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
  async function call(action,recordId,videoId,review){
   if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
-  if(action==="confirm"&&!validId(videoId))throw Error("invalid_video");
+  if((action==="confirm"||action==="metadata")&&!validId(videoId))throw Error("invalid_video");
   const {data,error}=await client.auth.getSession();
   if(error||!data.session?.access_token)throw Error("unauthorized");
   const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId,review}),cache:"no-store",redirect:"error",credentials:"omit"});
   if(!response.ok)throw Error("video_unavailable");
   const result=await response.json();
+  if(action==="metadata"){
+   if(result.kind!=="metadata"||result.videoId!==videoId||result.video?.id!==videoId||result.video.status?.privacyStatus!=="public"||result.video.status.embeddable!==true)throw Error("invalid_response");
+   const sn=result.video.snippet;
+   if(typeof sn?.title!=="string"||sn.title.length>300||!sn.title.trim()||typeof sn.channelId!=="string"||!sn.channelId||!["none","live","upcoming"].includes(sn.liveBroadcastContent))throw Error("invalid_response");
+   return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent}};
+  }
   if(result.kind==="not_found"&&action==="lookup")return result;
   if(action==="lookup"&&result.kind==="review"){
    const items=result.reviewCandidates;if(!Array.isArray(items)||items.length<1||items.length>10||!items.every(x=>validId(x?.videoId)&&Number.isSafeInteger(x.expires)&&typeof x.proof==="string"&&/^[0-9a-f]{64}$/i.test(x.proof))||new Set(items.map(x=>x.videoId)).size!==items.length)throw Error("invalid_response");
@@ -31,5 +37,15 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
     result.candidateIds[0]!==result.videoId||!result.candidateIds.every(validId)||new Set(result.candidateIds).size!==result.candidateIds.length)throw Error("invalid_response");
   return {kind:result.kind,videoId:result.videoId,candidateIds:result.candidateIds};
  }
- return {lookup:id=>call("lookup",id),confirm:(id,video,review)=>call("confirm",id,video,review)};
+ // One in-flight/completed result per registered video and record, for this
+ // mounted practice only. The new request is NEVER sent to the production endpoint.
+ const details=new Map();
+ function metadata(recordId,videoId){
+  if(projectOrigin!==ISOLATED_ORIGIN)return Promise.resolve(null);
+  if(!validId(videoId))return Promise.resolve(null);
+  const key=recordId+":"+videoId;
+  if(!details.has(key))details.set(key,call("metadata",recordId,videoId).catch(()=>({id:videoId,metadataFailed:true})));
+  return details.get(key);
+ }
+ return {metadata,lookup:id=>call("lookup",id),confirm:(id,video,review)=>call("confirm",id,video,review)};
 }

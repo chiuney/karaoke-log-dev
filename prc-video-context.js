@@ -1,0 +1,138 @@
+// PRC73 research supplement. Pure functions only; no API calls or persistence.
+// Input is an isolated, trusted adapter response for a registered video, never raw UI text.
+import {decision} from './prc-lyrics-selector.js';
+const norm=v=>typeof v==='string'&&v.length<=300&&!/[\x00-\x1f\x7f]/.test(v)?v.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase():'';
+const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
+const kinds=new Set(['studio','live','remix','acoustic','karaoke','cover','edit','remaster','rerecording','alternate']);
+const hasDuration=v=>Number.isFinite(v)&&v>0&&v<=3600;
+const labels=[
+ ['studio',/^(?:studio(?: version| recording)|original(?: version| recording)|スタジオ(?:版|音源)|オリジナル(?:版|音源))$/iu],
+ ['live',/^(?:live(?: at .+| version| recording)?|ライブ(?:版|音源)?|.+公演)$/iu],
+ ['remix',/^(?:(?:[\p{L}\p{N} ._-]+ )?remix(?: version)?|リミックス(?:版)?|リアレンジ(?:版)?)$/iu],
+ ['acoustic',/^(?:acoustic(?: version)?|アコースティック(?:版)?)$/iu],
+ ['karaoke',/^(?:karaoke|instrumental|off vocal|カラオケ|インスト)$/iu],
+ ['cover',/^(?:cover(?: version)?|カバー(?:版)?)$/iu],
+ ['edit',/^(?:radio edit|short version|demo|ショート版|デモ)$/iu],
+ ['rerecording',/^(?:re[- ]?record(?:ed|ing)(?: version)?|再録(?:音|版)?)$/iu],
+ ['alternate',/^(?:movie (?:ver\.?|version)|alternate (?:version|take)|映画版|別バージョン)$/iu],
+ ['remaster',/^(?:remaster(?:ed)?(?: version)?|リマスター(?:版)?)$/iu],
+];
+const formats=[
+ ['live_video',/^(?:live video|ライブ映像)$/iu],
+ ['lyric_video',/^(?:official lyric video|lyric video|歌詞付き動画)$/iu],
+ ['mv',/^(?:official music video|music video|official mv|mv|ミュージックビデオ)$/iu],
+ ['audio',/^(?:official audio|audio|オフィシャル音源|音源)$/iu],
+];
+// Exact canonical title match, optionally with a known artist separated by punctuation.
+// Only strip structured recognized suffixes. Never scan an entire description for variant words.
+function titleSignals(raw, track, artist, trustedChannel) {
+ let t=norm(raw), s=norm(track), a=norm(artist), variants=[], visual=[];
+ if(!t||!s||!a)return {match:false,variants:[],formats:[]};
+ const direct=()=>t===s || [' - ',' / ',' : ',' – ',' — '].some(d=>t===a+d+s||t===s+d+a);
+ const match=()=>direct()&&(t!==s||trustedChannel);
+ for(let i=0;i<=4;i++){
+  if(match())return {match:true,variants:[...new Set(variants)],formats:[...new Set(visual)]};
+  if(i===4)break;
+  const suffix=t.match(/^(.*?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u) || t.match(/^(.*)\s[-–—]\s(.+)$/u);
+  if(!suffix)break;
+  const tag=norm(suffix[2]||suffix[3]);
+  const k=labels.find(([,re])=>re.test(tag)),f=formats.find(([,re])=>re.test(tag));
+  if(!k&&!f)break;
+  if(k)variants.push(k[0]);if(f)visual.push(f[0]);
+  t=norm(suffix[1]);
+ }
+ return {match:false,variants:[],formats:[]};
+}
+const blank=(metadataState,reason,format='unknown')=>({metadataState,reason,format,recordingKind:'unknown',versionEvidence:'none',titleMatched:false,selectorKind:'unknown'});
+// The caller must establish authenticated registration, exact ID, and a fresh generation.
+export function deriveVideoContext({context,response,verifiedChannels=[],reviewedVideoEvidence=[]}={}){
+ if(!validId(context?.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1||
+    !hasDuration(context.duration)||!norm(context.trackName)||!norm(context.artistName))return blank('invalid','INVALID_CONTEXT');
+ if(!response)return blank('missing','METADATA_NOT_AVAILABLE');
+ if(response.generation!==context.generation||response.videoId!==context.videoId)return blank('stale','RESPONSE_CONTEXT_MISMATCH');
+ if(response.state!=='ok')return blank('unavailable','METADATA_FETCH_FAILED');
+ const v=response.video;
+ if(v?.id!==context.videoId)return blank('stale','VIDEO_ID_MISMATCH');
+ if(v?.status?.privacyStatus!=='public'||v.status.embeddable!==true)return blank('invalid','VIDEO_NOT_PUBLIC_EMBEDDABLE');
+ const sn=v.snippet;
+ if(sn?.liveBroadcastContent==='live'||sn?.liveBroadcastContent==='upcoming')return blank('broadcast','ACTIVE_OR_UPCOMING_BROADCAST','broadcast');
+ // 'none' means not currently live/upcoming; does not distinguish archived live recordings.
+ if(sn?.liveBroadcastContent!=='none'||!norm(sn?.title)||typeof sn.channelId!=='string'||!sn.channelId)
+  return blank('missing','INCOMPLETE_VIDEO_METADATA');
+ const trusted=verifiedChannels.some(c=>c.channelId===sn.channelId&&norm(c.artistName)===norm(context.artistName)&&c.reviewed===true);
+ const t=titleSignals(sn.title,context.trackName,context.artistName,trusted);
+ // Review evidence is an in-memory, independently adjudicated input. No new mapping is assumed.
+ const reviewed=reviewedVideoEvidence.filter(e=>e.reviewed===true&&e.videoId===context.videoId&&
+  norm(e.trackName)===norm(context.trackName)&&norm(e.artistName)===norm(context.artistName)&&kinds.has(e.kind)&&
+  typeof e.source==='string'&&e.source.trim().length>0);
+ const reviewKinds=[...new Set(reviewed.map(e=>e.kind))];
+ if(t.variants.length>1||t.formats.length>1||reviewKinds.length>1||
+  (reviewKinds.length===1&&t.variants.length===1&&reviewKinds[0]!==t.variants[0]))
+  return blank('conflict','CONFLICTING_VIDEO_EVIDENCE');
+ if(!t.match&&!reviewKinds.length)return blank('available','TITLE_IDENTITY_UNESTABLISHED');
+ const format=t.formats[0]||'unknown';
+ // Trusted channel + explicit recording suffix is still metadata evidence, not waveform identity.
+ // Bare title, topic name, 'official audio' and MV by themselves never assert a studio recording.
+ const explicit=reviewKinds[0]||(trusted&&t.match?t.variants[0]:null);
+ const recordingKind=explicit||'unknown';
+ const versionEvidence=reviewKinds.length?'reviewed_release':explicit?'trusted_title_marker':t.variants.length?'unverified_title_marker':'none';
+ const selectorKind=recordingKind==='studio'&&format==='audio'?'studio':'unknown';
+ return {metadataState:'available',reason:explicit?'VERSION_HINT_AVAILABLE':'VERSION_UNESTABLISHED',format,recordingKind,
+  versionEvidence,titleMatched:t.match,selectorKind};
+}
+// An explicit mismatch here is between metadata labels, not verified audio identities.
+export function compareVersion(video, candidate) {
+ const k=video?.recordingKind, c=candidate?.versionHint;
+ if(!kinds.has(k)||!kinds.has(c))return 'information_insufficient';
+ return k===c?'compatible_kind':'version_label_conflict';
+}
+export function selectWithContext({context,response,verifiedChannels,reviewedVideoEvidence,items,artistAliases=[],releaseHints=[],retainFarForManual=false}={}){
+ const v=deriveVideoContext({context,response,verifiedChannels,reviewedVideoEvidence});
+ const fail=(reason)=>({state:'awaiting_metadata',reason,selectedId:null,confidence:'none',videoContext:v,candidates:[],excluded:[]});
+ if(['stale','invalid','broadcast'].includes(v.metadataState))return fail(v.reason);
+ const input={trackName:context.trackName,artistName:context.artistName,artistAliases,releaseHints,
+  video:{id:context.videoId,duration:context.duration,kind:'unknown'},items,retainFarForManual};
+ // Reuse the approved ranking/filtering implementation, do not duplicate its threshold/dedup logic.
+ const base=decision(input);
+ const studio=v.selectorKind==='studio';
+ const provisional=studio?decision({...input,video:{...input.video,kind:'studio'}}):null;
+ const candidates=[], excluded=[...base.excluded];
+ for(const c of base.candidates){
+  const versionRelation=compareVersion(v,c);
+  if(versionRelation==='version_label_conflict'){excluded.push({id:c.id,reason:'VERSION_LABEL_CONFLICT'});continue;}
+  candidates.push({...c,autoEligible:provisional?.candidates.find(x=>x.id===c.id)?.autoEligible===true,versionRelation});
+ }
+ // A positive matching metadata label ranks above unknown in the variant-specific shortlist.
+ candidates.sort((a,b)=>Number(b.versionRelation==='compatible_kind')-Number(a.versionRelation==='compatible_kind'));
+ const selectedId=provisional?.state==='auto_provisional'&&candidates.some(c=>c.id===provisional.selectedId)?provisional.selectedId:null;
+ if(selectedId)candidates.sort((a,b)=>Number(b.id===selectedId)-Number(a.id===selectedId));
+ const remaining=new Set(candidates.map(c=>c.id));
+ for(const c of candidates){c.similarIds=c.similarIds.filter(id=>remaining.has(id));c.durationClusterIds=c.durationClusterIds.filter(id=>remaining.has(id));}
+ const state=selectedId?'auto_provisional':candidates.length?'needs_review':base.state==='awaiting_metadata'?'awaiting_metadata':'unavailable';
+ const reason=selectedId?'UNIQUE_METADATA_MATCH':!candidates.length?(base.state==='unavailable'?base.reason:'NO_COMPATIBLE_CANDIDATE'):
+  studio?(provisional?.reason||'INSUFFICIENT_RECORDING_EVIDENCE'):v.reason==='VERSION_HINT_AVAILABLE'?'REQUIRES_RECORDING_IDENTITY':v.reason;
+ return {state,reason,selectedId,confidence:selectedId?'metadata_high':candidates.length?'uncertain':'none',videoContext:v,candidates,excluded};
+}
+// This only plans a request. No external network, auth change, or quota purchase.
+export function planMetadataRequest({context,cachedResponse,authorized=false,isolated=false,quotaAvailable=false}={}){
+ if(!authorized||!isolated||!validId(context?.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1)
+  return 'blocked';
+ if(cachedResponse?.videoId===context.videoId&&cachedResponse?.generation===context.generation){
+  const sn=cachedResponse.video?.snippet;
+  if(cachedResponse.state==='ok'&&cachedResponse.video?.id===context.videoId&&cachedResponse.video.status?.privacyStatus==='public'&&cachedResponse.video.status.embeddable===true&&
+    norm(sn?.title)&&typeof sn.channelId==='string'&&sn.channelId&&['none','live','upcoming'].includes(sn.liveBroadcastContent))return 'reuse';
+  // Pending, failed or malformed current-generation replies are held, not retried automatically.
+  return 'hold';
+ }
+ return quotaAvailable===true?'request_once':'hold';
+}
+// Evaluation uses an independent adjudication, never treats ranking or duration as ground truth.
+export function evaluate(rows){
+ const n=rows.length;
+ const automatically=rows.filter(r=>r.state==='auto_provisional'&&Number.isSafeInteger(r.selectedId));
+ const classified=automatically.filter(r=>r.truth==='correct'||r.truth==='wrong');
+ const wrong=classified.filter(r=>r.truth==='wrong').length;
+ const correct=classified.length-wrong, unjudged=automatically.length-classified.length;
+ return {total:n,autoSelected:automatically.length,correct,wrong,unjudged,abstained:n-automatically.length,
+  automaticRate:n?automatically.length/n:null,errorRateAmongAdjudicated:classified.length?wrong/classified.length:null};
+}
