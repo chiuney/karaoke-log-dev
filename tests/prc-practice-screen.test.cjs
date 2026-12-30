@@ -231,15 +231,24 @@ test("control policy does not arm without clock advance, loses gate on stale and
  a.equal(observe(2100,1.8,3),false);a.equal(policy.active(),false);
  a.equal(observe(2200,1.8,2),false);
 });
-test("authorized local lyrics only, no request, safe plain rendering and synced file selection",async()=>{
- const {mountLocalPracticeLyrics}=await import("../prc-practice-local-lyrics.js"),m=mock(),host=m.doc.createElement("main");let sections=[];
- const flow=mountLocalPracticeLyrics({host,allowed:()=>true,onSection:i=>sections.push(i)});
- flow.update({time:1.2,duration:10});const [status,add,input,display]=host.children[0].children;
- input.files=[{name:"test.lrc",size:60,text:async()=>"[00:01.00]合成行A\n[00:02.00]合成行B\n[00:03.00]合成行C"}];
- input.events.change();await flush();a.equal(add.textContent,"歌詞を変更");
- a.equal(display.children[0].children[3].children[0].attrs["aria-current"],"true");
+test("authorized automatic lyrics retrieves one matching duration, shows timed lines without manual file or timing step",async()=>{
+ const {mountPracticeLyricsFlow}=await flowMod,m=mock(),host=m.doc.createElement("main"),requests=[];
+ const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
+ let rights=false;
+ const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:99}];},getById:async id=>{requests.push(id);return {...meta,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成行A\n合成行B"};}};
+ const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,automatic:true,onSection(){}});
+ flow.update({time:1.2,duration:10});await flush();a.deepEqual(requests,[]);
+ rights=true;flow.update({time:1.2,duration:10});await flush();await flush();
+ const [,status,choices,display]=host.children[0].children;
+ a.deepEqual(requests,["search",7]);a.equal(display.children[0].children[3].children[0].attrs["aria-current"],"true");
+ a.match(status.textContent,/同期は目安/);a.equal(choices.children.length,1);
  flow.update({time:2.2,duration:10});a.equal(display.children[0].children[3].children[1].attrs["aria-current"],"true");
- input.files=[{name:"test.txt",size:5,text:async()=>"<b>合成</b>"}];input.events.change();await flush();
- a.equal(display.children[0].children[1].textContent,"<b>合成</b>");
- flow.destroy();a.equal(host.children.length,0);
+ rights=false;flow.update({time:2.2,duration:10});a.equal(display.children.length,0);flow.destroy();
+});
+test("automatic lyrics does not select ambiguous or mismatching-duration candidates",async()=>{
+ const {mountPracticeLyricsFlow}=await flowMod,m=mock(),host=m.doc.createElement("main"),requests=[];
+ const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
+ const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:11}];},getById:async id=>{requests.push(id);throw Error("not automatic");}};
+ const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>true,provider,automatic:true,onSection(){}});
+ flow.update({time:1.2,duration:10});await flush();a.deepEqual(requests,["search"]);a.equal(host.children[0].children[2].children.length,2);flow.destroy();
 });

@@ -8,7 +8,7 @@ const bridgeOrigin="https://chiuney-karaoke-player.github.io",bridgePath="/pract
 const production=process.env.PRC_TARGET_PRODUCTION==="1",entryFile=production?"practice-preview.html":"practice-isolated.html";
 const isolation=production?"https://hwvjkzxjxkxuyhhetbfl.supabase.co":"https://mpewcakridmkfwefcilm.supabase.co",video="abcdefghijk",record="12345678-1234-1234-1234-123456789abc";
 const entry=base+entryFile+"#"+new URLSearchParams({song:"合成曲",artist:"合成作者",recordId:record});
-const moduleFiles=new Set(["practice-access.js","practice-video-integration.js","prc-video-client.js","prc-video-picker.js","prc-practice-pitch.js","prc-practice-integration.js","prc-practice-bridge.js","prc-practice-panel.js","prc-practice-storage-view.js","prc-practice-storage.js","prc-youtube-session.js","prc-practice-core.js","prc-practice-lyrics-flow.js","prc-practice-lyrics-view.js","prc-lyrics-client.js","prc-practice-owner-trial.js","prc-practice-control-policy.js","prc-practice-local-lyrics.js"]);
+const moduleFiles=new Set(["practice-access.js","practice-video-integration.js","prc-video-client.js","prc-video-picker.js","prc-practice-pitch.js","prc-practice-integration.js","prc-practice-bridge.js","prc-practice-panel.js","prc-practice-storage-view.js","prc-practice-storage.js","prc-youtube-session.js","prc-practice-core.js","prc-practice-lyrics-flow.js","prc-practice-lyrics-view.js","prc-lyrics-client.js","prc-practice-owner-trial.js","prc-practice-control-policy.js"]);
 const secondRecord="12345678-1234-1234-1234-123456789abd",hiddenRecord="12345678-1234-1234-1234-123456789abe";
 const syntheticApi=`(()=>{
  let t=60,state=2,rate=1,options;window.commands=[];
@@ -115,12 +115,8 @@ async function run(){
   assert.equal(await end.isVisible(),false);
   assert.equal(await page.locator(".prc-storage").count(),0);
   assert.equal(await page.getByLabel("助走",{exact:true}).isVisible(),false);
-  if(production){
-   await page.getByRole("button",{name:"歌詞を追加",exact:true}).waitFor();
-   await page.locator('input[aria-label="歌詞ファイル"]').setInputFiles({name:"synthetic.lrc",mimeType:"text/plain",buffer:Buffer.from("[01:00.00]合成行A\n[01:05.00]合成行B\n[01:10.00]合成行C")});
-   await page.getByText("合成行A",{exact:true}).waitFor();
-   assert.equal(await page.getByText("合成行A",{exact:true}).getAttribute("aria-current"),"true");
-  }else assert.ok(await page.getByText("歌詞表示は利用できません",{exact:true}).isVisible());
+  assert.equal(await page.getByRole("button",{name:"歌詞を追加",exact:true}).count(),0);
+  assert.ok(await page.getByText("歌詞表示は利用できません",{exact:true}).isVisible());
   fs.mkdirSync("artifacts/prc-video-ui",{recursive:true});
   for(const size of [{width:320,height:640},{width:375,height:812},{width:844,height:390}]){
    await page.setViewportSize(size);
@@ -132,7 +128,7 @@ async function run(){
    await page.screenshot({path:"artifacts/prc-video-ui/practice-"+engine+"-"+production+"-"+size.width+".png",fullPage:true});
   }
   await page.setViewportSize({width:375,height:812});await start.click();await page.screenshot({path:"artifacts/prc-video-ui/start-"+engine+"-"+production+".png",fullPage:true});await frame.evaluate(()=>window.setFixtureTime(65));
-  await page.getByText("1:05 / 3:00",{exact:true}).waitFor();if(production)assert.equal(await page.getByText("合成行B",{exact:true}).getAttribute("aria-current"),"true");await end.click();
+  await page.getByText("1:05 / 3:00",{exact:true}).waitFor();await end.click();
   assert.ok(await page.getByText(/設定済みの範囲/).isVisible());await page.screenshot({path:"artifacts/prc-video-ui/range-"+engine+"-"+production+".png",fullPage:true});
   if(production){
    await page.getByText("範囲を調整",{exact:true}).click();await page.getByRole("button",{name:"開始位置 −1秒"}).click();await page.getByRole("button",{name:"終了位置 +1秒"}).click();

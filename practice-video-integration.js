@@ -121,8 +121,6 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-video-url input{width:100%;min-height:44px}
  .prc-v15-video-url button,.prc-v15-menu button,.prc-v15-menu a{min-height:44px}
  .prc-v15-lyric-nav{min-height:44px;width:44px}
- .prc-local-lyrics-source button{min-height:44px;font-size:12px}
- .prc-local-lyrics-source input{max-width:100%;font:inherit}
  .prc-session-fallback{font-size:12px;min-height:44px}
  .prc-v15-picker{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}
  .prc-v15-picker>*{grid-column:1/-1}
@@ -225,7 +223,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(mounting||disposePractice)return;
   mounting=true;clearTimeout(nativeTimeout);clearDiagnostic();let setupStage="MODULE_LOAD";
   try{
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-oneplay-v5");
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-auto-lyrics1");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;

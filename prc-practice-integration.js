@@ -3,8 +3,7 @@ import {createYoutubePracticeSession} from "./prc-youtube-session.js?v=prc-repai
 import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-oneplay-v5";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";
 import {createPracticeControlPolicy} from "./prc-practice-control-policy.js";
-import {mountLocalPracticeLyrics} from "./prc-practice-local-lyrics.js?v=prc-oneplay-v5";
-import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=ux15-cache1";
+import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-auto-lyrics1";
 
 // Isolated candidate or server-confirmed production owner trial.
 // Lyrics rights policy remains closed; transport is a direct user action; practice controls require fresh stable observations.
@@ -46,7 +45,7 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   session=createYoutubePracticeSession({player:bridge.player,videoId,allowed:active,visible:()=>!doc.hidden,contentControlAllowed:control});
   card.append(host);connectionStatus("FRAME_LOADING");
   panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control,onRangeEdit:()=>lyrics?.clearSelection(),uiActions:trial?{playbackReady:()=>bridge.canTransport(),togglePlayback:()=>bridge.transport()}:{togglePlayback:()=>session.togglePlayback()}});
-  lyrics=(trial&&rightsApproved()!==true?mountLocalPracticeLyrics:mountPracticeLyricsFlow)({host:panel.lyricsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),onReference:id=>{selectedLyricId=id;}});
+  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),onReference:id=>{selectedLyricId=id;}});
   // v1.5 does not expose saved practice settings or ranges. Existing stored data is retained.
   fallback.addEventListener("click",()=>close(true));host.append(connectionNote,fallback);
   signal.addEventListener("abort",abort,{once:true});
