@@ -1,4 +1,4 @@
-import {createLyricsClient} from "./prc-lyrics-client.js";
+import {createLyricsClient} from "./prc-lyrics-client.js?v=prc-owner-lyrics2";
 import {mountPracticeLyrics} from "./prc-practice-lyrics-view.js?v=ux15-cache1";
 
 const name=v=>typeof v==="string"&&v.length<=300&&v.trim()&&!/[\x00-\x1f\x7f]/.test(v);
@@ -6,7 +6,7 @@ const normalize=s=>s.normalize("NFKC").trim().toLowerCase();
 const matching=(a,b)=>name(a)&&name(b)&&normalize(a)===normalize(b);
 
 // Only an eligible, selected video can start this flow. Rights policy is
-// fail-closed; even a search is forbidden until it is explicitly authorized.
+// fail-closed; even a search is forbidden until application access is explicitly authorized.
 export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,rightsApproved=()=>false,provider,automatic=false,onSection,onReference=()=>{}}={}){
  if(!host?.ownerDocument||typeof allowed!=="function"||typeof rightsApproved!=="function"||typeof onSection!=="function")throw Error("INVALID_LYRICS_FLOW");
  const doc=host.ownerDocument,section=doc.createElement("section"),heading=doc.createElement("h3"),status=doc.createElement("p"),choices=doc.createElement("div"),display=doc.createElement("div");
@@ -24,7 +24,7 @@ export function mountPracticeLyricsFlow({host,trackName,artistName,allowed,right
   // Present text before synchronization is accepted. Acknowledgement is
   // not proof that an arbitrary recording has matching timings.
   const rows=value.rows&&value.rows.every(r=>r.timeMs<=last.duration*1000)&&(confirmed||autoSelected&&Math.abs(value.duration-last.duration)<=2)?value.rows:null;
-  if(autoSelected&&!confirmed&&!rows&&value.rows)status.textContent="動画の長さと歌詞が一致しないため、歌詞のみ表示します。";
+  if(autoSelected&&!confirmed&&value.rows)status.textContent=rows?"同期は目安です。歌詞から区間を設定するにはタイミングを確認してください。":"動画の長さと歌詞が一致しないため、歌詞のみ表示します。";
   const preview=value.plain??value.rows?.map(r=>r.lines.join("\n")).join("\n")??null;
   view=mountPracticeLyrics({host:display,rows,plain:preview,duration:last.duration,
    allowed:permitted,onSection:interval=>{if(!confirmed||!permitted()||onSection(interval)===false)throw Error("LYRIC_SECTION_REJECTED");}});

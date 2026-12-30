@@ -3,10 +3,10 @@ import {createYoutubePracticeSession} from "./prc-youtube-session.js?v=prc-repai
 import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-oneplay-v5";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";
 import {createPracticeControlPolicy} from "./prc-practice-control-policy.js";
-import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-auto-lyrics1";
+import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-owner-lyrics2";
 
 // Isolated candidate or server-confirmed production owner trial.
-// Lyrics rights policy remains closed; transport is a direct user action; practice controls require fresh stable observations.
+// Lyrics access is limited by the caller’s owner-trial policy; no claim of third-party rights. Transport is a direct user action.
 export function mountRegisteredPractice({card,preview,videoId,trackName,artistName,allowed,signal,restoreNative,
  contentControlAllowed=()=>false,rightsApproved=()=>false,lyricsProvider,storage,ownerTrial=false}={}){
  if(!card?.ownerDocument||!preview||typeof allowed!=="function"||typeof restoreNative!=="function"||!signal||signal.aborted||allowed()!==true)return null;

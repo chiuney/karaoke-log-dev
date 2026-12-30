@@ -155,7 +155,7 @@ export function createPracticeVideoFrame(doc,id,pitch=null){
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false,lyricsTrial=false}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -223,7 +223,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(mounting||disposePractice)return;
   mounting=true;clearTimeout(nativeTimeout);clearDiagnostic();let setupStage="MODULE_LOAD";
   try{
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-auto-lyrics1");
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-owner-lyrics2");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
@@ -234,6 +234,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    setupStage="STORAGE_INIT";storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
   }
   setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
+   rightsApproved:()=>ownerV2===true&&lyricsTrial===true&&active()&&selected===id,
    allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。",true);}}});
   }catch{if(active()&&selected===id)showNative(id,{reason:"PRACTICE_INIT",stage:setupStage});}
   finally{mounting=false;}

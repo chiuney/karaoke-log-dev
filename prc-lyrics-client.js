@@ -20,7 +20,7 @@ function checkedText(value){
  return value;
 }
 
-// Read only. Caller must supply verified policy before any LRCLIB request.
+// Read only. Caller must authorize access before any LRCLIB request; application access is not a copyright license.
 // Never infer lyric-display rights from an API result or a successful search.
 // No DB credentials, persistent cache, record/user IDs or logging.
 export function createLyricsClient({
