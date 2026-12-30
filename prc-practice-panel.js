@@ -56,7 +56,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   const commandReady=usable&&canControl()&&[1,2,5].includes(snapshot.state);
   repeat.disabled=!enabled&&(!commandReady||!validRange());
   seek.disabled=back.disabled=forward.disabled=!commandReady;
-  play.disabled=!commandReady||![1,2].includes(snapshot?.state)||typeof uiActions.togglePlayback!=="function";
+  play.disabled=typeof uiActions.togglePlayback!=="function"||(typeof uiActions.playbackReady==="function"?!uiActions.playbackReady():!commandReady||![1,2].includes(snapshot?.state));
    put(play,snapshot?.state===1?"一時停止":"再生");adjust.hidden=!validRange();
    for(const {btn,boundary,delta} of adjustmentButtons)btn.disabled=!commandReady||!validRange()||adjustedRange(boundary,delta)===null;
   seek.max=usable?String(snapshot.duration):"0";if(doc.activeElement!==seek)seek.value=usable?String(snapshot.time):"0";
@@ -76,7 +76,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   }
   rate.value=observedRate===null?"":String(observedRate);
   rate.disabled=!commandReady||rates.length===0;
-  put(status,manualStatus||(!usable?"動画の再生位置を確認しています。":!canControl()?"反復と速度変更は有効化後に利用できます。":""));
+  put(status,manualStatus||(!usable?"動画の再生位置を確認しています。":!canControl()?"動画再生を確認しています。":""));
   status.hidden=!status.textContent;
   const keyState=JSON.stringify([usable,validRange(),start,end,usable?snapshot.duration:null,usable?snapshot.rate:null,getLead(),commandReady]);
   if(keyState!==selectionKey){selectionKey=keyState;for(const listener of listeners)listener();}
@@ -133,7 +133,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  a.addEventListener("click",()=>{if(!active()||!last||a.disabled)return;stop();start=last.time;if(end!==null&&end<=start)end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
  b.addEventListener("click",()=>{if(!active()||!last||b.disabled)return;if(start===null||last.time<=start){manualStatus="練習したい部分の終わりまで進めてください。";update();return;}stop();end=last.time;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
  function moveTo(target){if(!last||!canControl()||seek.disabled)return;try{const action=session.seek(Math.max(0,Math.min(last.duration,target)));manualStatus=action?.type==="disabled"?"繰り返しを解除しました。":"";}catch{manualStatus="再生位置を変更できませんでした。";}update();}
- play.addEventListener("click",()=>{if(!play.disabled&&canControl()){try{uiActions.togglePlayback();manualStatus="";}catch{manualStatus="再生操作を実行できませんでした。";}update();}},{signal:ctrl.signal});
+ play.addEventListener("click",()=>{if(!play.disabled&&(typeof uiActions.playbackReady==="function"?uiActions.playbackReady():canControl())){try{uiActions.togglePlayback();manualStatus="";}catch{manualStatus="再生操作を実行できませんでした。";}update();}},{signal:ctrl.signal});
  seek.addEventListener("change",()=>moveTo(Number(seek.value)),{signal:ctrl.signal});
  back.addEventListener("click",()=>moveTo(last?.time-5),{signal:ctrl.signal});forward.addEventListener("click",()=>moveTo(last?.time+5),{signal:ctrl.signal});
  repeat.addEventListener("click",begin,{signal:ctrl.signal});

@@ -27,8 +27,8 @@ test("sandbox bridge accepts only bound dedicated-origin channel and valid fresh
  let ready=0,observed=0,stale=0,errors=[],control=false;
  const f=createPracticeBridgeFrame(m.doc),b=createPracticeBridge({frame:f,videoId:id,allowed:()=>true,commandAllowed:()=>control,onReady:()=>ready++,onSnapshot:()=>observed++,onStale:()=>stale++,onError:e=>errors.push(e)});
  a.equal(f.getAttribute("sandbox"),"allow-scripts allow-same-origin");
- a.equal(f.src,"https://chiuney-karaoke-player.github.io/practice-youtube-bridge-v4.html");
- f.events.load();a.deepEqual(m.sent[0],[{session:nonce,op:"init3",value:id},"https://chiuney-karaoke-player.github.io"]);
+ a.equal(f.src,"https://chiuney-karaoke-player.github.io/practice-youtube-bridge-v5.html");
+ f.events.load();a.deepEqual(m.sent[0],[{session:nonce,op:"init4",value:id},"https://chiuney-karaoke-player.github.io"]);
  m.receive({op:"ready"},"https://chiuney.github.io");m.receive({op:"ready"},"null");m.receive({op:"ready"},"https://chiuney-karaoke-player.github.io",{});m.receive({op:"ready",session:"wrong"});a.equal(ready,0);
  m.receive({op:"ready"});a.equal(ready,1);
  m.receive({...m.snap(),videoId:"zyxwvutsrqp"});m.receive({...m.snap(),duration:0});a.equal(observed,0);
@@ -36,7 +36,7 @@ test("sandbox bridge accepts only bound dedicated-origin channel and valid fresh
  a.throws(()=>b.player.seekTo(0,true),/NOT_AUTHORIZED/);a.throws(()=>b.player.pauseVideo(),/NOT_AUTHORIZED/);a.equal(m.sent.length,1);
  control=true;a.throws(()=>b.player.setPlaybackRate(2),/INVALID_COMMAND/);b.player.setPlaybackRate(.5);b.player.seekTo(0,true);a.deepEqual(m.sent.slice(1).map(x=>x[0].op),["rate","seek"]);
  a.throws(()=>b.player.playVideo(),/NOT_CONTROLLABLE/);b.player.pauseVideo();m.receive({...m.snap(),state:2});b.player.playVideo();a.deepEqual(m.sent.slice(-2).map(x=>x[0].op),["pause","play"]);
- m.setTime(600);a.equal(b.read(),null);for(const f of m.timers.values())f();a.equal(stale,1);a.throws(()=>b.player.seekTo(0,true),/NO_CLOCK/);
+ m.setTime(600);a.equal(b.read(),null);[...m.timers.values()].at(-1)();a.equal(stale,1);a.throws(()=>b.player.seekTo(0,true),/NO_CLOCK/);
  f.events.load();a.deepEqual(errors,["BRIDGE_NAVIGATED"]);a.equal(m.timers.size,0);
 });
 test("bridge inline CSP hash matches and v2 rejects autoplay and wrong protocol",()=>{
@@ -148,16 +148,19 @@ test("bridge reports the exact last authenticated stage on timeout and integrati
  preview.children[0].events.load();n.receive({op:"status",code:"API_LOADING"});n.receive({op:"error",code:"API_LOAD"});
  a.deepEqual(restored,[["API_LOAD","API_LOADING"]]);a.equal(preview.children.length,0);a.equal(n.timers.size,0);signal.abort();
 });
-test("owner-authorized transport connects to bridge, adjusts a valid A/B interval, rejects crossing and stops on gate loss",async()=>{
+test("owner one-tap transport before practice control, stable clock and gate loss",async()=>{
  const {mountRegisteredPractice}=await integrationMod,m=mock(),card=m.doc.createElement("div"),preview=m.doc.createElement("div"),signal=new AbortController();card.append(preview);
  mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative(){},ownerTrial:true});
- preview.children[0].events.load();m.receive({op:"ready"});m.receive({...m.snap(4),state:2});
- const host=card.children[1],enable=host.children[0].children[0],panel=host.children[1],transport=panel.children[4],play=transport.children[1];
- a.equal(enable.disabled,false);a.equal(play.disabled,true);enable.click();a.equal(play.disabled,false);play.click();a.equal(m.sent.at(-1)[0].op,"play");
- m.receive({...m.snap(4),state:1});play.click();a.equal(m.sent.at(-1)[0].op,"pause");
+ preview.children[0].events.load();m.receive({op:"ready"});m.receive({...m.snap(0),state:-1});
+ const host=card.children[1],panel=host.children[0],transport=panel.children[4],play=transport.children[1];
+ a.equal(play.disabled,false);play.click();a.equal(m.sent.at(-1)[0].op,"transport_play");
+ m.setTime(10);m.receive(m.snap(0));m.setTime(410);m.receive(m.snap(.4));m.setTime(810);m.receive(m.snap(.8));
+ const rate=panel.children[3].children[0].children[0];a.equal(rate.disabled,false);
+ play.click();a.equal(m.sent.at(-1)[0].op,"transport_pause");
+ m.receive({...m.snap(.8),state:2});
  const [start,end]=panel.children[7].children;start.click();m.receive({...m.snap(6),state:2});end.click();
  const adjust=panel.children[11];const [,startRow,endRow]=adjust.children;
- startRow.children[1].click();endRow.children[2].click();a.match(start.textContent,/0:03/);a.match(end.textContent,/0:07/);
+ startRow.children[2].click();endRow.children[2].click();a.match(start.textContent,/0:01/);a.match(end.textContent,/0:07/);
  m.receive({...m.snap(6),state:3});a.equal(play.disabled,true);a.equal(startRow.children[1].disabled,true);
  signal.abort();a.equal(preview.children.length,0);
 });
@@ -202,4 +205,41 @@ test("v4 bridge runs only on the dedicated origin and exact parent, enforces non
  send("init3",id);ctx.window.onYouTubeIframeAPIReady();options.events.onReady();a.equal(options.playerVars.origin,host);a.equal(options.playerVars.autoplay,0);a.ok(sent.some(([d])=>d.op==="ready"));a.ok(sent.every(([,o])=>o===root));
  send("rate",.5,"https://wrong.example");send("play",null,root,parent,"bad");a.deepEqual(commands,[]);send("rate",.5);send("play",null);a.deepEqual(commands,[.5,"play"]);
  ctx.document.hidden=true;send("seek",1);a.deepEqual(commands,[.5,"play"]);
+});
+
+test("v5 child direct transport starts from unstarted; no autoplay, no forged commands, sample is read-only",()=>{
+ const html=fs.readFileSync(require("node:path").join(__dirname,"../practice-youtube-bridge-v5.html"),"utf8"),js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ a.ok(html.includes("'sha256-"+crypto.createHash("sha256").update(js).digest("base64")+"'"));
+ const vm=require("node:vm"),sent=[],commands=[],events={},parent={postMessage:(d,o)=>sent.push([d,o])};let options,state=-1;
+ const host="https://chiuney-karaoke-player.github.io",root="https://chiuney.github.io";
+ const player={getVideoUrl:()=>"https://www.youtube.com/watch?v="+id,getCurrentTime:()=>0,getDuration:()=>10,getPlayerState:()=>state,getPlaybackRate:()=>1,getAvailablePlaybackRates:()=>[.5,1],playVideo:()=>{commands.push("play");state=1;},pauseVideo:()=>{commands.push("pause");state=2;},seekTo:t=>commands.push(t),setPlaybackRate:r=>commands.push(r),destroy:()=>{}};
+ const ctx={window:{origin:host},parent,URL,document:{hidden:false,createElement:()=>({}),head:{append(){}}},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){},YT:{Player:function(_h,o){options=o;return player;}},addEventListener:(k,v)=>events[k]=v};
+ vm.runInNewContext(js,ctx);const send=(op,value,origin=root,source=parent,session=nonce)=>events.message({source,origin,data:{session,op,value}});
+ send("init3",id);a.equal(ctx.window.onYouTubeIframeAPIReady,undefined);send("init4",id);ctx.window.onYouTubeIframeAPIReady();options.events.onReady();a.equal(options.playerVars.autoplay,0);
+ send("transport_play",null,"https://wrong.example");send("transport_play",null,root,parent,"wrong");send("sample",null);a.deepEqual(commands,[]);
+ a.ok(sent.some(([d])=>d.op==="snapshot"));
+ send("transport_play",null);send("transport_play",null);send("transport_pause",null);a.deepEqual(commands,["play","pause"]);
+ options.events.onAutoplayBlocked();a.ok(sent.some(([d])=>d.code==="PLAY_BLOCKED"));
+ ctx.document.hidden=true;send("transport_play",null);a.deepEqual(commands,["play","pause"]);
+});
+test("control policy does not arm without clock advance, loses gate on stale and re-arms only after new stable playback",async()=>{
+ const {createPracticeControlPolicy}=await import("../prc-practice-control-policy.js");let now=0;const policy=createPracticeControlPolicy({videoId:id,now:()=>now});
+ const observe=(t,time,state=1,duration=10)=>{now=t;return policy.observe({videoId:id,time,state,duration});};
+ a.equal(observe(0,0),false);a.equal(observe(900,0),false);a.equal(observe(1000,.1),false);a.equal(observe(1050,.15),true);
+ a.equal(observe(1100,.2),true);a.equal(policy.observe(null),false);a.equal(policy.active(),false);
+ a.equal(observe(1200,1),false);a.equal(observe(1600,1.4),false);a.equal(observe(2000,1.8),true);
+ a.equal(observe(2100,1.8,3),false);a.equal(policy.active(),false);
+ a.equal(observe(2200,1.8,2),false);
+});
+test("authorized local lyrics only, no request, safe plain rendering and synced file selection",async()=>{
+ const {mountLocalPracticeLyrics}=await import("../prc-practice-local-lyrics.js"),m=mock(),host=m.doc.createElement("main");let sections=[];
+ const flow=mountLocalPracticeLyrics({host,allowed:()=>true,onSection:i=>sections.push(i)});
+ flow.update({time:1.2,duration:10});const [status,add,input,display]=host.children[0].children;
+ input.files=[{name:"test.lrc",size:60,text:async()=>"[00:01.00]合成行A\n[00:02.00]合成行B\n[00:03.00]合成行C"}];
+ input.events.change();await flush();a.equal(add.textContent,"歌詞を変更");
+ a.equal(display.children[0].children[3].children[0].attrs["aria-current"],"true");
+ flow.update({time:2.2,duration:10});a.equal(display.children[0].children[3].children[1].attrs["aria-current"],"true");
+ input.files=[{name:"test.txt",size:5,text:async()=>"<b>合成</b>"}];input.events.change();await flush();
+ a.equal(display.children[0].children[1].textContent,"<b>合成</b>");
+ flow.destroy();a.equal(host.children.length,0);
 });

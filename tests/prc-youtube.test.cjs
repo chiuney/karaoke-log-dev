@@ -12,7 +12,7 @@ test('direct remote iframe retains native controls, no autoplay or app-origin sc
  assert.equal(m.createDirectYoutubeFrame(doc,id),frame);
  const url=new URL(frame.src);assert.equal(url.origin,'https://www.youtube.com');assert.equal(url.pathname,'/embed/'+id);assert.equal(url.searchParams.get('controls'),'1');assert.equal(url.searchParams.get('autoplay'),'0');assert.equal(url.searchParams.get('playsinline'),'1');assert.equal(frame.referrerPolicy,'strict-origin-when-cross-origin');
  assert.equal(attrs.sandbox,'allow-scripts allow-same-origin');assert.doesNotMatch(attrs.sandbox,/allow-top-navigation|allow-popups|allow-forms/);
- assert.throws(()=>m.createDirectYoutubeFrame(doc,'bad'));assert.match(html,/frame-src https:\/\/chiuney\.github\.io\/karaoke-log-dev\/practice-youtube-bridge\.html https:\/\/chiuney-karaoke-player\.github\.io\/practice-youtube-bridge-v4\.html https:\/\/www\.youtube\.com\/embed\/;/);
+ assert.throws(()=>m.createDirectYoutubeFrame(doc,'bad'));assert.match(html,/frame-src https:\/\/chiuney\.github\.io\/karaoke-log-dev\/practice-youtube-bridge\.html https:\/\/chiuney-karaoke-player\.github\.io\/practice-youtube-bridge-v5\.html https:\/\/www\.youtube\.com\/embed\/;/);
  assert.match(html,/frame\.setAttribute\('sandbox','allow-scripts'\)/);
  assert.doesNotMatch(html,/<script[^>]+src="https?:/);
  for(const script of scripts){const hash=crypto.createHash('sha256').update(script).digest('base64');assert.ok(html.includes("'sha256-"+hash+"'"));}

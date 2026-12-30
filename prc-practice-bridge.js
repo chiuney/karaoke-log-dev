@@ -2,11 +2,11 @@
 // the external YouTube API script or grants it access to app-origin storage.
 const ROOT="https://chiuney.github.io";
 const BRIDGE_ORIGIN="https://chiuney-karaoke-player.github.io";
-const BRIDGE=BRIDGE_ORIGIN+"/practice-youtube-bridge-v4.html";
+const BRIDGE=BRIDGE_ORIGIN+"/practice-youtube-bridge-v5.html";
 const SANDBOX="allow-scripts allow-same-origin";
 const VIDEO=/^[A-Za-z0-9_-]{11}$/;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const STAGES=new Set(["API_LOADING","API_SCRIPT_LOADED","API_READY","PLAYER_CREATED","PLAYER_READY","WAIT_VIDEO_ID","WAIT_DURATION","WAIT_CLOCK","WAIT_RATE","SNAPSHOT_SENT"]);
+const STAGES=new Set(["API_LOADING","API_SCRIPT_LOADED","API_READY","PLAYER_CREATED","PLAYER_READY","WAIT_VIDEO_ID","WAIT_DURATION","WAIT_CLOCK","WAIT_RATE","SNAPSHOT_SENT","PLAY_BLOCKED"]);
 const RATES=[.25,.5,.75,1,1.25,1.5,1.75,2],STATES=[-1,0,1,2,3,5];
 const keys=(d,k)=>d&&typeof d==="object"&&!Array.isArray(d)&&Object.keys(d).sort().join(",")===k;
 function sessionId(crypto){
@@ -22,15 +22,15 @@ export function createPracticeBridgeFrame(doc){
  // Only this distinct, dedicated origin receives allow-same-origin.
  // Never grant top-navigation, popups or forms.
  f.setAttribute("sandbox",SANDBOX);
- f.setAttribute("allow","encrypted-media; picture-in-picture; fullscreen");
+ f.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; fullscreen");
  f.allowFullscreen=true;
  f.src=BRIDGE;return f;
 }
 
-export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>false,onReady=()=>{},onSnapshot=()=>{},onStale=()=>{},onError=()=>{},onCommand=()=>{},onStatus=()=>{},
+export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>false,transportAllowed=()=>false,onReady=()=>{},onSnapshot=()=>{},onStale=()=>{},onError=()=>{},onCommand=()=>{},onStatus=()=>{},onPlaybackBlocked=()=>{},
  win=frame?.ownerDocument?.defaultView,now=()=>win.performance.now()}={}){
  if(!frame||!win||win.location.origin!==ROOT||frame.src!==BRIDGE||frame.getAttribute("sandbox")!==SANDBOX||typeof videoId!=="string"||!VIDEO.test(videoId)||
- typeof allowed!=="function"||typeof commandAllowed!=="function")throw Error("INVALID_BRIDGE");
+ typeof allowed!=="function"||typeof commandAllowed!=="function"||typeof transportAllowed!=="function")throw Error("INVALID_BRIDGE");
  const session=sessionId(win.crypto);if(!UUID.test(session))throw Error("INVALID_BRIDGE_SESSION");
  let disposed=false,loaded=false,ready=false,last=null,receivedAt=0,stale=false,timeout=null,poll=null,source=null,stage="FRAME_LOADING";
  const authorized=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
@@ -52,14 +52,14 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
   if(!authorized()){destroy();return;}
   if(loaded){fail("BRIDGE_NAVIGATED");return;}
   loaded=true;source=frame.contentWindow;
-  try{status("INIT_SENT");send("init3",videoId);}catch{fail("BRIDGE_INIT");}
+  try{status("INIT_SENT");send("init4",videoId);}catch{fail("BRIDGE_INIT");}
  }
  function receive(e){
   if(!authorized()){destroy();return;}
   if(!loaded||frame.src!==BRIDGE||frame.getAttribute("sandbox")!==SANDBOX||e.source!==source||e.source!==frame.contentWindow||e.origin!==BRIDGE_ORIGIN)return;
   const d=e.data;if(!d||d.session!==session)return;
   if(d.op==="error"&&keys(d,"code,op,session")&&typeof d.code==="string"&&/^[A-Z0-9_]{1,50}$/.test(d.code)){fail(d.code);return;}
-  if(d.op==="status"&&keys(d,"code,op,session")&&STAGES.has(d.code)){status(d.code);return;}
+  if(d.op==="status"&&keys(d,"code,op,session")&&STAGES.has(d.code)){if(d.code==="PLAY_BLOCKED"){onPlaybackBlocked();return;}status(d.code);return;}
   if(d.op==="ready"&&keys(d,"op,session")){
    if(!ready){ready=true;status("PLAYER_READY");try{onReady();}catch{fail("BRIDGE_CALLBACK");}}
    return;
@@ -83,6 +83,10 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
   if(op==="seek"&&(!Number.isFinite(value)||value<0||value>s.duration)||op==="rate"&&!s.rates.includes(value))throw Error("BRIDGE_INVALID_COMMAND");
   send(op,value);onCommand(op,value);
  }
+ function canTransport(){
+  try{return authorized()&&transportAllowed()===true&&ready&&(read()?[-1,0,1,2,5].includes(read().state):last===null);}catch{return false;}
+ }
+ function transport(){if(!canTransport())throw Error("BRIDGE_TRANSPORT_UNAVAILABLE");send(read()?.state===1?"transport_pause":"transport_play",null);}
  const player=Object.freeze({
   getVideoUrl:()=>"https://www.youtube.com/watch?v="+current().videoId,
   getCurrentTime:()=>current().time,getDuration:()=>current().duration,getPlayerState:()=>current().state,
@@ -95,9 +99,10 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
  timeout=win.setTimeout(()=>fail("BRIDGE_TIMEOUT_"+stage),30000);
  poll=win.setInterval(()=>{
   if(!authorized()){destroy();return;}
+  if(ready&&last&&now()-receivedAt>=150&&win.document?.hidden!==true){try{send("sample",null);}catch{fail("BRIDGE_SAMPLE");return;}}
   if(last&&!read()){if(!stale){stale=true;status("CLOCK_STALE");try{onStale();}catch{fail("BRIDGE_CALLBACK");}}
     if(now()-receivedAt>10000)fail("BRIDGE_CLOCK_STALE");
    }
- },250);
- return Object.freeze({player,read,destroy});
+ },100);
+ return Object.freeze({player,read,destroy,canTransport,transport});
 }
