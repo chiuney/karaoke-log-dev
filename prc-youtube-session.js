@@ -1,4 +1,4 @@
-import {availablePracticeRates,createRepeatController} from "./prc-practice-core.js";
+import {availablePracticeRates,createRepeatController} from "./prc-practice-core.js?v=prc-resumefix1";
 
 const videoIdPattern=/^[A-Za-z0-9_-]{11}$/;
 function actualVideoId(player){
@@ -16,9 +16,9 @@ function actualVideoId(player){
 // Requires a ready official YT.Player supplied by an isolated caller.
 // No script loading, postMessage protocol, autoplay, volume or ad controls.
 // No background playback. Caller must stop and destroy on navigation/logout.
-export function createYoutubePracticeSession({player,videoId,allowed,visible,contentControlAllowed=()=>false,now=()=>performance.now()}={}){
+export function createYoutubePracticeSession({player,videoId,allowed,visible,contentControlAllowed=()=>false,now=()=>performance.now(),sampledBridge=false}={}){
  if(!player||typeof videoId!=="string"||!videoIdPattern.test(videoId)||typeof allowed!=="function"||typeof visible!=="function"||typeof contentControlAllowed!=="function")throw Error("INVALID_PLAYER");
- const control=createRepeatController();
+ const control=createRepeatController(sampledBridge?{maxGapMs:500,sampledCrossing:true}:{});
  let disposed=false,failed=false;
  const active=()=>{try{return !disposed&&!failed&&allowed()===true&&visible()===true;}catch{return false;}};
  const canControl=()=>{try{return active()&&contentControlAllowed()===true;}catch{return false;}};
@@ -32,7 +32,7 @@ export function createYoutubePracticeSession({player,videoId,allowed,visible,con
  }
  function tick(){
   const s=snapshot();
-  const action=control.observe(s,now());
+  const action=control.observe(s&&sampledBridge&&!canControl()?{...s,suspend:true}:s,now());
   if(action.type==="seek"){
    // Recheck lifecycle and current video before every automatic command.
    if(!canControl()||actualVideoId(player)!==videoId){control.disable();return {snapshot:null,action:{type:"disabled",reason:"auto-seek-not-authorized"}};}
@@ -66,6 +66,10 @@ export function createYoutubePracticeSession({player,videoId,allowed,visible,con
   if(typeof player[op]!=="function")throw Error("PLAYER_UNAVAILABLE");
   player[op]();
  }
+ function noteResume(){
+  if(!sampledBridge)return false;
+  return control.prepareResume(snapshot(),now());
+ }
  function rates(){
   return snapshot()?availablePracticeRates(player.getAvailablePlaybackRates()):[];
  }
@@ -75,7 +79,7 @@ export function createYoutubePracticeSession({player,videoId,allowed,visible,con
   try{player.setPlaybackRate(rate);}catch(e){failed=true;control.disable();throw e;}
   // Do not claim rate was accepted; read the actual rate on subsequent ticks.
  }
- return Object.freeze({configure,toggle,tick,seek,rates,setRate,togglePlayback,
+ return Object.freeze({configure,toggle,tick,seek,rates,setRate,togglePlayback,noteResume,
   getState:control.getState,
   onPlayerError(){failed=true;control.disable();},
   destroy(){disposed=true;control.disable();}

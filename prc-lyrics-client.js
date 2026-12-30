@@ -1,3 +1,4 @@
+import {diag} from "./prc-diagnostic.js?v=diag3";
 import {parseSyncedLyrics,lyricReference} from "./prc-practice-core.js";
 const BASE="https://lrclib.net";
 const CLIENT="KaraokeLog practice-candidate/0.1 (https://github.com/chiuney/karaoke-log-dev)";
@@ -20,7 +21,7 @@ function checkedText(value){
  return value;
 }
 
-// Read only. Caller must supply verified policy before any LRCLIB request.
+// Read only. Caller must authorize access before any LRCLIB request; application access is not a copyright license.
 // Never infer lyric-display rights from an API result or a successful search.
 // No DB credentials, persistent cache, record/user IDs or logging.
 export function createLyricsClient({
@@ -35,11 +36,14 @@ export function createLyricsClient({
   if(busy)throw Error("LYRIC_REQUEST_BUSY");
   if(now()<blockedUntil)throw Error("LYRIC_RETRY_LATER");
   busy=true;
+  const target=path.startsWith('/api/v2/search?')?'lyrics_search':'lyrics_get';
+  diag('lyrics_request',{target});
   try{
    const response=await fetchImpl(BASE+path,{
     method:"GET",headers:{"Lrclib-Client":CLIENT,Accept:"application/json"},
     credentials:"omit",mode:"cors",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal
    });
+   diag('lyrics_response',{target,status:response.status});
    if(response.status===429||response.status===503){
     const delay=retryDelay(response.headers.get("Retry-After"),wallNow());
     // If CORS/edge conceals the header, fail closed for this client instance.
@@ -54,7 +58,7 @@ export function createLyricsClient({
    signal?.throwIfAborted();
    if(text.length>MAX_BODY)throw Error("LYRIC_RESPONSE_TOO_LARGE");
    return JSON.parse(text);
-  }finally{busy=false;}
+  }catch(e){diag('lyrics_error',{target,code:e?.message||e?.name});throw e;}finally{busy=false;}
  }
  return Object.freeze({
   // Beta metadata-only endpoint: no falling back to bulk lyric downloads.
