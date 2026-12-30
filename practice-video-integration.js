@@ -474,7 +474,7 @@ export function installPracticeVideoStyles(doc=document){
  .prc-offset-stepper .prc-offset-value strong{font-size:var(--font-score)}
  .prc-offset-stepper small{font-size:11px;line-height:1.3}
  .prc-session-lyrics .prc-lyrics-lines[data-follow=true]{min-height:84px}
- .prc-session-lyrics .prc-lyrics-line{min-height:42px!important}
+ .prc-session-lyrics .prc-lyrics-line{min-height:44px!important}
  .prc-session-lyrics .prc-lyrics:has(.prc-v15-lyric-nav:not([hidden])){grid-template-rows:44px auto 44px}
  .prc-session-lyrics .prc-simple-status{line-height:1.3;margin:0;padding:0}
  .prc-simple-card:has(.prc-session-host){gap:0}
