@@ -1,3 +1,4 @@
+import {diag} from "./prc-diagnostic.js?v=diag3";
 // Sandboxed separate-origin bridge. The auth-bearing parent never executes
 // the external YouTube API script or grants it access to app-origin storage.
 const ROOT="https://chiuney.github.io";
@@ -41,12 +42,13 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
   frame.removeEventListener("load",load);win.removeEventListener("message",receive);
  }
  function status(next){if(stage===next)return;stage=next;try{onStatus(next);}catch{fail("BRIDGE_CALLBACK");}}
- function fail(reason){if(disposed)return;destroy();onError(reason);}
+ function fail(reason){if(disposed)return;diag('bridge_error',{code:reason});destroy();onError(reason);}
  function send(op,value){
   if(!authorized()||!loaded||frame.src!==BRIDGE||frame.getAttribute("sandbox")!==SANDBOX||frame.contentWindow!==source||!source)throw Error("BRIDGE_UNAVAILABLE");
   // Bind exact WindowProxy, origin, nonce, sandbox and fixed URL.
   // Send only video ID or numeric command.
   source.postMessage({op,session,value},BRIDGE_ORIGIN);
+  diag('bridge_send',{op,value:typeof value==='number'?value:undefined});
  }
  function load(){
   if(!authorized()){destroy();return;}
@@ -68,6 +70,7 @@ export function createPracticeBridge({frame,videoId,allowed,commandAllowed=()=>f
   if(d.videoId!==videoId||!Number.isFinite(d.time)||!Number.isFinite(d.duration)||d.duration<=0||d.time<0||d.time>d.duration||!STATES.includes(d.state)||
     !RATES.includes(d.rate)||!Array.isArray(d.rates)||d.rates.length>RATES.length||new Set(d.rates).size!==d.rates.length||d.rates.some(r=>!RATES.includes(r)))return;
   last=Object.freeze({videoId,time:d.time,duration:d.duration,state:d.state,rate:d.rate,rates:Object.freeze([...d.rates])});
+  diag('bridge_snapshot',{state:d.state,time:d.time,duration:d.duration,rate:d.rate});
   receivedAt=now();stale=false;win.clearTimeout(timeout);status("SNAPSHOT_READY");
   try{onSnapshot(last);}catch{fail("BRIDGE_CALLBACK");}
  }

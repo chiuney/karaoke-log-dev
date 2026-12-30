@@ -1,8 +1,9 @@
+import {icon} from "./prc-ui-icons.js";
 import {activeLyricIndex,intervalFromLyricRows} from "./prc-practice-core.js";
 
 // Reusable lyrics view. The owner/rights/alignment policy remains with the
 // caller. No fetch, storage, HTML injection, or player commands here.
-export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs=0,allowed,onSection,onSeekPhrase=null}={}){
+export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs=0,allowed,onSection,onSeekPhrase=null,canSeekPhrase=()=>true,controlsHost=null}={}){
  if(!host?.ownerDocument||typeof allowed!=="function"||typeof onSection!=="function"||
     !Number.isFinite(duration)||duration<=0||!Number.isSafeInteger(offsetMs))throw Error("INVALID_LYRIC_VIEW");
  const valid=()=>{try{return allowed()===true;}catch{return false;}};
@@ -13,17 +14,18 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
  const doc=host.ownerDocument,section=doc.createElement("section");
  section.className="prc-lyrics";section.setAttribute("aria-label","歌詞");
  const heading=doc.createElement("h3");heading.textContent="歌詞";section.append(heading);
- let disposed=false,current=-1,anchor=null,follow=true,list=null,followButton=null;
+ let disposed=false,current=-1,anchor=null,follow=true,list=null,followButton=null,externalControls=null,navUpdate=()=>{},suppressClickUntil=0;
  const buttons=new Map();
  const controller=new AbortController();
  const status=doc.createElement("p");
- status.setAttribute("role","status");
+ status.setAttribute("role","status");status.hidden=true;
  function resetSelection(){
   anchor=null;
   for(const b of buttons.values())b.setAttribute("aria-pressed","false");
  }
  function select(index){
   if(disposed||!valid()){destroy();return;}
+  status.hidden=false;
   if(anchor===null){
    resetSelection();anchor=index;setFollow(false);buttons.get(index)?.setAttribute("aria-pressed","true");
    status.textContent="終了位置の歌詞を選択してください。";return;
@@ -46,21 +48,35 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
    const b=doc.createElement("button");b.type="button";b.className="prc-lyrics-line";b.textContent=rows[i].lines.join("\n");
    Object.assign(b.style,{display:"block",width:"100%",minHeight:"44px",whiteSpace:"pre-wrap",textAlign:"center",overflowWrap:"anywhere",font:"inherit"});
    b.setAttribute("aria-pressed","false");
-   b.addEventListener("click",()=>select(i),{signal:controller.signal});buttons.set(i,b);list.append(b);
+   b.addEventListener("click",()=>{if(Date.now()>=suppressClickUntil)select(i);},{signal:controller.signal});buttons.set(i,b);list.append(b);
   }
   followButton=doc.createElement("button");followButton.type="button";followButton.className="prc-session-button prc-lyrics-follow";followButton.textContent="自動追従：オン";followButton.setAttribute("aria-pressed","true");
   followButton.addEventListener("click",()=>setFollow(!follow),{signal:controller.signal});
-  const previous=doc.createElement("button"),next=doc.createElement("button");previous.type=next.type="button";previous.className=next.className="prc-v15-lyric-nav";previous.textContent="⌃";next.textContent="⌄";previous.setAttribute("aria-label","前の歌詞");next.setAttribute("aria-label","次の歌詞");
-  function move(delta){if(disposed||!valid()||typeof onSeekPhrase!=="function")return;const indices=[...buttons.keys()];const target=delta<0?indices.filter(i=>i<current).pop():indices.find(i=>i>current);if(target!==undefined)onSeekPhrase({index:target,timeMs:rows[target].timeMs+offsetMs});}
-  previous.disabled=next.disabled=typeof onSeekPhrase!=="function";
+  const previous=doc.createElement("button"),next=doc.createElement("button");previous.type=next.type="button";previous.className=next.className="prc-v15-lyric-nav";previous.append(icon(doc,"up"));next.append(icon(doc,"down"));previous.setAttribute("aria-label","前の歌詞");next.setAttribute("aria-label","次の歌詞");
+  const eligibleIndices=()=>[...buttons.keys()].filter(i=>rows[i].timeMs+offsetMs>=0&&rows[i].timeMs+offsetMs<duration*1000);
+  function targetFor(delta){const indices=eligibleIndices();return delta<0?indices.filter(i=>i<current).pop():indices.find(i=>i>current);}
+  function navAllowed(){try{return !disposed&&valid()&&typeof onSeekPhrase==="function"&&canSeekPhrase()===true;}catch{return false;}}
+  navUpdate=()=>{previous.disabled=!navAllowed()||targetFor(-1)===undefined;next.disabled=!navAllowed()||targetFor(1)===undefined;};
+  function move(delta){
+   if(!navAllowed())return;const target=targetFor(delta);if(target===undefined)return;
+   if(onSeekPhrase({index:target,timeMs:rows[target].timeMs+offsetMs})!==false){if(anchor===null)setFollow(true);dismissGuide();}
+  }
   const guide=doc.createElement("p");guide.className="prc-v15-lyric-guide";guide.textContent="歌詞を上下にスワイプして練習箇所を選べます";
   let seen=false;try{seen=doc.defaultView.localStorage.getItem("prc-v15-lyric-guide")==="1";}catch{}
-  guide.hidden=seen||typeof onSeekPhrase!=="function";
+  guide.hidden=true;
   function dismissGuide(){if(guide.hidden)return;guide.hidden=true;try{doc.defaultView.localStorage.setItem("prc-v15-lyric-guide","1");}catch{}}
-  previous.addEventListener("click",dismissGuide,{signal:controller.signal});next.addEventListener("click",dismissGuide,{signal:controller.signal});list.addEventListener("touchend",e=>{if(e.changedTouches.length&&typeof onSeekPhrase==="function")dismissGuide();},{signal:controller.signal});
   previous.addEventListener("click",()=>move(-1),{signal:controller.signal});next.addEventListener("click",()=>move(1),{signal:controller.signal});
-  let touchY=null;list.addEventListener("touchstart",e=>{touchY=e.touches.length===1?e.touches[0].clientY:null;},{passive:true,signal:controller.signal});list.addEventListener("touchend",e=>{if(touchY===null)return;const dy=e.changedTouches[0]?.clientY-touchY;touchY=null;if(follow&&Math.abs(dy)>=40)move(dy<0?1:-1);},{passive:true,signal:controller.signal});
-  section.append(guide,previous,list,next,status,followButton);
+  let touch=null;
+  list.addEventListener("touchstart",e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true,signal:controller.signal});
+  list.addEventListener("touchcancel",()=>{touch=null;},{signal:controller.signal});
+  list.addEventListener("touchend",e=>{
+   if(!touch)return;const start=touch;touch=null;const point=e.changedTouches[0];if(!point||!follow)return;
+   const dx=point.clientX-start.x,dy=point.clientY-start.y;
+   if(Math.abs(dy)>=40&&Math.abs(dy)>Math.abs(dx)*1.3){suppressClickUntil=Date.now()+500;if(e.cancelable)e.preventDefault();move(dy<0?1:-1);}
+  },{passive:false,signal:controller.signal});
+  const details=doc.createElement("details"),summary=doc.createElement("summary");details.className="prc-v15-lyrics-follow-settings";summary.textContent="歌詞の表示操作";details.append(summary,followButton);
+  previous.hidden=next.hidden=typeof onSeekPhrase!=="function";section.append(previous,list,next,guide,status);
+  if(controlsHost){externalControls=doc.createElement("div");externalControls.className="prc-v15-display-controls";externalControls.append(followButton);controlsHost.append(externalControls);}else section.append(details);
  }else{
   const p=doc.createElement("p");p.style.whiteSpace="pre-wrap";
   p.textContent=plain||"歌詞がありません。";section.append(p);
@@ -68,13 +84,13 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
  host.append(section);
  function destroy(){
   if(disposed)return;
-  disposed=true;controller.abort();buttons.clear();section.remove();
+  disposed=true;controller.abort();buttons.clear();externalControls?.remove();section.remove();
  }
  function setPosition(videoTime){
   if(disposed||!valid()){destroy();return;}
   if(!rows)return;
   const idx=Number.isFinite(videoTime)&&videoTime>=0&&videoTime<=duration?activeLyricIndex(rows,videoTime,offsetMs):-1;
-  if(idx===current&&idx!==-1)return;
+  if(idx===current&&idx!==-1){navUpdate();return;}
   const old=buttons.get(current);old?.removeAttribute("aria-current");old?.style.removeProperty("font-weight");
   current=idx;const b=buttons.get(current);
   if(!b){scrollCurrent();return;}
@@ -83,7 +99,10 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
  }
  function scrollCurrent(){
   const b=buttons.get(current);if(!list)return;
-  for(const [i,el] of buttons){el.hidden=follow&&(i<Math.max(0,current)||i>Math.max(0,current)+1);el.style.display=el.hidden?"none":"block";}
+  const nextIndex=[...buttons.keys()].find(i=>i>current);
+  list.setAttribute("data-follow",String(follow));
+  for(const [i,el] of buttons){el.hidden=follow&&i!==current&&i!==nextIndex;el.style.display=el.hidden?"none":"block";el.setAttribute("data-next",String(i===nextIndex));}
+  navUpdate();
   if(!follow||!b)return;
   const top=b.offsetTop,bottom=top+b.offsetHeight;
   if(top<list.scrollTop)list.scrollTop=top;
@@ -96,5 +115,5 @@ export function mountPracticeLyrics({host,rows=null,plain=null,duration,offsetMs
   scrollCurrent();
  }
  scrollCurrent();
- return Object.freeze({setPosition,setFollow,clearSelection(){resetSelection();if(rows)status.textContent="開始位置と終了位置の歌詞を選択できます。";},destroy});
+ return Object.freeze({setPosition,setFollow,clearSelection(){resetSelection();status.hidden=true;if(rows)status.textContent="開始位置と終了位置の歌詞を選択できます。";},destroy});
 }

@@ -1,9 +1,10 @@
-import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js?v=prc-oneplay-v5";
-import {createYoutubePracticeSession} from "./prc-youtube-session.js?v=prc-repair1";
-import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-oneplay-v5";
+import {diag} from "./prc-diagnostic.js?v=diag3";
+import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js?v=prc-functionfix1";
+import {createYoutubePracticeSession} from "./prc-youtube-session.js?v=prc-resumefix1";
+import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-ui19";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";
 import {createPracticeControlPolicy} from "./prc-practice-control-policy.js";
-import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-owner-lyrics2";
+import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-ui19";
 
 // Isolated candidate or server-confirmed production owner trial.
 // Lyrics access is limited by the caller’s owner-trial policy; no claim of third-party rights. Transport is a direct user action.
@@ -20,14 +21,14 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
  const control=()=>active()&&!doc.hidden&&(trial?trial.allows(bridge?.read()):contentControlAllowed()===true);
  const statusLabels={FRAME_LOADING:"練習プレーヤーを読み込んでいます。",INIT_SENT:"プレーヤー接続を確認しています。",API_LOADING:"YouTube APIを読み込んでいます。",API_SCRIPT_LOADED:"YouTube APIの起動を待っています。",API_READY:"動画プレーヤーを準備しています。",PLAYER_CREATED:"動画プレーヤーの準備を待っています。",PLAYER_READY:"動画の情報を確認しています。",WAIT_VIDEO_ID:"動画の識別情報を確認しています。",WAIT_DURATION:"動画の長さを確認しています。",WAIT_CLOCK:"動画の再生位置を確認しています。",WAIT_RATE:"動画の再生速度を確認しています。",SNAPSHOT_SENT:"再生情報の受信を確認しています。",CLOCK_STALE:"動画との接続を確認しています。"};
  function connectionStatus(stage){
-  connectionStage=stage;connectionNote.hidden=stage==="SNAPSHOT_READY"&&!blocked;
+  diag('connection',{stage});connectionStage=stage;connectionNote.hidden=stage==="SNAPSHOT_READY"&&!blocked;
   const label=blocked?"再生がブラウザーに制限されました。動画内の再生ボタンを押してください。":statusLabels[stage]??"動画との接続を確認しています。";
   if(connectionNote.textContent!==label)connectionNote.textContent=label;
   connectionNote.dataset.stage=stage;
  }
  function close(restore=false,reason=null){
   if(disposed)return;disposed=true;signal.removeEventListener("abort",abort);
-  trial?.stop();bridge?.destroy();session?.destroy();savedView?.destroy();storage?.destroy();lyrics?.destroy();panel?.destroy();host.remove();frame.remove();
+  trial?.stop();bridge?.destroy();session?.destroy();savedView?.destroy();storage?.destroy();lyrics?.destroy();panel?.destroy();fallback.remove();host.remove();frame.remove();
   if(restore&&!signal.aborted&&card.isConnected&&allowed()===true)restoreNative(reason,connectionStage);
  }
  function abort(){close(false);}
@@ -37,17 +38,20 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   if(observation?.state===1&&blocked){blocked=false;connectionStatus("SNAPSHOT_READY");}
   const result=session.tick();
   if(trial&&result.action?.type==="disabled"&&result.action.reason!=="manual")trial.stop();
-  if(!control()&&session.getState().enabled)session.toggle(false);
+  diag('control',{allowed:control(),enabled:session.getState().enabled});
+  if(result.action?.type==="suspended"||result.action?.type==="disabled"||result.action?.type==="seek")diag("repeat_action",{action:result.action.type,reason:result.action.reason});
+  if(!control()&&session.getState().enabled&&result.action?.type!=="suspended")session.toggle(false);
   panel.feed(result);lyrics.update(result.snapshot);
  }
  try{
-  bridge=createPracticeBridge({frame,videoId,allowed:active,commandAllowed:control,transportAllowed:()=>active()&&ownerTrial===true&&!doc.hidden,onPlaybackBlocked:()=>{blocked=true;connectionStatus(connectionStage);},onReady:update,onSnapshot:update,onStale:update,onStatus:connectionStatus,onError:reason=>close(true,reason),onCommand:(op,value)=>trial?.command(op,value)});
-  session=createYoutubePracticeSession({player:bridge.player,videoId,allowed:active,visible:()=>!doc.hidden,contentControlAllowed:control});
+  bridge=createPracticeBridge({frame,videoId,allowed:active,commandAllowed:control,transportAllowed:()=>active()&&ownerTrial===true&&!doc.hidden,onPlaybackBlocked:()=>{diag('transport',{result:'blocked'});blocked=true;connectionStatus(connectionStage);},onReady:update,onSnapshot:update,onStale:update,onStatus:connectionStatus,onError:reason=>close(true,reason),onCommand:(op,value)=>trial?.command(op,value)});
+  session=createYoutubePracticeSession({player:bridge.player,videoId,allowed:active,visible:()=>!doc.hidden,contentControlAllowed:control,sampledBridge:!!trial});
   card.append(host);connectionStatus("FRAME_LOADING");
-  panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control,onRangeEdit:()=>lyrics?.clearSelection(),uiActions:trial?{playbackReady:()=>bridge.canTransport(),togglePlayback:()=>bridge.transport()}:{togglePlayback:()=>session.togglePlayback()}});
-  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),onReference:id=>{selectedLyricId=id;}});
+  panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control,onRangeEdit:()=>lyrics?.clearSelection(),uiActions:trial?{playbackReady:()=>bridge.canTransport(),togglePlayback:()=>{try{bridge.transport();session.noteResume();diag('transport',{result:'allowed'});}catch(e){diag('transport',{result:'error'});throw e;}}}:{togglePlayback:()=>session.togglePlayback()}});
+  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,settingsHost:panel.lyricsSettingsHost,trackName,artistName,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),canSeekPhrase:()=>panel.canSeek(),onSeekPhrase:({timeMs})=>panel.seekPhrase(timeMs/1000),onReference:id=>{selectedLyricId=id;}});
   // v1.5 does not expose saved practice settings or ranges. Existing stored data is retained.
-  fallback.addEventListener("click",()=>close(true));host.append(connectionNote,fallback);
+  // Automatic error fallback remains in close(true, reason); no normal manual switch.
+  host.append(connectionNote);
   signal.addEventListener("abort",abort,{once:true});
   preview.replaceChildren(frame);
   return ()=>close(false);

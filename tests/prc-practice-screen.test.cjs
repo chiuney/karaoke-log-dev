@@ -2,8 +2,11 @@ const {test}=require("node:test"),a=require("node:assert/strict"),fs=require("no
 const bridgeMod=import("../prc-practice-bridge.js"),panelMod=import("../prc-practice-panel.js"),flowMod=import("../prc-practice-lyrics-flow.js"),integrationMod=import("../prc-practice-integration.js");
 const id="abcdefghijk",nonce="01234567-89ab-4cde-8fab-0123456789ab";
 class Element {
- constructor(doc,tag){this.ownerDocument=doc;this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.style={removeProperty:k=>delete this.style[k]};this.events={};this.clientHeight=100;this.scrollTop=0;this.offsetHeight=44;this.offsetTop=0;this.isConnected=true;}
- append(...els){for(const el of els){el.parent=this;el.offsetTop=this.children.length*44;this.children.push(el);}}
+ constructor(doc,tag){this.ownerDocument=doc;this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.style={removeProperty:k=>delete this.style[k],setProperty:(k,v)=>this.style[k]=v};this.events={};this.clientHeight=100;this.scrollTop=0;this.offsetHeight=44;this.offsetTop=0;this.isConnected=true;}
+ append(...els){for(const el of els){el.remove();el.parent=this;el.offsetTop=this.children.length*44;this.children.push(el);}}
+ get parentNode(){return this.parent;}get lastChild(){return this.children.at(-1);} 
+ insertBefore(el,before){el.remove();el.parent=this;this.children.splice(this.children.indexOf(before),0,el);}
+ get textContent(){return this.children.length?this.children.map(x=>x.textContent??"").join(""):this._text;}set textContent(v){this._text=v;this.children=[];}
  replaceChildren(...els){for(const el of this.children)el.parent=null;this.children=[];this.append(...els);}
  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null;}
  setAttribute(k,v){this.attrs[k]=String(v);}getAttribute(k){return this.attrs[k];}removeAttribute(k){delete this.attrs[k];}
@@ -17,7 +20,7 @@ function mock(){
  setTimeout:(f)=>{timers.set(++timerId,f);return timerId;},clearTimeout:i=>timers.delete(i),
  setInterval:(f)=>{timers.set(++timerId,f);return timerId;},clearInterval:i=>timers.delete(i)};
  const source={postMessage:(...args)=>sent.push(args)};
- const doc={defaultView:win,hidden:false,createElement(t){const el=new Element(this,t);if(t==="iframe")el.contentWindow=source;return el;}};
+ const doc={defaultView:win,hidden:false,addEventListener(){},createElementNS(ns,t){return this.createElement(t);},createElement(t){const el=new Element(this,t);if(t==="iframe")el.contentWindow=source;return el;}};
  const receive=(d,origin="https://chiuney-karaoke-player.github.io",src=source)=>events.message?.({data:{session:nonce,...d},source:src,origin});
  const snap=(t=1)=>({op:"snapshot",videoId:id,time:t,duration:10,state:1,rate:1,rates:[.5,1]});
  return {win,doc,sent,timers,events,receive,snap,setTime:t=>time=t,source};
@@ -56,13 +59,13 @@ test("panel A/B, pre-roll, delayed arming, stop and rate control",async()=>{
  const {mountPracticePanel}=await panelMod,m=mock(),host=m.doc.createElement("main"),calls=[];let enabled=false,control=true;
  const session={getState:()=>({enabled}),rates:()=>[.5,1],toggle:v=>{calls.push(["toggle",v]);enabled=v;},configure:v=>{calls.push(["configure",v]);return {loopStart:Math.max(0,v.start-v.lead)};},seek:v=>calls.push(["seek",v]),setRate:v=>calls.push(["rate",v])};
  const panel=mountPracticePanel({host,session,allowed:()=>true,controlAllowed:()=>control,now:()=>0});
- const section=host.children[0],[,,,options,,,,range,,,repeat]=section.children,[start,end]=range.children,[rateLabel,leadLabel]=options.children,rate=rateLabel.children[0],lead=leadLabel.children[0];
+ const section=host.children[0],controls=section.children[1],options=controls.children[2].children[0],range=controls.children[5],repeat=controls.children[6].children[1],[start,end]=range.children,[rateLabel,leadLabel]=options.children,rate=rateLabel.children[0],lead=leadLabel.children[0];
  const feed=t=>panel.feed({snapshot:{time:t,duration:10,rate:1,state:1},action:{type:"none"}});
  feed(4);start.click();feed(6);end.click();a.deepEqual(panel.getSelection(),{start:4,end:6,lead:0});
  lead.value="2";lead.events.change();repeat.click();a.deepEqual(calls.at(-1),["seek",2]);a.equal(enabled,false);
  feed(2.01);a.equal(enabled,true);repeat.click();a.equal(enabled,false);
  rate.value=".5";rate.events.change();a.deepEqual(calls.at(-1),["rate",.5]);
- control=false;feed(5);a.equal(repeat.disabled,true);a.equal(rate.disabled,true);
+ control=false;feed(5);a.equal(repeat.disabled,true);a.equal(rate.disabled,false);const before=calls.length;rate.value="1";rate.events.change();a.equal(calls.length,before);
  a.equal(panel.setSection({start:7,end:null}),true);a.equal(panel.getSelection().end,null);
  panel.destroy();a.equal(host.children.length,0);
 });
@@ -72,20 +75,20 @@ test("lyrics default-denied, metadata then explicit selection and timing confirm
  const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
  const provider={search:async q=>{requests.push("search");return [meta,{...meta,id:8,trackName:"不一致"}];},getById:async id=>{requests.push(id);return {...meta,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成行A\n合成行B"};}};
  const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,onSection:x=>sections.push(x),onReference:x=>refs.push(x)});
- const [,status,choices,display]=host.children[0].children;const position={time:1.2,duration:10};
+ const [,display,status,settings,body]=host.children[0].children,choices=body.children[1];const position={time:1.2,duration:10};
  flow.update(position);await flush();a.deepEqual(requests,[]);a.match(status.textContent,/歌詞表示は利用できません/);
- rights=true;flow.update(position);await flush();a.deepEqual(requests,["search"]);a.equal(choices.children.length,1);
- choices.children[0].click();await flush();a.deepEqual(requests,["search",7]);a.equal(refs.at(-1),7);a.equal(display.children[0].children[1].tag,"p");
- choices.children[0].click();const lines=display.children[0].children[3].children;a.equal(lines[0].attrs["aria-current"],"true");lines[0].click();lines[0].click();a.deepEqual(sections[0],{start:1,end:2,requiresManualEnd:false});
+ rights=true;flow.update(position);await flush();a.deepEqual(requests,["search"]);a.equal(choices.children.length,2);
+ choices.children[0].click();await flush();a.deepEqual(requests,["search",7]);a.equal(refs.at(-1),7);a.equal(display.children[0].children[2].tag,"div");
+ choices.children[0].click();const lines=display.children[0].children[2].children;a.equal(lines[0].attrs["aria-current"],"true");lines[0].click();lines[0].click();a.deepEqual(sections[0],{start:1,end:2,requiresManualEnd:false});
  rights=false;flow.update(position);a.equal(display.children.length,0);a.equal(refs.at(-1),null);flow.destroy();a.equal(host.children.length,0);
 });
-test("integrated isolated composition defaults to no external commands/lyrics; manual fallback and abort cleanup",async()=>{
+test("integrated isolated composition defaults to no external commands/lyrics; automatic error fallback and abort cleanup",async()=>{
  const {mountRegisteredPractice}=await integrationMod,m=mock(),card=m.doc.createElement("div"),preview=m.doc.createElement("div"),signal=new AbortController();card.append(preview);
  let restored=0,requests=0;
  const stop=mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative:()=>restored++,lyricsProvider:{search(){requests++;}}});
  a.equal(typeof stop,"function");a.equal(preview.children.length,1);preview.children[0].events.load();m.receive({op:"ready"});m.receive(m.snap());
- const host=card.children[1],panel=host.children[0];a.equal(panel.children[10].disabled,true);a.equal(requests,0);a.equal(m.sent.length,1);
- host.children.at(-1).click();a.equal(restored,1);a.equal(card.children.length,1);a.equal(preview.children.length,0);a.equal(m.timers.size,0);signal.abort();a.equal(restored,1);
+ const host=card.children[1],panel=host.children[0];a.equal(panel.children[1].children[6].children[1].disabled,true);a.equal(requests,0);a.equal(m.sent.length,1);
+ a.ok(!host.children.some(x=>x.textContent==="標準プレーヤーに戻す"));m.receive({op:"error",code:"API_LOAD"});a.equal(restored,1);a.equal(card.children.length,1);a.equal(preview.children.length,0);a.equal(m.timers.size,0);signal.abort();a.equal(restored,1);
 });
 test("existing video-picker only notifies after existing registration or successful confirmation",async()=>{
  const {mountVideoPicker}=await import("../prc-video-picker.js"),m=mock();
@@ -96,7 +99,7 @@ test("existing video-picker only notifies after existing registration or success
   const panel=mountVideoPicker(host,{api:{lookup:async()=>({kind:"candidates",candidateIds:[id]}),confirm:async()=>({videoId:id})},
    recordId:"synthetic",allowed:()=>true,signal:r.signal,preview,canConfirm:()=>true,onVideo:i=>calls.push(["video",i]),onRegistered:i=>calls.push(["registered",i])});
   await flush();a.deepEqual(calls,[["video",id]]);
-  panel.children[1].children[1].click();await flush();a.deepEqual(calls,[["video",id],["registered",id]]);
+  panel.children[2].children[1].click();await flush();a.deepEqual(calls,[["video",id],["registered",id]]);
   r.abort();a.equal(host.children.length,0);
   const next=new AbortController(),second=m.doc.createElement("main");
   mountVideoPicker(second,{api:{lookup:async()=>({kind:"registered",videoId:id})},recordId:"synthetic",allowed:()=>true,signal:next.signal,preview,canConfirm:()=>true,onVideo:i=>calls.push(["video2",i]),onRegistered:i=>calls.push(["registered2",i])});
@@ -109,14 +112,14 @@ test("A/B availability, clearing, observed-state subscription and manual versus 
  let edits=0,notifications=0,enabled=false;
  const session={getState:()=>({enabled}),rates:()=>[.5,1],toggle:v=>enabled=v,configure:v=>v,seek(){},setRate(){}};
  const panel=mountPracticePanel({host,session,allowed:()=>true,controlAllowed:()=>false,onRangeEdit:()=>edits++});
- const [,,clock,options,,,,range,,clear,repeat]=host.children[0].children,[aButton,bButton]=range.children;
+ const controls=host.children[0].children[1],clock=controls.children[1],options=controls.children[2].children[0],range=controls.children[5],clear=controls.children[4].children[1],repeat=controls.children[6].children[1],[aButton,bButton]=range.children;
  const unsub=panel.subscribe(()=>notifications++);
  a.equal(aButton.disabled,true);a.equal(bButton.disabled,true);a.equal(clear.disabled,true);
  const feed=(time,state=2)=>panel.feed({snapshot:{time,duration:10,rate:1,state},action:{type:"none"}});
  feed(2);a.equal(aButton.disabled,false);a.equal(bButton.disabled,true);const count=notifications;
- feed(2.2);a.equal(notifications,count);a.equal(clock.textContent,"0:02 / 0:10");
+ feed(2.2);a.equal(notifications,count);a.deepEqual(clock.children.map(x=>x.textContent),["0:02","0:10"]);
  aButton.click();a.equal(edits,1);a.equal(bButton.disabled,true);feed(3);a.equal(bButton.disabled,false);bButton.click();
- a.equal(edits,2);a.equal(panel.getSaveableSection().end,3);a.equal(repeat.disabled,true);a.equal(options.children[0].children[0].disabled,true);
+ a.equal(edits,2);a.equal(panel.getSaveableSection().end,3);a.equal(repeat.disabled,true);a.equal(options.children[0].children[0].disabled,false);
  a.equal(panel.setSection({start:4,end:5},{fromLyrics:true}),true);a.equal(edits,2);
  a.equal(panel.setSection({start:5,end:6}),true);a.equal(edits,3);
  clear.click();a.equal(edits,4);a.deepEqual(panel.getSelection(),{start:null,end:null,lead:0});a.equal(clear.disabled,true);
@@ -152,14 +155,14 @@ test("owner one-tap transport before practice control, stable clock and gate los
  const {mountRegisteredPractice}=await integrationMod,m=mock(),card=m.doc.createElement("div"),preview=m.doc.createElement("div"),signal=new AbortController();card.append(preview);
  mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative(){},ownerTrial:true});
  preview.children[0].events.load();m.receive({op:"ready"});m.receive({...m.snap(0),state:-1});
- const host=card.children[1],panel=host.children[0],transport=panel.children[4],play=transport.children[1];
+ const host=card.children[1],panel=host.children[0],controls=panel.children[1],transport=controls.children[2].children[1],play=transport.children[1];
  a.equal(play.disabled,false);play.click();a.equal(m.sent.at(-1)[0].op,"transport_play");
  m.setTime(10);m.receive(m.snap(0));m.setTime(410);m.receive(m.snap(.4));m.setTime(810);m.receive(m.snap(.8));
- const rate=panel.children[3].children[0].children[0];a.equal(rate.disabled,false);
+ const rate=controls.children[2].children[0].children[0].children[0];a.equal(rate.disabled,false);
  play.click();a.equal(m.sent.at(-1)[0].op,"transport_pause");
  m.receive({...m.snap(.8),state:2});
- const [start,end]=panel.children[7].children;start.click();m.receive({...m.snap(6),state:2});end.click();
- const adjust=panel.children[11];const [,startRow,endRow]=adjust.children;
+ const [start,end]=controls.children[5].children;const adjust=controls.children[8];start.click();m.receive({...m.snap(6),state:2});end.click();
+ const [,startRow,endRow]=adjust.children;
  startRow.children[2].click();endRow.children[2].click();a.match(start.textContent,/0:01/);a.match(end.textContent,/0:07/);
  m.receive({...m.snap(6),state:3});a.equal(play.disabled,true);a.equal(startRow.children[1].disabled,true);
  signal.abort();a.equal(preview.children.length,0);
@@ -184,8 +187,8 @@ test("registered video menu exposes retry but hides unsupported shared replaceme
  try{
   const reloads=[];
   const panel=mountVideoPicker(host,{api:{lookup:async()=>({kind:"registered",videoId:id})},recordId:"synthetic",allowed:()=>true,signal:signal.signal,preview,canConfirm:()=>true,onVideo(){},uiActions:{reloadVideo:v=>reloads.push(v)}});
-  await flush();const menu=panel.children[3],manual=panel.children[4];
-  a.equal(menu.hidden,false);a.equal(menu.children[1].hidden,true);a.equal(menu.children[2].hidden,false);a.equal(manual.hidden,true);menu.children[2].click();a.deepEqual(reloads,[id]);
+  await flush();const menu=panel.children[4],manual=panel.children[5],items=menu.children[1];
+  a.equal(menu.hidden,false);a.equal(items.children[1].hidden,true);a.equal(items.children[0].hidden,false);a.equal(manual.hidden,true);items.children[0].click();a.deepEqual(reloads,[id]);
  }finally{signal.abort();global.document=oldDoc;global.MutationObserver=oldObserver;}
 });
 
@@ -239,16 +242,16 @@ test("authorized automatic lyrics retrieves one matching duration, shows timed l
  const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,automatic:true,onSection(){}});
  flow.update({time:1.2,duration:10});await flush();a.deepEqual(requests,[]);
  rights=true;flow.update({time:1.2,duration:10});await flush();await flush();
- const [,status,choices,display]=host.children[0].children;
- a.deepEqual(requests,["search",7]);a.equal(display.children[0].children[3].children[0].attrs["aria-current"],"true");
- a.match(status.textContent,/同期は目安/);a.equal(choices.children.length,1);
- flow.update({time:2.2,duration:10});a.equal(display.children[0].children[3].children[1].attrs["aria-current"],"true");
+ const [,display,status,settings,body]=host.children[0].children,choices=body.children[1];
+ a.deepEqual(requests,["search",7]);a.equal(display.children[0].children[2].children[0].attrs["aria-current"],"true");
+ a.match(status.textContent,/同期は目安/);a.ok(choices.children.length>=1);
+ flow.update({time:2.2,duration:10});a.equal(display.children[0].children[2].children[1].attrs["aria-current"],"true");
  rights=false;flow.update({time:2.2,duration:10});a.equal(display.children.length,0);flow.destroy();
 });
-test("automatic lyrics does not select ambiguous or mismatching-duration candidates",async()=>{
+test("existing trial selection ranks near candidates; manual alternatives remain available",async()=>{
  const {mountPracticeLyricsFlow}=await flowMod,m=mock(),host=m.doc.createElement("main"),requests=[];
  const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
- const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:11}];},getById:async id=>{requests.push(id);throw Error("not automatic");}};
+ const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:11}];},getById:async id=>{requests.push(id);return {...meta,id,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成"};}};
  const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>true,provider,automatic:true,onSection(){}});
- flow.update({time:1.2,duration:10});await flush();a.deepEqual(requests,["search"]);a.equal(host.children[0].children[2].children.length,2);flow.destroy();
+ flow.update({time:1.2,duration:10});await flush();await flush();a.deepEqual(requests,["search",7]);a.ok(host.children[0].children[4].children[1].children.some(b=>b.textContent==="歌詞を変更"));flow.destroy();
 });

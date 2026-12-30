@@ -1,3 +1,4 @@
+import {icon} from "./prc-ui-icons.js";
 // Mount after the existing feature gate. The explicit registration button,
 // not an additional checkbox, is the user's confirmation of the current video.
 export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered,uiActions={}}){
@@ -11,14 +12,14 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  confirm.dataset.videoConfirm="";
  actions.append(next,confirm);
  const retry=document.createElement("button");retry.type="button";retry.className="prc-session-button";retry.textContent="再試行";retry.hidden=true;
- const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menu.className="prc-v15-menu";menuLabel.textContent="⋯";menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";const change=document.createElement('button');change.type='button';change.textContent='動画を変更';change.addEventListener('click',()=>{menu.open=false;manual.open=true;},{signal});const reload=document.createElement('button');reload.type='button';reload.textContent='動画を再読み込み';reload.addEventListener('click',()=>{if(live()&&typeof uiActions.reloadVideo==='function'){menu.open=false;uiActions.reloadVideo(current());}},{signal});menu.append(menuLabel,change,reload,openYoutube);panel.append(status,actions,retry,menu,manual);host.append(panel);
+ const manual=document.createElement("details"),summary=document.createElement("summary"),url=document.createElement("input"),submit=document.createElement("button"),cancel=document.createElement("button");summary.textContent="動画のURLを貼り付ける";url.type="url";url.placeholder="https://youtu.be/…";url.setAttribute("aria-label","YouTube動画のURL");submit.type=cancel.type="button";submit.textContent="この動画で練習する";cancel.textContent="キャンセル";manual.className="prc-v15-video-url";manual.append(summary,url,submit,cancel);const menu=document.createElement("details"),menuLabel=document.createElement("summary"),openYoutube=document.createElement("a");menu.className="prc-v15-menu";menuLabel.append(icon(document,"more"));menuLabel.setAttribute("aria-label","動画メニュー");openYoutube.textContent="YouTubeで開く";openYoutube.target="_blank";openYoutube.rel="noopener noreferrer";const change=document.createElement('button');change.type='button';change.textContent='動画を変更';change.addEventListener('click',()=>{menu.open=false;manual.open=true;},{signal});const reload=document.createElement('button');reload.type='button';reload.textContent='動画を再読み込み';reload.addEventListener('click',()=>{if(live()&&typeof uiActions.reloadVideo==='function'){menu.open=false;uiActions.reloadVideo(current());}},{signal});const menuItems=document.createElement("div");menuItems.className="prc-video-menu-items";menuItems.append(reload,change,openYoutube);menu.append(menuLabel,menuItems);const heading=document.createElement("h3");heading.className="prc-v16-video-heading";heading.textContent="動画";panel.append(heading,status,actions,retry,menu,manual);host.append(panel);
  let reviews=new Map(),candidates=[],index=0,busy=false,registered=false,disposed=false,failed=false;
  const live=()=>!disposed&&!signal.aborted&&panel.isConnected&&allowed();
  const current=()=>candidates[index];
  function update(){
   const pending=!registered&&!!current();
   actions.hidden=!pending;menu.hidden=!registered||!current();if(!menu.hidden)openYoutube.href='https://www.youtube.com/watch?v='+encodeURIComponent(current());
-  retry.hidden=!failed||busy;
+  retry.hidden=!failed||busy;status.hidden=registered&&status.textContent==="登録済みの動画";
   summary.textContent=registered?"動画を変更":"動画のURLを貼り付ける";
   const canRegisterUrl=typeof uiActions.registerUrl==="function";
   manual.hidden=!canRegisterUrl;change.hidden=!canRegisterUrl;submit.disabled=busy||!canRegisterUrl;
@@ -28,6 +29,8 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   next.disabled=busy;
   confirm.disabled=busy||!canConfirm(current());
  }
+ document.addEventListener("click",e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;},{signal});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu.open){menu.open=false;menuLabel.focus();}},{signal});
  const observer=new MutationObserver(update);
  observer.observe(preview,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
  const dispose=()=>{disposed=true;observer.disconnect();panel.remove();};
@@ -43,7 +46,7 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
   }
  }
  async function load(){
-  if(!live()||busy)return;busy=true;failed=false;reviews.clear();candidates=[];update();status.textContent="動画を読み込み中…";
+  if(!live()||busy)return;busy=true;failed=false;reviews.clear();candidates=[];update();status.hidden=false;status.textContent="動画を読み込み中…";
   try{
    const result=await api.lookup(recordId);if(!live())return;
    if(result.kind==="not_found"){failed=true;status.textContent="練習する動画が見つかりませんでした。";return;}
