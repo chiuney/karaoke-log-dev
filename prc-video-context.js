@@ -125,7 +125,7 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
  // Reuse the approved ranking/filtering implementation, do not duplicate its threshold/dedup logic.
  const base=decision(input);
  const durationVerified=response?.video?.contentDetails?.duration!=null&&v.metadataState==='available';
- const studio=v.selectorKind==='studio'&&durationVerified;
+ const studio=v.selectorKind==='studio'&&durationVerified&&v.recordingDiagnostics?.conflict!==true;
  const provisional=studio?decision({...input,video:{...input.video,kind:'studio'}}):null;
  const candidates=[], excluded=[...base.excluded];
  for(const c of base.candidates){
@@ -149,12 +149,12 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
 export function evaluateBeforeRegistration({context,response,items,verifiedChannels,reviewedVideoEvidence,artistAliases,releaseHints}={}){
  const hold=reason=>({state:'hold',reason,selectedId:null,requiresPlayerVerification:true,candidates:[]});
  const raw=response?.video?.contentDetails?.duration;
- const m=typeof raw==='string'&&raw.length<=32?raw.match(/^PT(?=\\d)(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/):null;
+ const m=typeof raw==='string'&&raw.length<=32?raw.match(/^PT(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/):null;
  const duration=m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):NaN;
- if(!hasDuration(duration))return hold('API_DURATION_UNVERIFIED');
+ if(!context||!hasDuration(duration))return hold('API_DURATION_UNVERIFIED');
  const result=selectWithContext({context:{...context,duration},response,items,verifiedChannels,reviewedVideoEvidence,artistAliases,releaseHints});
  return {state:'advisory',reason:result.reason,selectedId:null,requiresPlayerVerification:true,
-  candidates:result.candidates.map(c=>({id:c.id,recordingApproaches:c.recordingApproaches,band:c.band}))};
+  candidates:result.candidates.map(c=>({id:c.id,recordingApproaches:{...c.recordingApproaches,diagnosticOnly:true,requiresPlayerVerification:true},band:c.band}))};
 }
 // This only plans a request. No external network, auth change, or quota purchase.
 export function planMetadataRequest({context,cachedResponse,authorized=false,isolated=false,quotaAvailable=false}={}){
