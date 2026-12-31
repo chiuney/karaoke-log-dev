@@ -109,3 +109,37 @@ export function compareIndependentCandidates({reference,duration,trackName,artis
  // Never emit lyric text or assert playback/display timing, formal pass, or selection.
  return {state:'comparison_only',productSelectionAllowed:false,formalMeasurement:false,sample:expected,candidates:results,groups:unique,differences};
 }
+
+// Accept the isolated preflight's lyric-free fingerprints. A reference observer
+// supplies NFC/trim SHA-256 line fingerprints in text (not candidate timings).
+// This route reuses the same conservative sequence alignment and never
+// exposes playback, product selection or formal-display measurement.
+export function compareOpaqueCandidateGroups({reference,duration,sampleIds,inspection}={}){
+ const ref=checkedReference(reference,duration),expected=planIndependentSample({reference,duration});
+ const hash=/^[a-f0-9]{64}$/;
+ if(ref.some(r=>!hash.test(r.text))||!Array.isArray(sampleIds)||sampleIds.length!==15||expected.some((r,i)=>sampleIds[i]!==r.lineId))throw Error('INVALID_FINGERPRINT_REFERENCE_OR_SAMPLE');
+ if(inspection?.schema!=='prc-sync-opaque-candidates-v1'||!Array.isArray(inspection.groups)||inspection.groups.length>8||
+    !Array.isArray(inspection.candidates)||inspection.candidates.length>8)throw Error('INVALID_FINGERPRINT_INSPECTION');
+ const groupIds=new Set(),ids=new Set(),groups=[];
+ for(const g of inspection.groups){
+  if(typeof g?.groupId!=='string'||groupIds.has(g.groupId)||!Array.isArray(g.ids)||!g.ids.length||g.ids.some(id=>!Number.isSafeInteger(id)||id<1||ids.has(id))||
+     new Set(g.ids).size!==g.ids.length||!Array.isArray(g.rows)||!g.rows.length||g.rows.length>MAX_LINES)throw Error('INVALID_FINGERPRINT_GROUP');
+  groupIds.add(g.groupId);g.ids.forEach(id=>ids.add(id));let prev=-1;const lines=[];
+  for(const r of g.rows){
+   if(!Number.isSafeInteger(r?.timeMs)||r.timeMs<=prev||!validTime(r.timeMs/1000,duration)||!Array.isArray(r.lineHashes)||r.lineHashes.some(h=>typeof h!=='string'||!hash.test(h)))throw Error('INVALID_FINGERPRINT_ROW');
+   prev=r.timeMs;for(const text of r.lineHashes)lines.push({timeMs:r.timeMs,text});
+   if(lines.length>MAX_LINES)throw Error('INVALID_FINGERPRINT_ROW');
+  }
+  if(!lines.length)throw Error('INVALID_FINGERPRINT_ROW');
+  const a=align(ref,lines),byId=new Map(a.rows.map(r=>[r.lineId,r])),sample=sampleIds.map(id=>byId.get(id));
+  groups.push({groupId:g.groupId,ids:[...g.ids],lyricLineCount:lines.length,rows:a.rows,missingLineCount:a.missingLineCount,extraLineCount:a.extraLineCount,ambiguousLineCount:a.ambiguousLineCount,sample,summary:summarize(sample),sections:Object.fromEntries(SECTIONS.map(section=>[section,summarize(sample.filter(r=>r.section===section))]))});
+ }
+ const candidates=inspection.candidates.map(c=>{const group=groups.find(g=>g.ids.includes(c?.id));if(!Number.isSafeInteger(c?.id)||c.id<1||(c.state==='usable_comparison_only'&&group?.groupId!==c.groupId)||(c.state!=='usable_comparison_only'&&group))throw Error('INVALID_FINGERPRINT_CANDIDATE');return {id:c.id,groupId:c.groupId,state:c.state};});
+ if(new Set(candidates.map(c=>c.id)).size!==candidates.length||[...ids].some(id=>!candidates.some(c=>c.id===id)))throw Error('INVALID_FINGERPRINT_CANDIDATE');
+ const differences=[];
+ for(let i=0;i<groups.length;i++)for(let j=i+1;j<groups.length;j++){
+  const a=groups[i],b=groups[j],rows=a.rows.flatMap((r,k)=>r.state==='matched'&&b.rows[k].state==='matched'?[{lineId:r.lineId,deltaSec:b.rows[k].candidateStartSec-r.candidateStartSec}]:[]);
+  differences.push({from:a.groupId,to:b.groupId,matchedCount:rows.length,rows});
+ }
+ return {state:'comparison_only',productSelectionAllowed:false,formalMeasurement:false,inspectionComplete:inspection.state==='complete',sample:expected,candidates,groups,differences};
+}
