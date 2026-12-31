@@ -179,3 +179,62 @@ export function evaluate(rows){
  return {total:n,autoSelected:automatically.length,correct,wrong,unjudged,abstained:n-automatically.length,
   automaticRate:n?automatically.length/n:null,errorRateAmongAdjudicated:classified.length?wrong/classified.length:null};
 }
+
+/**
+ * v3 isolated diagnostic only. No selectedId, persistence, playback or lyric
+ * retrieval. The trusted caller supplies actual player duration and usable-row
+ * evidence separately; API duration alone is only an advisory lead.
+ */
+export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[]}={}){
+ const empty=(state,reason)=>({state,reason,selectedId:null,productSelectionAllowed:false,candidates:[],excluded:[]});
+ if([isolated,authorized,rightsApproved,quotaAvailable,newRegistration].some(v=>v!==true))return empty('blocked','ISOLATION_OR_AUTHORIZATION_UNCONFIRMED');
+ if(!context||!validId(context.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1||!norm(context.trackName)||!norm(context.artistName))return empty('hold','INVALID_CONTEXT');
+ const video=response?.video, sn=video?.snippet;
+ if(response?.state!=='ok'||response.videoId!==context.videoId||response.generation!==context.generation||video?.id!==context.videoId)return empty('hold','METADATA_UNVERIFIED');
+ if(video.status?.privacyStatus!=='public'||video.status.embeddable!==true||sn?.liveBroadcastContent==='live'||sn?.liveBroadcastContent==='upcoming')return empty('excluded','VIDEO_INELIGIBLE');
+ if(sn?.liveBroadcastContent!=='none'||!sn.channelId)return empty('hold','INCOMPLETE_VIDEO_METADATA');
+ const raw=video.contentDetails?.duration;
+ const m=typeof raw==='string'&&raw.length<=32?raw.match(/^PT(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/):null;
+ const apiDuration=m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):NaN;
+ if(!hasDuration(apiDuration))return empty('hold','API_DURATION_UNVERIFIED');
+ if(playerDurationVerified===true&&(!hasDuration(context.duration)||Math.abs(context.duration-apiDuration)>2))return empty('excluded','VIDEO_DURATION_MISMATCH');
+ const duration=playerDurationVerified===true?context.duration:apiDuration;
+ const artist=norm(context.artistName), declaredArtist=norm(video.recordingDeclarations?.artist);
+ const channel=norm(sn.channelTitle);
+ const channelNameMatches=[artist,artist+' - topic',artist+' official',artist+' official channel',artist+'公式',artist+'公式チャンネル'].includes(channel);
+ const trusted=verifiedChannels.some(c=>c.channelId===sn.channelId&&norm(c.artistName)===artist&&c.reviewed===true);
+ // Exact artist declarations/channel-name relation may support isolation only.
+ // They are from the same uploader source and do not establish provider trust.
+ const title=titleSignals(sn.title,context.trackName,context.artistName,trusted||declaredArtist===artist||channelNameMatches);
+ if(!title.match)return empty('excluded','SONG_IDENTITY_UNESTABLISHED');
+ const declaredKind=labels.find(([,re])=>re.test(norm(video.recordingDeclarations?.version)))?.[0];
+ const reviewedKinds=reviewedVideoEvidence.filter(e=>e.reviewed===true&&e.videoId===context.videoId&&norm(e.trackName)===norm(context.trackName)&&norm(e.artistName)===artist&&kinds.has(e.kind)&&typeof e.source==='string'&&e.source.trim()).map(e=>e.kind);
+ const knownKinds=[...new Set([...title.variants,...reviewedKinds,...(declaredKind?[declaredKind]:[])])];
+ if(video.recordingDeclarations?.conflict===true||(declaredArtist&&declaredArtist!==artist)||knownKinds.length>1||title.formats.length>1||(kinds.has(expectedKind)&&knownKinds.some(k=>k!==expectedKind)))return empty('excluded','CONFLICTING_VIDEO_EVIDENCE');
+ const kind=knownKinds[0]||null;
+ // Existing selector owns matching, duration bands, schema validation and version hints.
+ const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items});
+ if(['INVALID_SEARCH','INVALID_CONTEXT','INCOMPLETE_OR_SUSPECT_SEARCH'].includes(base.reason))return empty('hold',base.reason);
+ const excluded=[...base.excluded];
+ const leads=base.candidates.filter(c=>{
+  if(c.band!=='near'||Math.abs(c.duration-apiDuration)>2||!c.hasSyncedLyrics)return false;
+  if(norm(c.artistName)!==artist)return false;
+  if(kinds.has(c.versionHint)&&((kind&&c.versionHint!==kind)||(kinds.has(expectedKind)&&c.versionHint!==expectedKind))){
+   excluded.push({id:c.id,reason:'VERSION_LABEL_CONFLICT'});return false;
+  }
+  return true;
+ });
+ const album=norm(video.recordingDeclarations?.album);
+ const candidates=leads.map(c=>{
+  const albumMatch=Boolean(album&&album===norm(c.albumName));
+  const versionMatch=Boolean(kind&&kind===c.versionHint);
+  const comparableOnly=leads.length!==1||(!albumMatch&&!versionMatch);
+  const usableRowsVerified=Array.isArray(usableSyncedIds)&&usableSyncedIds.includes(c.id);
+  const canMeasure=playerDurationVerified===true&&usableRowsVerified;
+  return {id:c.id,videoId:context.videoId,band:c.band,apiDuration,playerDuration:playerDurationVerified===true?duration:null,
+   lyricDuration:c.duration,albumMatch,versionMatch,providerTrust:trusted?'reviewed_channel':'unconfirmed',
+   evidenceSource:'uploader_metadata',mode:comparableOnly?'comparison_only':'isolated_measurement',
+   canMeasure,requiresPlayerVerification:playerDurationVerified!==true,requiresUsableRowsVerification:!usableRowsVerified};
+ });
+ return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,candidates,excluded};
+}

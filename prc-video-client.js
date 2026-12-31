@@ -11,7 +11,7 @@ export function getPracticeVideoEndpoint(projectOrigin){
 function recordingDeclarations(value){
  const clean=v=>typeof v==="string"&&v.length<=300&&v.trim()&&!/[\x00-\x1f\x7f<>]/.test(v)?v.trim():null;
  if(value?.source!=="uploader_description"||typeof value.conflict!=="boolean")return null;
- return {source:"uploader_description",artist:clean(value.artist),album:clean(value.album),distributor:clean(value.distributor),version:clean(value.version),conflict:value.conflict};
+ return {source:"uploader_description",artist:clean(value.artist),album:clean(value.album),distributor:clean(value.distributor),publisher:clean(value.publisher),label:clean(value.label),provider:clean(value.provider),version:clean(value.version),conflict:value.conflict};
 }
 const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{11}$/.test(id);
 function sanitizeVideo(video,videoId){

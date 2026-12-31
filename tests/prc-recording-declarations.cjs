@@ -10,4 +10,7 @@ assert.equal(parse("Track · Example Artist\nExample Album").album,null);
 assert.equal(parse("Artist: <script>").artist,null);
 assert.equal(parse("x".repeat(10001)).artist,null);
 assert.equal(Object.hasOwn(parse("Artist: Example"),"description"),false);
-console.log("Recording declaration checks: 9 passed");
+assert.equal(parse("Label: Example Label").label,"Example Label");
+assert.equal(parse("Publisher: A\nPublisher: B").conflict,true);
+assert.equal(parse("Provided to YouTube by Distributor").distributor,"Distributor");
+console.log("Recording declaration checks: 12 passed");
