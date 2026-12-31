@@ -54,6 +54,12 @@ export function deriveVideoContext({context,response,verifiedChannels=[],reviewe
  const v=response.video;
  if(v?.id!==context.videoId)return blank('stale','VIDEO_ID_MISMATCH');
  if(v?.status?.privacyStatus!=='public'||v.status.embeddable!==true)return blank('invalid','VIDEO_NOT_PUBLIC_EMBEDDABLE');
+ const apiDuration=v.contentDetails?.duration;
+ if(apiDuration!=null){
+  const m=typeof apiDuration==='string'&&apiDuration.length<=32?apiDuration.match(/^PT(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/):null;
+  const seconds=m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):NaN;
+  if(!hasDuration(seconds)||Math.abs(seconds-context.duration)>2)return blank('invalid','VIDEO_DURATION_MISMATCH');
+ }
  const sn=v.snippet;
  if(sn?.liveBroadcastContent==='live'||sn?.liveBroadcastContent==='upcoming')return blank('broadcast','ACTIVE_OR_UPCOMING_BROADCAST','broadcast');
  // 'none' means not currently live/upcoming; does not distinguish archived live recordings.
