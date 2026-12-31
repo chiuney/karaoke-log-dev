@@ -48,3 +48,10 @@ test("plain lyrics fallback and instrumental, no generated timing",async()=>{
   const data=await x.getById(42);a.equal(data.rows,null);a.equal(data.syncIssue,syncIssue);a.equal(data.plain,plain);
  }
 });
+
+test("single bounded normalized search preserves punctuation without fallback requests",async()=>{
+ const {createLyricsClient:c}=await mod;let urls=[];
+ const x=c({rightsApproved:()=>true,fetchImpl:async(url)=>{urls.push(url);return response([meta]);}});
+ await x.search({trackName:"  ＡＲＣ   (夜)  ",artistName:" ＢＡＮＤ  "});
+ a.equal(urls.length,1);a.equal(new URL(urls[0]).searchParams.get("track_name"),"ARC (夜)");a.equal(new URL(urls[0]).searchParams.get("artist_name"),"BAND");
+});

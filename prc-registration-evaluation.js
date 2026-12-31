@@ -1,4 +1,4 @@
-import {evaluateBeforeRegistration,evaluateIsolatedSyncCandidates} from "./prc-video-context.js";
+import {evaluateBeforeRegistration,evaluateIsolatedSyncCandidates} from "./prc-video-context.js?v=prc-unified-v5";
 // Mounted-session only. No persistence, no lyric body retrieval, no new authorization.
 export function createRegistrationEvaluation({trackName,artistName,provider,allowed,rightsApproved,signal,verifiedChannels=[],reviewedVideoEvidence=[],isolatedTrialAllowed=()=>false}){
  let pending=null;
@@ -38,3 +38,4 @@ export function createRegistrationEvaluation({trackName,artistName,provider,allo
  }
  return {evaluateCandidates,evaluateIsolatedCandidates,search};
 }
+

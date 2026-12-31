@@ -1,7 +1,7 @@
 import {mountAnalysisSongPicker} from "./analysis-song-picker.js?v=prc-ui19";
 import {diag,mountDiagnostics} from "./prc-diagnostic.js?v=diag3";
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=prc-ui19';
+import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=prc-unified-v5';
 import {getPracticeVideoEndpoint} from './prc-video-client.js';
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const publishableKey=isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu';
@@ -151,3 +151,4 @@ window.addEventListener('pagehide',()=>{catalog=null;revision++;clearPractice();
 window.addEventListener('pageshow',e=>{if(e.persisted)check();});
 window.addEventListener('hashchange',check);
 check();
+

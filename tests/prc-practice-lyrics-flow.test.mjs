@@ -20,11 +20,11 @@ const btn=(h,label)=>flatten(h).find(x=>x.tag==='button'&&(x.textContent?.includ
 const idle=()=>new Promise(r=>setImmediate(r));
 const videoId="abcdefghijk",verifiedChannels=[{channelId:"synthetic",artistName:"Example",reviewed:true}];
 const video={id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:"Example - Synthetic (Original Version) (Official Audio)",channelId:"synthetic",liveBroadcastContent:"none"}};
-function fixture(items,{permitted=true,fail=new Set(),metadata=video}={}){
+function fixture(items,{permitted=true,fail=new Set(),metadata=video,recordOverride={}}={}){
  const host=doc.createElement('main'),calls=[],refs=[];let auth=permitted;
  const flow=mountPracticeLyricsFlow({host,videoId,getVideoMetadata:async()=>metadata,verifiedChannels,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>auth,automatic:true,onSection:()=>true,onReference:x=>refs.push(x),provider:{
   search:async()=>{calls.push('search');return items},
-  getById:async id=>{calls.push(id);if(fail.has(id))throw Error('LYRIC_HTTP_ERROR');const m=items.find(x=>x.id===id);return {...m,plain:'架空テスト行 '+id,rows:m.hasSyncedLyrics?[{timeMs:1000,lines:['架空行 A']},{timeMs:2000,lines:['架空行 B']}]:null}}
+  getById:async id=>{calls.push(id);if(fail.has(id))throw Error('LYRIC_HTTP_ERROR');const m=items.find(x=>x.id===id);return {...m,plain:'架空テスト行 '+id,rows:m.hasSyncedLyrics?[{timeMs:1000,lines:['架空行 A']},{timeMs:2000,lines:['架空行 B']}]:null,...recordOverride}}
  }});
  return {host,flow,calls,refs,revoke(){auth=false}};
 }
@@ -83,4 +83,26 @@ test('obsolete metadata after destroy never triggers search or lyric fetch',asyn
  const flow=mountPracticeLyricsFlow({host,videoId,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>true,automatic:true,onSection:()=>true,
  getVideoMetadata:()=>new Promise(r=>release=r),provider:{search:()=>calls.push("search"),getById:()=>assert.fail()}});
  flow.update({duration:200,time:1});flow.destroy();release(video);await idle();assert.deepEqual(calls,[]);assert.equal(flow.getDecision().selectedId,null);
+});
+
+
+test('validated auto candidate fetches once; invalid fetched rows stay unselected without retry',async()=>{
+ const metadata={...video,contentDetails:{duration:'PT3M20S'}};
+ const f=fixture([meta(1,200)],{metadata});f.flow.update({time:1.2,duration:200,videoId});await idle();
+ assert.deepEqual(f.calls,['search',1]);assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
+ btn(f.host,'歌詞を変更').click();assert.deepEqual(f.calls,['search',1]);assert.equal(btn(f.host,'Album 1').attrs['aria-pressed'],'true');
+ f.flow.update({time:2,duration:203,videoId});assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1]);
+ const bad=fixture([meta(1,200)],{metadata,recordOverride:{rows:[{timeMs:1000,lines:['架空行 A']}]}});
+ bad.flow.update({time:1,duration:200,videoId});await idle();
+ assert.deepEqual(bad.calls,['search',1]);assert.equal(bad.flow.getDecision().selectedId,null);assert.equal(bad.flow.getDecision().selectionState,'needs_review');
+ bad.flow.update({time:2,duration:200,videoId});await idle();assert.deepEqual(bad.calls,['search',1]);
+});
+test('similar candidates remain individual choices until selected records establish same rows',async()=>{
+ const f=fixture([meta(1,200),meta(2,200,{albumName:'Album 1'})]);f.flow.update({time:1,duration:200});await idle();
+ const selectButtons=()=>flatten(f.host).filter(x=>x.tag==='button'&&x.textContent?.includes('Album 1'));
+ assert.ok(flatten(f.host).some(x=>x.tag==='details'));assert.equal(selectButtons().length,2);
+ selectButtons()[0].click();await idle();btn(f.host,'歌詞を変更').click();selectButtons()[1].click();await idle();
+ btn(f.host,'歌詞を変更').click();assert.equal(selectButtons().length,1);assert.equal(selectButtons()[0].attrs['aria-pressed'],'true');
+ assert.deepEqual(f.calls,['search',1,2]);assert.deepEqual(f.flow.getDecision().decision.candidates[0].duplicateIds,[1,2]);
+ f.flow.update({time:3,duration:200,videoId:'zzzzzzzzzzz'});assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1,2]);
 });

@@ -2,6 +2,7 @@
 // local candidate records. No network, player, persistence or production selection.
 import {parseSyncedLyrics} from './prc-practice-core.js';
 import {decision} from './prc-lyrics-selector.js';
+import {syncedRowIdentityKey} from './prc-lyrics-identity.js';
 
 const SECTIONS=['early','middle','late'];
 const MAX_LINES=500;
@@ -57,7 +58,8 @@ function candidateRows(record,duration){
  if(!lines.length||lines.length>MAX_LINES||parsed.some(r=>!validTime(r.timeMs/1000,duration)))throw Error('CANDIDATE_TIME_OR_SIZE_INVALID');
  // Preserve all display boundaries including timed empty rows. Only equal
  // normalized ordered text AND equal millisecond timestamps are duplicates.
- const key=JSON.stringify(parsed.map(r=>[r.timeMs,r.lines.map(normalized)]));
+ const key=syncedRowIdentityKey(parsed,duration);
+ if(key===null)throw Error('CANDIDATE_TIME_OR_SIZE_INVALID');
  return {key,lines};
 }
 function metadata(record,trackName,artistName,duration){
@@ -143,3 +145,4 @@ export function compareOpaqueCandidateGroups({reference,duration,sampleIds,inspe
  }
  return {state:'comparison_only',productSelectionAllowed:false,formalMeasurement:false,inspectionComplete:inspection.state==='complete',sample:expected,candidates,groups,differences};
 }
+
