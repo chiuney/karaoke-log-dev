@@ -84,7 +84,7 @@ export function deriveVideoContext({context,response,verifiedChannels=[],reviewe
  const versionEvidence=reviewKinds.length?'reviewed_release':explicit?'trusted_title_marker':t.variants.length?'unverified_title_marker':'none';
  const selectorKind=recordingKind==='studio'&&format==='audio'?'studio':'unknown';
  return {metadataState:'available',reason:explicit?'VERSION_HINT_AVAILABLE':'VERSION_UNESTABLISHED',format,recordingKind,
-  versionEvidence,titleMatched:t.match,selectorKind};
+  versionEvidence,titleMatched:t.match,selectorKind,declaredRecordingKind:t.match&&t.variants.length===1?t.variants[0]:'unknown'};
 }
 // An explicit mismatch here is between metadata labels, not verified audio identities.
 export function compareVersion(video, candidate) {
