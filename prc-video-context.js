@@ -67,6 +67,8 @@ export function deriveVideoContext({context,response,verifiedChannels=[],reviewe
   return blank('missing','INCOMPLETE_VIDEO_METADATA');
  const trusted=verifiedChannels.some(c=>c.channelId===sn.channelId&&norm(c.artistName)===norm(context.artistName)&&c.reviewed===true);
  const t=titleSignals(sn.title,context.trackName,context.artistName,trusted);
+ const channelName=norm(sn.channelTitle), artistName=norm(context.artistName);
+ const channelNameRelation=!channelName?'unknown':[artistName,artistName+' - topic',artistName+' official',artistName+' official channel',artistName+'公式',artistName+'公式チャンネル'].includes(channelName)?'name_matches':'name_not_matched';
  // Review evidence is an in-memory, independently adjudicated input. No new mapping is assumed.
  const reviewed=reviewedVideoEvidence.filter(e=>e.reviewed===true&&e.videoId===context.videoId&&
   norm(e.trackName)===norm(context.trackName)&&norm(e.artistName)===norm(context.artistName)&&kinds.has(e.kind)&&
@@ -84,7 +86,7 @@ export function deriveVideoContext({context,response,verifiedChannels=[],reviewe
  const versionEvidence=reviewKinds.length?'reviewed_release':explicit?'trusted_title_marker':t.variants.length?'unverified_title_marker':'none';
  const selectorKind=recordingKind==='studio'&&format==='audio'?'studio':'unknown';
  return {metadataState:'available',reason:explicit?'VERSION_HINT_AVAILABLE':'VERSION_UNESTABLISHED',format,recordingKind,
-  versionEvidence,titleMatched:t.match,selectorKind,declaredRecordingKind:t.match&&t.variants.length===1?t.variants[0]:'unknown'};
+  versionEvidence,titleMatched:t.match,selectorKind,channelNameRelation,declaredRecordingKind:t.match&&t.variants.length===1?t.variants[0]:'unknown'};
 }
 // An explicit mismatch here is between metadata labels, not verified audio identities.
 export function compareVersion(video, candidate) {
