@@ -84,9 +84,19 @@ export function deriveVideoContext({context,response,verifiedChannels=[],reviewe
  const explicit=reviewKinds[0]||(trusted&&t.match?t.variants[0]:null);
  const recordingKind=explicit||'unknown';
  const versionEvidence=reviewKinds.length?'reviewed_release':explicit?'trusted_title_marker':t.variants.length?'unverified_title_marker':'none';
+ const declarations=v.recordingDeclarations;
+ const declaredArtist=norm(declarations?.artist);
+ const declaredAlbum=norm(declarations?.album);
+ const declaredVersion=norm(declarations?.version);
+ const declaredKind=labels.find(([,re])=>re.test(declaredVersion))?.[0]||'unknown';
+ const declarationConflict=declarations?.conflict===true||
+  Boolean(declaredArtist&&declaredArtist!==artistName)||
+  Boolean(declaredKind!=='unknown'&&t.variants.some(k=>k!==declaredKind));
+ const recordingDiagnostics={trustedChannel:trusted,artistRelation:!declaredArtist?'unknown':declaredArtist===artistName?'match':'conflict',
+  album:declaredAlbum||null,declaredKind,conflict:declarationConflict};
  const selectorKind=recordingKind==='studio'&&format==='audio'?'studio':'unknown';
  return {metadataState:'available',reason:explicit?'VERSION_HINT_AVAILABLE':'VERSION_UNESTABLISHED',format,recordingKind,
-  versionEvidence,titleMatched:t.match,selectorKind,channelNameRelation,declaredRecordingKind:t.match&&t.variants.length===1?t.variants[0]:'unknown'};
+  versionEvidence,titleMatched:t.match,selectorKind,channelNameRelation,recordingDiagnostics,declaredRecordingKind:t.match&&t.variants.length===1?t.variants[0]:'unknown'};
 }
 // An explicit mismatch here is between metadata labels, not verified audio identities.
 export function compareVersion(video, candidate) {
