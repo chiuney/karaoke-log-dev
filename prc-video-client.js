@@ -32,7 +32,8 @@ function diagnosticMetadata(result){
   if(!reviewIds.delete(video?.id))continue;
   try{const clean=sanitizeVideo(video,video.id);if(clean.snippet.liveBroadcastContent==="none")reviewMetadata.push(clean);}catch{}
  }
- return {searchDiagnostics,reviewMetadata};
+ const topicSearchStatus=["not_attempted","first_page_review","review_only","no_exact_title","unavailable"].includes(result.topicSearchStatus)?result.topicSearchStatus:null;
+ return {searchDiagnostics,reviewMetadata,...(topicSearchStatus?{topicSearchStatus}:{})};
 }
 export function getIsolatedCandidateEndpoint(projectOrigin){return projectOrigin===ISOLATED_ORIGIN?ISOLATED_ORIGIN+"/functions/v1/prc-sync-v3-candidates-test":null;}
 export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnosticOnly=false}={}){

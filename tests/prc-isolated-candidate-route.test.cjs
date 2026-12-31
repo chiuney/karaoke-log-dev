@@ -127,3 +127,11 @@ test("already observed Topic track avoids a duplicate channel search",async()=>{
  const out=await svc.lookup("actor",recordId,{includeCandidateMetadata:true,diagnosticDiscovery:true,recordingSearch:true});
  a.equal(searches,1);a.equal(out.topicSearchStatus,"first_page_review");a.deepEqual(out.candidateIds,[mv]);a.deepEqual(out.reviewMetadata.map(x=>x.id),[plain]);
 });
+test("Topic search state passes diagnostic client allowlist only",async t=>{
+ const {createPracticeVideoClient,getIsolatedCandidateEndpoint,getPracticeVideoEndpoint}=await import("../prc-video-client.js"),c={supabaseUrl:iso,auth:{getSession:async()=>({data:{session:{access_token:"sample"}}})}};
+ const old=global.fetch;t.after(()=>global.fetch=old);
+ let status="no_exact_title";global.fetch=async()=>Response.json({kind:"not_found",topicSearchStatus:status});
+ const diagnostic=createPracticeVideoClient(c,getIsolatedCandidateEndpoint(iso),iso,{diagnosticOnly:true});
+ a.equal((await diagnostic.lookup(recordId,{recordingSearch:true})).topicSearchStatus,status);
+ status="invalid";a.equal((await diagnostic.lookup(recordId)).topicSearchStatus,undefined);
+});
