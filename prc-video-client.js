@@ -7,6 +7,12 @@ export function getPracticeVideoEndpoint(projectOrigin){
  if(PRODUCTION_SHARED_VIDEO_ENABLED&&projectOrigin===PRODUCTION_ORIGIN)return PRODUCTION_ORIGIN+"/functions/v1/prc-shared-video";
  return null;
 }
+// Allowlisted diagnostic declarations; never grant trust from uploader text.
+function recordingDeclarations(value){
+ const clean=v=>typeof v==="string"&&v.length<=300&&v.trim()&&!/[\x00-\x1f\x7f<>]/.test(v)?v.trim():null;
+ if(value?.source!=="uploader_description"||typeof value.conflict!=="boolean")return null;
+ return {source:"uploader_description",artist:clean(value.artist),album:clean(value.album),distributor:clean(value.distributor),version:clean(value.version),conflict:value.conflict};
+}
 const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{11}$/.test(id);
 export function createPracticeVideoClient(client,endpoint,projectOrigin){
  const url=new URL(endpoint);
@@ -24,7 +30,7 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
    if(result.kind!=="metadata"||result.videoId!==videoId||result.video?.id!==videoId||result.video.status?.privacyStatus!=="public"||result.video.status.embeddable!==true)throw Error("invalid_response");
    const sn=result.video.snippet;
    if(typeof sn?.title!=="string"||sn.title.length>300||!sn.title.trim()||typeof sn.channelId!=="string"||!sn.channelId||!["none","live","upcoming"].includes(sn.liveBroadcastContent))throw Error("invalid_response");
-   return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent,channelTitle:typeof sn.channelTitle==="string"&&sn.channelTitle.length<=300?sn.channelTitle:null},contentDetails:{duration:typeof result.video.contentDetails?.duration==="string"&&result.video.contentDetails.duration.length<=32&&/^PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?$/.test(result.video.contentDetails.duration)?result.video.contentDetails.duration:null}};
+   return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent,channelTitle:typeof sn.channelTitle==="string"&&sn.channelTitle.length<=300?sn.channelTitle:null},recordingDeclarations:recordingDeclarations(result.video.recordingDeclarations),contentDetails:{duration:typeof result.video.contentDetails?.duration==="string"&&result.video.contentDetails.duration.length<=32&&/^PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?$/.test(result.video.contentDetails.duration)?result.video.contentDetails.duration:null}};
   }
   if(result.kind==="not_found"&&action==="lookup")return result;
   if(action==="lookup"&&result.kind==="review"){
