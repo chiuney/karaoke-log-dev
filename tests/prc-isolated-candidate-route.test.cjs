@@ -48,3 +48,31 @@ test("diagnostic manifest only; one combined batch; never promotes cross-script 
  const normal=await service.lookup("actor",recordId,{includeCandidateMetadata:true});
  a.deepEqual(normal.candidateIds,[vid]);a.equal("searchDiagnostics" in normal,false);a.equal("reviewMetadata" in normal,false);a.deepEqual(batches[1],[vid]);
 });
+test("recording search uses one targeted query only in diagnostic handler and never mutates",async()=>{
+ let calls=[],mapping=null,allowed=true;
+ const svc=createRpcVideoServer({client:{auth:{getUser:async()=>({data:{user:{id:"synthetic"}}})},rpc:async(name,args)=>{
+ a.equal(name,"prc_video_mapping");a.ok(["mapping","retired"].includes(args.p_action));return {data:args.p_action==="mapping"?mapping:false};
+ }},featureClient:()=>({rpc:async()=>allowed?{data:{id:songId,title:"架空曲",artist:"Artist"}}:{error:{code:"42501"}}}),apiKey:"synthetic",
+ fetchImpl:async url=>{const p=new URL(url);calls.push({path:p.pathname,q:p.searchParams.get("q")});return Response.json({items:[p.pathname.endsWith("/search")?{id:{videoId:vid},snippet:{title:"架空曲",channelTitle:"Artist - Topic"}}:{id:vid,status:{privacyStatus:"public",embeddable:true},snippet:{title:"架空曲",channelId:"x",channelTitle:"Artist - Topic",liveBroadcastContent:"none",description:"Artist: Artist\nAlbum: Example Album"},contentDetails:{duration:"PT3M"}}]});}
+ });
+ const handler=createHandler(svc,{metadataEnabled:true,diagnosticLookupOnly:true}),normal=createHandler(svc,{metadataEnabled:true});
+ a.equal((await normal(req("lookup",{recordingSearch:true}))).status,400);
+ a.equal((await handler(req("lookup",{recordingSearch:"true"}))).status,400);
+ allowed=false;a.equal((await handler(req("lookup",{recordingSearch:true}))).status,403);
+ allowed=true;mapping={video_id:vid,youtube_checked_at:new Date().toISOString()};a.equal((await(await handler(req("lookup",{recordingSearch:true}))).json()).kind,"registered");
+ a.equal(calls.length,0);
+ mapping=null;const out=await(await handler(req("lookup",{recordingSearch:true}))).json();
+ a.equal(out.kind,"candidate");a.equal(out.candidateMetadata.length,1);a.deepEqual(calls,[{path:"/youtube/v3/search",q:"架空曲 Artist Topic"},{path:"/youtube/v3/videos",q:null}]);
+ a.equal((await handler(req("confirm",{recordingSearch:true,videoId:vid}))).status,400);a.equal(calls.length,2);
+ await normal(req("lookup"));a.equal(calls[2].q,"架空曲 Artist");
+});
+test("recording option emitted only by diagnostic client",async t=>{
+ const {createPracticeVideoClient,getIsolatedCandidateEndpoint,getPracticeVideoEndpoint}=await import("../prc-video-client.js"),c={supabaseUrl:iso,auth:{getSession:async()=>({data:{session:{access_token:"sample"}}})}};
+ const old=global.fetch;t.after(()=>global.fetch=old);const bodies=[];
+ global.fetch=async(url,opts)=>{bodies.push(JSON.parse(opts.body));return Response.json({kind:"not_found"})};
+ const api=createPracticeVideoClient(c,getIsolatedCandidateEndpoint(iso),iso,{diagnosticOnly:true});
+ await api.lookup(recordId,{recordingSearch:true});
+ await api.lookup(recordId);
+ await createPracticeVideoClient(c,getPracticeVideoEndpoint(iso),iso).lookup(recordId,{recordingSearch:true});
+ a.equal(bodies[0].recordingSearch,true);a.equal(bodies[1].recordingSearch,undefined);a.equal(bodies[2].recordingSearch,undefined);
+});

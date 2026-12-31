@@ -39,13 +39,14 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnos
  const url=new URL(endpoint);
  if(url.protocol!=="https:"||url.origin!==projectOrigin||new URL(client.supabaseUrl).origin!==projectOrigin||
     url.href!==(diagnosticOnly?getIsolatedCandidateEndpoint(projectOrigin):getPracticeVideoEndpoint(projectOrigin))||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
- async function call(action,recordId,videoId,review,includeCandidateMetadata=false){
+ async function call(action,recordId,videoId,review,includeCandidateMetadata=false,recordingSearch=false){
+  if(recordingSearch===true&&!diagnosticOnly)throw Error("diagnostic_read_only");
   if(diagnosticOnly&&action!=="lookup")throw Error("diagnostic_read_only");
   if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
   if((action==="confirm"||action==="metadata")&&!validId(videoId))throw Error("invalid_video");
   const {data,error}=await client.auth.getSession();
   if(error||!data.session?.access_token)throw Error("unauthorized");
-  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId,review,...(action==="lookup"&&includeCandidateMetadata===true&&projectOrigin===ISOLATED_ORIGIN?{includeCandidateMetadata:true}:{})}),cache:"no-store",redirect:"error",credentials:"omit"});
+  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId,review,...(action==="lookup"&&includeCandidateMetadata===true&&projectOrigin===ISOLATED_ORIGIN?{includeCandidateMetadata:true}:{}) ,...(diagnosticOnly&&action==="lookup"&&recordingSearch===true?{recordingSearch:true}:{})}),cache:"no-store",redirect:"error",credentials:"omit"});
   if(!response.ok)throw Error("video_unavailable");
   const result=await response.json();
   if(action==="metadata"){
@@ -83,6 +84,6 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnos
   if(!details.has(key))details.set(key,call("metadata",recordId,videoId).catch(()=>({id:videoId,metadataFailed:true})));
   return details.get(key);
  }
- if(diagnosticOnly)return Object.freeze({lookup:id=>call("lookup",id,undefined,undefined,true)});
+ if(diagnosticOnly)return Object.freeze({lookup:(id,options)=>call("lookup",id,undefined,undefined,true,options?.recordingSearch===true)});
  return {metadata,lookup:(id,options)=>call("lookup",id,undefined,undefined,options?.includeCandidateMetadata===true),confirm:(id,video,review)=>call("confirm",id,video,review)};
 }
