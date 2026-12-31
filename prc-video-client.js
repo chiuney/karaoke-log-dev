@@ -20,11 +20,13 @@ function sanitizeVideo(video,videoId){
    if(typeof sn?.title!=="string"||sn.title.length>300||!sn.title.trim()||typeof sn.channelId!=="string"||!sn.channelId||!["none","live","upcoming"].includes(sn.liveBroadcastContent))throw Error("invalid_response");
    return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent,channelTitle:typeof sn.channelTitle==="string"&&sn.channelTitle.length<=300?sn.channelTitle:null},recordingDeclarations:recordingDeclarations(video.recordingDeclarations),contentDetails:{duration:typeof video.contentDetails?.duration==="string"&&video.contentDetails.duration.length<=32&&/^PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?$/.test(video.contentDetails.duration)?video.contentDetails.duration:null}};
 }
-export function createPracticeVideoClient(client,endpoint,projectOrigin){
+export function getIsolatedCandidateEndpoint(projectOrigin){return projectOrigin===ISOLATED_ORIGIN?ISOLATED_ORIGIN+"/functions/v1/prc-sync-v3-candidates-test":null;}
+export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnosticOnly=false}={}){
  const url=new URL(endpoint);
  if(url.protocol!=="https:"||url.origin!==projectOrigin||new URL(client.supabaseUrl).origin!==projectOrigin||
-    url.href!==getPracticeVideoEndpoint(projectOrigin)||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
+    url.href!==(diagnosticOnly?getIsolatedCandidateEndpoint(projectOrigin):getPracticeVideoEndpoint(projectOrigin))||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
  async function call(action,recordId,videoId,review,includeCandidateMetadata=false){
+  if(diagnosticOnly&&action!=="lookup")throw Error("diagnostic_read_only");
   if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
   if((action==="confirm"||action==="metadata")&&!validId(videoId))throw Error("invalid_video");
   const {data,error}=await client.auth.getSession();
@@ -66,5 +68,6 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
   if(!details.has(key))details.set(key,call("metadata",recordId,videoId).catch(()=>({id:videoId,metadataFailed:true})));
   return details.get(key);
  }
+ if(diagnosticOnly)return Object.freeze({lookup:id=>call("lookup",id,undefined,undefined,true)});
  return {metadata,lookup:(id,options)=>call("lookup",id,undefined,undefined,options?.includeCandidateMetadata===true),confirm:(id,video,review)=>call("confirm",id,video,review)};
 }

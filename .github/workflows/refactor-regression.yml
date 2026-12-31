@@ -25,6 +25,9 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno check server/guest-edge.ts server/owner-edge.ts
+      - run: node scripts/build-prc-isolated-edge.mjs
+      - run: deno check .prc-isolated-build/index.ts
+      - run: deno test tests/prc-isolated-edge-runtime.test.ts
       - run: deno test tests/edge-runtime.test.ts
       - name: Test share migrations in isolated PostgreSQL
         run: |

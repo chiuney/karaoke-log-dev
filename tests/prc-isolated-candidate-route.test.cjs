@@ -1,0 +1,38 @@
+"use strict";
+const test=require("node:test"),a=require("node:assert/strict");
+const {createHandler}=require("../lib/prc-video-http.cjs");
+const {createRpcVideoServer}=require("../lib/prc-video-server.cjs");
+const origin="https://chiuney.github.io",iso="https://mpewcakridmkfwefcilm.supabase.co";
+const recordId="12345678-1234-1234-1234-123456789abc",songId="87654321-4321-4321-4321-cba987654321",vid="abcdefghijk";
+const req=(action,extra={})=>new Request(iso,{method:"POST",headers:{Origin:origin,Authorization:"Bearer sample"},body:JSON.stringify({action,recordId,...extra})});
+test("diagnostic handler permits only new-registration lookup, forces metadata option; never dispatches confirm or metadata",async()=>{
+ const calls=[];const service={lookup:async(...args)=>{calls.push(args);return {kind:"not_found"}},confirm:()=>a.fail("write"),metadata:()=>a.fail("registered metadata")};
+ const handler=createHandler(service,{metadataEnabled:true,diagnosticLookupOnly:true});
+ for(const action of ["confirm","metadata","retire","insert_first"])a.equal((await handler(req(action,{videoId:vid}))).status,400);
+ a.equal(calls.length,0);a.equal((await handler(req("lookup"))).status,200);a.deepEqual(calls,[["sample",recordId,{includeCandidateMetadata:true}]]);
+});
+test("diagnostic client only accepts the isolated endpoint; exposes no mutation method",async t=>{
+ const {createPracticeVideoClient,getIsolatedCandidateEndpoint}=await import("../prc-video-client.js"),endpoint=getIsolatedCandidateEndpoint(iso);
+ const c=o=>({supabaseUrl:o,auth:{getSession:async()=>({data:{session:{access_token:"sample"}}})}});
+ a.equal(getIsolatedCandidateEndpoint("https://hwvjkzxjxkxuyhhetbfl.supabase.co"),null);
+ a.throws(()=>createPracticeVideoClient(c(iso),iso+"/functions/v1/prc-shared-video-test",iso,{diagnosticOnly:true}),/invalid_endpoint/);
+ a.throws(()=>createPracticeVideoClient(c(iso),endpoint,iso),/invalid_endpoint/);
+ const old=global.fetch;t.after(()=>global.fetch=old);let count=0;
+ global.fetch=async(url,opts)=>{count++;a.equal(String(url),endpoint);a.equal(JSON.parse(opts.body).includeCandidateMetadata,true);return Response.json({kind:"not_found"})};
+ const api=createPracticeVideoClient(c(iso),endpoint,iso,{diagnosticOnly:true});a.deepEqual(Object.keys(api),["lookup"]);a.equal((await api.lookup(recordId)).kind,"not_found");a.equal(count,1);
+});
+test("real adapter path: unauthorized and registered cases no API; new case one search and one detail batch without raw description",async()=>{
+ let calls=[],mapping=null,allowed=true;
+ const svc=createRpcVideoServer({client:{auth:{getUser:async()=>({data:{user:{id:"synthetic"}}})},rpc:async(name,args)=>{
+ a.equal(name,"prc_video_mapping");a.ok(["mapping","retired"].includes(args.p_action));return {data:args.p_action==="mapping"?mapping:false};
+ }},featureClient:()=>({rpc:async()=>allowed?{data:{id:songId,title:"Example",artist:"Artist"}}:{error:{code:"42501"}}}),apiKey:"synthetic",
+ fetchImpl:async url=>{const p=new URL(url);calls.push(p.pathname);return Response.json({items:[p.pathname.endsWith("/search")?{id:{videoId:vid},snippet:{title:"Example",channelTitle:"Artist"}}:{id:vid,status:{privacyStatus:"public",embeddable:true},snippet:{title:"Example",channelId:"x",channelTitle:"Artist",liveBroadcastContent:"none",description:"Unstructured uploader text"},contentDetails:{duration:"PT3M"}}]});}
+ });
+ const handler=createHandler(svc,{metadataEnabled:true,diagnosticLookupOnly:true});
+ allowed=false;a.equal((await handler(req("lookup"))).status,403);a.equal(calls.length,0);
+ allowed=true;mapping={video_id:vid,youtube_checked_at:new Date().toISOString()};
+ a.equal((await (await handler(req("lookup"))).json()).kind,"registered");a.equal(calls.length,0);
+ mapping=null;const out=await (await handler(req("lookup"))).json();a.equal(out.kind,"candidate");a.equal(out.candidateMetadata.length,1);
+ a.equal("description" in out.candidateMetadata[0].snippet,false);a.deepEqual(calls,["/youtube/v3/search","/youtube/v3/videos"]);
+ a.equal((await handler(req("confirm",{videoId:vid}))).status,400);a.equal(calls.length,2);
+});
