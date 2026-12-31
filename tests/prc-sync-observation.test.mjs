@@ -110,3 +110,16 @@ test('trace marks a short interrupted interval as discontinuous, excluding the u
 test('small backward media clock step is not treated as continuous',()=>{
  let t=0;const trace=createSyncClockTrace({now:()=>t});const s={videoId:'abcdefghijk',duration:90,time:.392,state:1,rate:1};trace.add(s);t=91;trace.add({...s,time:.211});assert.equal(trace.exportTrace().samples[1].discontinuity,true);
 });
+
+test('near-end unverified clock retains last verified timestamp and saves incomplete result after ten seconds',async()=>{
+ const f=viewFixture();await f.nodes['sync-clock-only'].onclick();const s={videoId:'abcdefghijk',duration:90,time:89.97,state:1,rate:1};
+ f.state.config.onSnapshot(s);f.state.config.onStale();
+ assert.match(f.nodes['sync-clock'].textContent,/89\.970.*現在時刻未確認/);
+ const timer=[...f.timers.values()].find(x=>x.ms===10000);assert.ok(timer);assert.equal(f.state.destroyed,0);
+ timer.fn();assert.equal(f.state.destroyed,1);assert.equal(f.nodes['sync-result'].disabled,false);assert.match(f.nodes['sync-status'].textContent,/正式測定未完了/);assert.equal(f.state.body,0);
+});
+test('near-end wait cancels if independently verified player end arrives',async()=>{
+ const f=viewFixture();await f.nodes['sync-clock-only'].onclick();const s={videoId:'abcdefghijk',duration:90,time:89.97,state:1,rate:1};
+ f.state.config.onSnapshot(s);f.state.config.onStale();assert.ok([...f.timers.values()].some(x=>x.ms===10000));
+ f.state.config.onSnapshot({...s,time:90,state:0});assert.equal(f.state.destroyed,1);assert.equal(f.timers.size,0);assert.match(f.nodes['sync-status'].textContent,/時刻観測終了/);
+});

@@ -30,11 +30,11 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
  },{signal:settingsEvents.signal});
 
  let decisionResult=null,selectionState="idle",generation=0,pendingCandidates=null,cachedSearch=null,deferredReview=false,autoDuration=null;
- const verifiedRecords=new Map();
+ const verifiedRecords=new Map(),invalidFetchedSync=new Set();
  let disposed=false,started=false,controller=null,view=null,record=null,confirmed=false,last=null,client=provider,preferredId=null,choiceMetadata=[],renderedDuration=null,choosing=false,offsetMs=0,trialSync=false;
  const active=()=>{try{return !disposed&&allowed()===true;}catch{return false;}};
  const permitted=()=>{try{return active()&&rightsApproved()===true;}catch{return false;}};
- function clear(){generation++;pendingCandidates=null;cachedSearch=null;verifiedRecords.clear();autoDuration=null;deferredReview=false;decisionResult=null;selectionState="idle";heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;renderedDuration=null;record=null;confirmed=false;offsetMs=0;trialSync=false;choosing=false;choiceMetadata=[];choices.replaceChildren();display.replaceChildren();settings.hidden=true;setSettingsOpen(false);onReference(null);}
+ function clear(){generation++;pendingCandidates=null;cachedSearch=null;verifiedRecords.clear();invalidFetchedSync.clear();autoDuration=null;deferredReview=false;decisionResult=null;selectionState="idle";heading.hidden=false;controller?.abort();controller=null;view?.destroy();view=null;renderedDuration=null;record=null;confirmed=false;offsetMs=0;trialSync=false;choosing=false;choiceMetadata=[];choices.replaceChildren();display.replaceChildren();settings.hidden=true;setSettingsOpen(false);onReference(null);}
  function button(label,fn,parent=choices){const b=doc.createElement("button");b.type="button";b.className="prc-session-button";b.style.minHeight="44px";b.textContent=label;b.addEventListener("click",fn);parent.append(b);return b;}
  function renderRecord(){
   view?.destroy();view=null;renderedDuration=null;display.replaceChildren();
@@ -91,6 +91,8 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
    if(!verifyFetchedMeta(meta,value))throw Error("LYRIC_METADATA_MISMATCH");
    const usable=verifyFetchedRows(meta,value,auto?last.duration:value.duration);
    const plain=typeof value.plain==="string"&&!!value.plain.trim();
+   if(meta.hasSyncedLyrics&&!usable){invalidFetchedSync.add(meta.id);verifiedRecords.delete(meta.id);evaluateCached();}
+   else if(usable)invalidFetchedSync.delete(meta.id);
    if(auto&&!usable){selectionState="needs_review";status.textContent="同期に使える歌詞を確認できませんでした。";renderActions();return;}
    if(!usable&&!plain)throw Error("LYRIC_METADATA_MISMATCH");
    record=usable?value:{...value,rows:null};selectionState=auto?"auto_provisional":"manual";autoDuration=auto?expectedDuration:null;
@@ -111,13 +113,13 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
   deferredReview=false;
   status.textContent=decisionResult?.state==="needs_review"?"音源との一致を確認できない候補があります。":"表示する歌詞を変更";
   const versionLabels={studio:"通常版",unmarked:"版未確認",live:"ライブ",remix:"リミックス",acoustic:"アコースティック",karaoke:"カラオケ",cover:"カバー",edit:"編集版",rerecording:"再録",alternate:"別バージョン",remaster:"リマスター"};
-  const reviewLabels={COMPETING_CANDIDATES:"同期候補が複数あり、同一性未確認",SEARCH_INCOMPLETE:"検索結果に上限または不確実な情報あり",DECLARED_VERSION_CONFLICT:"参考動画の版との相違の可能性",DURATION_UNCERTAIN:"再生時間に差があります",PLAIN_ONLY:"同期なし",RECORDING_UNCONFIRMED:"音源の一致を確認できていません"};
+  const reviewLabels={INVALID_FETCHED_SYNC:"取得後に有効な同期行を確認できませんでした",COMPETING_CANDIDATES:"同期候補が複数あり、同一性未確認",SEARCH_INCOMPLETE:"検索結果に上限または不確実な情報あり",DECLARED_VERSION_CONFLICT:"参考動画の版との相違の可能性",DURATION_UNCERTAIN:"再生時間に差があります",PLAIN_ONLY:"同期なし",RECORDING_UNCONFIRMED:"音源の一致を確認できていません"};
   const selected=m=>m.id===record?.id||m.duplicateIds?.includes(record?.id);
   const appendChoice=(m,parent)=>{
    const delta=Math.round((m.duration-last.duration)*10)/10,seconds=Math.round(m.duration);
    const label=(selected(m)?"✓ ":"")+(m.albumName||m.trackName);
    const b=button(label,()=>{if(selected(m)){choosing=false;renderRecord();renderActions();}else void choose(m);},parent);b.className+=" prc-lyric-choice";
-   const sub=doc.createElement("small");sub.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" · "+(delta>0?"+":"")+delta.toFixed(1)+"秒 · "+(m.hasSyncedLyrics?"同期あり":"同期なし")+" · "+(versionLabels[m.versionHint]||"版未確認");
+   const sub=doc.createElement("small");sub.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" · "+(delta>0?"+":"")+delta.toFixed(1)+"秒 · "+(m.reviewReason==="INVALID_FETCHED_SYNC"?"同期無効":m.hasSyncedLyrics?"同期あり":"同期なし")+" · "+(versionLabels[m.versionHint]||"版未確認");
    b.append(sub);
    if(m.duplicateIds?.length>1){const same=doc.createElement("small");same.textContent="確認済み同一同期データ "+m.duplicateIds.length+"件";b.append(same);}
    if(selected(m)){const state=doc.createElement("small");state.textContent=selectionState==="auto_provisional"?"自動選定中（仮同期）":"選択中";b.append(state);}
@@ -176,6 +178,10 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
   const {detail,items,requestGeneration}=cachedSearch;
   decisionResult=selectWithContext({context:{videoId,generation:requestGeneration,duration:last.duration,trackName,artistName},
    response:detail?{state:detail.metadataFailed?"failed":"ok",generation:requestGeneration,videoId:detail.id,video:detail}:null,verifiedChannels,reviewedVideoEvidence,reviewedAliases,items,verifiedRecords:[...verifiedRecords.values()],retainFarForManual:true});
+  if(invalidFetchedSync.size){
+   decisionResult={...decisionResult,candidates:decisionResult.candidates.map(c=>invalidFetchedSync.has(c.id)?{...c,autoEligible:false,classification:"needs_review",reviewReason:"INVALID_FETCHED_SYNC"}:c)};
+   if(invalidFetchedSync.has(decisionResult.selectedId))decisionResult={...decisionResult,state:"needs_review",selectedId:null,confidence:"uncertain",reason:"INVALID_FETCHED_SYNC"};
+  }
   choiceMetadata=decisionResult.candidates;
  }
  function update(snapshot){

@@ -4,7 +4,7 @@ import {inspectSuppliedCandidateIds,createSyncClockTrace} from './prc-sync-obser
 export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed,createProvider,createFrame,createBridge}={}){
  const el=id=>doc.getElementById(id),panel=el('sync-observation'),start=el('sync-prepare'),clockOnly=el('sync-clock-only'),stop=el('sync-stop'),save=el('sync-result'),clock=el('sync-clock'),status=el('sync-status'),host=el('sync-player');
  if(!panel||!start||!clockOnly||!stop||!save||!clock||!status||!host)throw Error('OBSERVATION_VIEW_MISSING');
- const MAX_WAIT_MS=180000,MAX_OBSERVATION_MS=900000;
+ const MAX_WAIT_MS=180000,MAX_OBSERVATION_MS=900000,END_CONFIRM_WAIT_MS=10000;
  let generation=0,attempted=false,busy=false,bridge=null,frame=null,controller=null,candidates=null,trace=null,current=null,waitTimer=null,overallTimer=null;
  const setStatus=s=>status.textContent=s;
  const eligible=r=>r&&r.song===fixture.trackName&&r.artist===fixture.artistName&&allowed(r)===true;
@@ -36,11 +36,18 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
    candidates=inspected;
    if(candidates.state!=='complete'){setStatus('候補確認を停止しました（'+(candidates.reason??'不明')+'）。再試行は行いません。');close('candidate_stop');return;}}
    trace=createSyncClockTrace({now:()=>doc.defaultView.performance.now()});
-   frame=createFrame(doc);let started=false,ended=false,duration=null,waiting=false;
+   frame=createFrame(doc);let started=false,ended=false,duration=null,waiting=false,lastVerified=null;
    const wait=reason=>{
     if(!localActive()||ended)return;
-    if(!waiting){waiting=true;trace.interrupt(reason);waitTimer=doc.defaultView.setTimeout(()=>{if(localActive()){setStatus('楽曲時刻を確認できない状態が3分続いたため観測を停止しました。');close('clock_wait_timeout');}},MAX_WAIT_MS);}
-    clock.textContent='楽曲時刻の確認待ち';setStatus('広告・読み込み等で楽曲時刻を確認できません。再生は止めず待機中です。');
+    // At the last 0.1s of a verified 1x clock, keep the evidence
+    // but do not wait another three minutes for an unverified post-roll.
+    const nearEnd=started&&lastVerified?.state===1&&lastVerified.rate===1&&lastVerified.duration-lastVerified.time<=0.1;
+    if(!waiting){waiting=true;trace.interrupt(reason);waitTimer=doc.defaultView.setTimeout(()=>{if(localActive()){
+     setStatus(nearEnd?'終端の確定時刻を確認できませんでした。取得済みの観測結果を保存できます（正式測定未完了）。':'楽曲時刻を確認できない状態が3分続いたため観測を停止しました。');
+     close(nearEnd?'near_end_unverified':'clock_wait_timeout');
+    }},nearEnd?END_CONFIRM_WAIT_MS:MAX_WAIT_MS);}
+    clock.textContent=lastVerified?'最後の確認時刻 '+lastVerified.time.toFixed(3)+' / '+lastVerified.duration.toFixed(3)+' 秒（現在時刻未確認）':'楽曲時刻の確認待ち';
+    setStatus(nearEnd?'終端時刻の確認待ち（最大10秒）。':'広告・読み込み等で楽曲時刻を確認できません。再生は止めず待機中です。');
    };
    overallTimer=doc.defaultView.setTimeout(()=>{if(localActive()){setStatus('観測時間の上限に達しました。');close('observation_timeout');}},MAX_OBSERVATION_MS);
    const update=s=>{
@@ -52,6 +59,7 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
     const resumed=waiting;waiting=false;doc.defaultView.clearTimeout(waitTimer);waitTimer=null;duration=s.duration;
     clock.textContent=s.time.toFixed(3)+' / '+s.duration.toFixed(3)+' 秒';
     if(!trace.add(s)){setStatus('観測を停止しました（時刻または映像識別の不整合）。');close('trace_invalid');return;}
+    lastVerified={time:s.time,duration:s.duration,state:s.state,rate:s.rate};
     if(s.state===1&&!started){started=true;setStatus('観測中。曲の最後まで再生してください。');}
     else if(resumed)setStatus(started?'楽曲時刻の観測を再開しました。':'楽曲時刻を確認しました。動画内の再生を押してください。');
     if(started&&s.state===0){ended=true;trace.stop('player_ended');setStatus('時刻観測終了。画面収録を停止し、結果ファイルを保存してください。');close('player_ended');}
@@ -76,3 +84,4 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
  reset();
  return Object.freeze({reset,destroy(){close('destroyed',{discard:true});doc.removeEventListener('visibilitychange',visibility);}});
 }
+
