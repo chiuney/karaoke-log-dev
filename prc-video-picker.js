@@ -1,7 +1,7 @@
 import {icon} from "./prc-ui-icons.js";
 // Mount after the existing feature gate. The explicit registration button,
 // not an additional checkbox, is the user's confirmation of the current video.
-export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered,uiActions={}}){
+export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,signal,preview,onRegistered,evaluateCandidates,uiActions={}}){
  const panel=document.createElement("section"),status=document.createElement("p"),next=document.createElement("button"),confirm=document.createElement("button"),actions=document.createElement("div");
  panel.className="prc-v15-picker";status.className="prc-simple-status";
  status.setAttribute("role","status");
@@ -48,7 +48,15 @@ export function mountVideoPicker(host,{api,recordId,onVideo,canConfirm,allowed,s
  async function load(){
   if(!live()||busy)return;busy=true;failed=false;reviews.clear();candidates=[];update();status.hidden=false;status.textContent="動画を読み込み中…";
   try{
-   const result=await api.lookup(recordId);if(!live())return;
+   const result=await (typeof evaluateCandidates==="function"?api.lookup(recordId,{includeCandidateMetadata:true}):api.lookup(recordId));if(!live())return;
+   // Advisory ranking must never add candidates or bypass explicit registration.
+   if(result.kind==="candidate"&&typeof evaluateCandidates==="function"&&result.candidateMetadata?.length){
+    try{
+     const preferred=await evaluateCandidates(result.candidateMetadata);
+     if(!live())return;
+     if(result.candidateIds.includes(preferred))result.candidateIds=[preferred,...result.candidateIds.filter(id=>id!==preferred)];
+    }catch{if(!live())return;}
+   }
    if(result.kind==="not_found"){failed=true;status.textContent="練習する動画が見つかりませんでした。";return;}
    registered=result.kind==="registered";reviews=new Map((result.reviewCandidates??[]).map(x=>[x.videoId,x]));candidates=registered?[result.videoId]:result.kind==="review"?[...reviews.keys()]:result.candidateIds;index=0;await show();notifyRegistered();
   }catch{if(live()){candidates=[];failed=true;status.textContent="動画を取得できませんでした。";}}
