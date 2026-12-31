@@ -8,7 +8,7 @@ const bridgeOrigin="https://chiuney-karaoke-player.github.io",bridgePath="/pract
 const production=process.env.PRC_TARGET_PRODUCTION==="1",entryFile=production?"practice-preview.html":"practice-isolated.html";
 const isolation=production?"https://hwvjkzxjxkxuyhhetbfl.supabase.co":"https://mpewcakridmkfwefcilm.supabase.co",video="abcdefghijk",record="12345678-1234-1234-1234-123456789abc";
 const entry=base+entryFile+"#"+new URLSearchParams({song:"合成曲",artist:"合成作者",recordId:record});
-const moduleFiles=new Set(["practice-access.js","practice-video-integration.js","prc-video-client.js","prc-video-picker.js","prc-practice-pitch.js","prc-practice-integration.js","prc-practice-bridge.js","prc-practice-panel.js","prc-practice-storage-view.js","prc-practice-storage.js","prc-youtube-session.js","prc-practice-core.js","prc-practice-lyrics-flow.js","prc-practice-lyrics-view.js","prc-lyrics-client.js","prc-practice-owner-trial.js","prc-practice-control-policy.js","prc-diagnostic.js","prc-ui-icons.js","analysis-song-picker.js","analysis-search.js"]);
+const moduleFiles=new Set(["practice-access.js","practice-video-integration.js","prc-video-client.js","prc-video-picker.js","prc-practice-pitch.js","prc-practice-integration.js","prc-practice-bridge.js","prc-practice-panel.js","prc-practice-storage-view.js","prc-practice-storage.js","prc-youtube-session.js","prc-practice-core.js","prc-practice-lyrics-flow.js","prc-video-context.js","prc-lyrics-selector.js","prc-practice-lyrics-view.js","prc-lyrics-client.js","prc-practice-owner-trial.js","prc-practice-control-policy.js","prc-diagnostic.js","prc-ui-icons.js","analysis-song-picker.js","analysis-search.js"]);
 const secondRecord="12345678-1234-1234-1234-123456789abd",hiddenRecord="12345678-1234-1234-1234-123456789abe";
 const syntheticApi=`(()=>{
  let t=60,state=2,rate=1,options;window.commands=[];
@@ -134,6 +134,11 @@ async function run(){
   assert.equal(await page.getByLabel("助走",{exact:true}).isVisible(),false);
   assert.equal(await page.getByRole("button",{name:"歌詞を追加",exact:true}).count(),0);
   if(production){
+   await page.locator(".prc-lyric-choice").first().waitFor();
+   assert.equal(await page.locator(".prc-lyrics-line").count(),0);
+   await page.locator(".prc-lyric-choice").first().click();
+   await page.locator(".prc-lyrics-line").first().waitFor();
+   await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
    await page.locator('.prc-lyrics-line[aria-current="true"]').filter({hasText:"合成行A"}).waitFor();
    assert.ok(await page.getByRole("button",{name:"合成行B",exact:true}).isVisible());
    await page.getByRole("button",{name:"歌詞の設定"}).click();assert.ok(await page.getByRole("region",{name:"歌詞設定"}).isVisible());const layout=await page.evaluate(()=>{const lyrics=document.querySelector(".prc-v16-lyrics-flow").getBoundingClientRect(),settings=document.querySelector(".prc-settings-body").getBoundingClientRect();return settings.top>=lyrics.bottom;});assert.equal(layout,true);await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
@@ -149,9 +154,9 @@ async function run(){
    await page.setViewportSize(size);
    const layout=await page.evaluate(()=>{
     const nodes=[...document.querySelectorAll(".prc-session-host button,.prc-session-host select")].filter(e=>e.getClientRects().length&&!e.hidden);
-    return {fits:document.documentElement.scrollWidth<=innerWidth,targets:nodes.every(e=>e.getBoundingClientRect().height>=44&&e.getBoundingClientRect().width>=44)};
+    return {fits:document.documentElement.scrollWidth<=innerWidth,targets:nodes.every(e=>e.getBoundingClientRect().height>=44&&e.getBoundingClientRect().width>=44),undersized:nodes.filter(e=>e.getBoundingClientRect().height<44||e.getBoundingClientRect().width<44).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))};
    });
-   assert.deepEqual(layout,{fits:true,targets:true},"viewport "+JSON.stringify(size));
+   assert.deepEqual(layout,{fits:true,targets:true,undersized:[]},"viewport "+JSON.stringify(size)+" "+JSON.stringify(layout.undersized));
    await page.screenshot({path:"artifacts/prc-video-ui/practice-"+engine+"-"+production+"-"+size.width+".png",fullPage:true});
   }
   await page.setViewportSize({width:375,height:812});await start.click();await page.screenshot({path:"artifacts/prc-video-ui/start-"+engine+"-"+production+".png",fullPage:true});await frame.evaluate(()=>window.setFixtureTime(65));
@@ -174,11 +179,21 @@ async function run(){
   await page.locator(".prc-session-clock span").first().filter({hasText:/^1:00$/}).waitFor();
   assert.deepEqual(lookup,[record]); // Retry must not issue a new Data API lookup.
   if(production){
+   await page.locator(".prc-lyric-choice").first().waitFor();
+   assert.equal(await page.locator(".prc-lyrics-line").count(),0);
+   await page.locator(".prc-lyric-choice").first().click();
+   await page.locator(".prc-lyrics-line").first().waitFor();
+   await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
    const changed=page.waitForResponse(response=>response.url().endsWith("/functions/v1/prc-shared-video")&&response.request().method()==="POST"&&response.request().postDataJSON()?.recordId===secondRecord);
    await page.locator("#songTrigger").click();await page.locator("#songOptions [data-song]").filter({hasText:"別の合成曲"}).click();await changed;
    await page.waitForFunction(id=>new URLSearchParams(location.hash.slice(1)).get("recordId")===id,secondRecord);
    await page.locator(".prc-session-clock span").first().filter({hasText:/^1:00$/}).waitFor();
    assert.deepEqual(lookup,[record,secondRecord]);assert.deepEqual(catalogCalls,["POST"]);
+   await page.locator(".prc-lyric-choice").first().waitFor();
+   assert.equal(await page.locator(".prc-lyrics-line").count(),0);
+   await page.locator(".prc-lyric-choice").first().click();
+   await page.locator(".prc-lyrics-line").first().waitFor();
+   await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
    await page.locator('.prc-lyrics-line[aria-current="true"]').filter({hasText:"合成行A"}).waitFor();
    assert.deepEqual(lyricCalls,["/api/v2/search","/api/get/101","/api/v2/search","/api/get/101","/api/v2/search","/api/get/102"]);
   }

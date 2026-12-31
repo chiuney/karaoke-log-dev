@@ -1,5 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {mountPracticeLyricsFlow,rankLyricsCandidates} from '../prc-practice-lyrics-flow.js';
+import {mountPracticeLyricsFlow} from '../prc-practice-lyrics-flow.js';
+import {selectWithContext} from '../prc-video-context.js';
 class Element{
  constructor(doc,tag){this.ownerDocument=doc;this.tag=tag;this.children=[];this.attrs={};this.style={removeProperty:k=>{delete this.style[k]}};this.listeners={};this.scrollTop=0;this.offsetHeight=44;this.clientHeight=100;}
  append(...els){for(const el of els){el.parent=this;el.offsetTop=this.children.length*44;this.children.push(el)}}
@@ -17,9 +18,11 @@ const meta=(id,duration,extra={})=>({id,duration,trackName:'Synthetic',artistNam
 const flatten=x=>[x,...x.children.flatMap(flatten)];
 const btn=(h,label)=>flatten(h).find(x=>x.tag==='button'&&(x.textContent?.includes(label)||x.attrs["aria-label"]?.includes(label)));
 const idle=()=>new Promise(r=>setImmediate(r));
-function fixture(items,{permitted=true,fail=new Set()}={}){
+const videoId="abcdefghijk",verifiedChannels=[{channelId:"synthetic",artistName:"Example",reviewed:true}];
+const video={id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:"Example - Synthetic (Original Version) (Official Audio)",channelId:"synthetic",liveBroadcastContent:"none"}};
+function fixture(items,{permitted=true,fail=new Set(),metadata=video}={}){
  const host=doc.createElement('main'),calls=[],refs=[];let auth=permitted;
- const flow=mountPracticeLyricsFlow({host,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>auth,automatic:true,onSection:()=>true,onReference:x=>refs.push(x),provider:{
+ const flow=mountPracticeLyricsFlow({host,videoId,getVideoMetadata:async()=>metadata,verifiedChannels,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>auth,automatic:true,onSection:()=>true,onReference:x=>refs.push(x),provider:{
   search:async()=>{calls.push('search');return items},
   getById:async id=>{calls.push(id);if(fail.has(id))throw Error('LYRIC_HTTP_ERROR');const m=items.find(x=>x.id===id);return {...m,plain:'架空テスト行 '+id,rows:m.hasSyncedLyrics?[{timeMs:1000,lines:['架空行 A']},{timeMs:2000,lines:['架空行 B']}]:null}}
  }});
@@ -27,20 +30,21 @@ function fixture(items,{permitted=true,fail=new Set()}={}){
 }
 test('metadata: near sync, normal variant, deterministic dedup and rejection',()=>{
  const arr=[meta(5,201,{albumName:'Live'}),meta(2,201),meta(1,199),meta(3,200,{instrumental:true}),meta(4,200,{artistName:'Other'}),meta(6,200,{hasSyncedLyrics:false}),meta(7,230),meta(1,199)];
- assert.deepEqual(rankLyricsCandidates(arr,'Synthetic','Example',200).map(x=>x.id),[1,2,5,6,7]);
+ const result=selectWithContext({context:{videoId,generation:1,duration:200,trackName:'Synthetic',artistName:'Example'},items:arr,retainFarForManual:true});
+ assert.deepEqual(new Set(result.candidates.map(x=>x.id)),new Set([1,2,5,6,7]));assert.equal(result.selectedId,null);
 });
-test('multiple close candidates auto choose one, optional change and cancel',async()=>{
+test('ambiguous close candidates hold, explicit selection then change and cancel',async()=>{
  const f=fixture([meta(2,201),meta(1,200)]);f.flow.update({duration:200,time:1.2});await idle();
- assert.deepEqual(f.calls,['search',1]);assert.ok(btn(f.host,'歌詞を変更'));assert.ok(!btn(f.host,'おすすめ'));
+ assert.deepEqual(f.calls,['search']);assert.ok(btn(f.host,'Album 1'));btn(f.host,'Album 1').click();await idle();assert.deepEqual(f.calls,['search',1]);assert.ok(btn(f.host,'歌詞を変更'));assert.ok(!btn(f.host,'おすすめ'));
  assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));btn(f.host,'歌詞を変更').click();assert.ok(btn(f.host,'Album 2'));btn(f.host,'設定に戻る').click();assert.deepEqual(f.calls,['search',1]);
  btn(f.host,'歌詞を変更').click();btn(f.host,'Album 2').click();await idle();assert.deepEqual(f.calls,['search',1,2]);assert.equal(f.refs.at(-1),2);assert.ok(btn(f.host,'歌詞を変更'));
 });
-test('low confidence automatically displays plain text without enabled sync',async()=>{
+test('far candidates remain manual-only and display plain text when explicitly selected',async()=>{
  const f=fixture([meta(9,245),meta(8,240)]);f.flow.update({duration:200,time:1});await idle();
- assert.deepEqual(f.calls,['search',8]);assert.ok(flatten(f.host).some(x=>x.textContent==='架空テスト行 8'));assert.ok(!btn(f.host,'区間指定'));assert.ok(btn(f.host,'歌詞を変更'));
+ assert.deepEqual(f.calls,['search']);btn(f.host,'Album 8').click();await idle();assert.deepEqual(f.calls,['search',8]);assert.ok(flatten(f.host).some(x=>x.textContent==='架空テスト行 8'));assert.ok(!btn(f.host,'区間指定'));assert.ok(btn(f.host,'歌詞を変更'));
 });
 test('manual replacement failure retains the previous display',async()=>{
- const f=fixture([meta(1,200),meta(2,201)],{fail:new Set([2])});f.flow.update({duration:200,time:1.2});await idle();btn(f.host,'歌詞を変更').click();btn(f.host,'Album 2').click();await idle();assert.equal(f.refs.at(-1),1);assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));assert.ok(btn(f.host,'歌詞を変更'));
+ const f=fixture([meta(1,200),meta(2,201)],{fail:new Set([2])});f.flow.update({duration:200,time:1.2});await idle();btn(f.host,'Album 1').click();await idle();btn(f.host,'歌詞を変更').click();btn(f.host,'Album 2').click();await idle();assert.equal(f.refs.at(-1),1);assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));assert.ok(btn(f.host,'歌詞を変更'));
 });
 test('no match and authorization revocation',async()=>{
  const a=fixture([meta(1,200,{artistName:'Other'})]);a.flow.update({duration:200,time:1});await idle();assert.deepEqual(a.calls,['search']);assert.ok(!btn(a.host,'歌詞を変更'));
@@ -50,18 +54,33 @@ test('no match and authorization revocation',async()=>{
 test('modest duration difference uses real timing, no automatic section permission',async()=>{
  const f=fixture([meta(1,206),meta(2,204,{hasSyncedLyrics:false})]);
  f.flow.update({duration:200,time:1.2});await idle();
- assert.deepEqual(f.calls,['search',1]);assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ assert.deepEqual(f.calls,['search']);btn(f.host,'Album 1').click();await idle();assert.deepEqual(f.calls,['search',1]);assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
  assert.ok(!btn(f.host,'区間指定'));btn(f.host,'歌詞を0.5秒遅らせる').click();
  assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
  f.flow.update({duration:200,time:1.6});assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
 });
 test('large duration difference allows explicitly trying existing timing and returning to plain',async()=>{
- const f=fixture([meta(1,240)]);f.flow.update({duration:200,time:1.2});await idle();
+ const f=fixture([meta(1,240)]);f.flow.update({duration:200,time:1.2});await idle();btn(f.host,'Album 1').click();await idle();
  assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));btn(f.host,'仮同期を試す').click();
  assert.ok(flatten(f.host).some(x=>x.attrs['aria-current']==='true'));assert.ok(!btn(f.host,'区間指定'));
  btn(f.host,'同期なしで表示').click();assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
 });
 test('no real timing means no invented sync',async()=>{
- const f=fixture([meta(1,200,{hasSyncedLyrics:false})]);f.flow.update({duration:200,time:1.2});await idle();
+ const f=fixture([meta(1,200,{hasSyncedLyrics:false})]);f.flow.update({duration:200,time:1.2});await idle();btn(f.host,'Album 1').click();await idle();
  assert.ok(!btn(f.host,'仮同期'));assert.ok(!btn(f.host,'0.5秒'));
+});
+
+test('unverified video metadata is preserved as manual candidate, never automatically fetched',async()=>{const f=fixture([meta(1,200)],{metadata:null});f.flow.update({duration:200,time:1.2});await idle();assert.deepEqual(f.calls,['search']);assert.equal(f.flow.getDecision().selectionState,'needs_review');btn(f.host,'Album 1').click();await idle();assert.deepEqual(f.calls,['search',1]);assert.equal(f.flow.getDecision().syncState,'provisional');});
+test('transient clock loss after search begins does not repeat lookup or discard the current metadata',async()=>{
+ let release;const host=doc.createElement('main'),calls=[];
+ const flow=mountPracticeLyricsFlow({host,videoId,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>true,automatic:true,onSection:()=>true,
+ getVideoMetadata:async()=>{calls.push("metadata");return null;},provider:{search:()=>{calls.push("search");return new Promise(r=>release=r);},getById:()=>assert.fail("not automatic")}});
+ flow.update({duration:200,time:1});await idle();flow.update(null);release([meta(1,200)]);await idle();
+ assert.deepEqual(calls,["metadata","search"]);flow.update({duration:200,time:2});await idle();assert.deepEqual(calls,["metadata","search"]);assert.equal(flow.getDecision().selectionState,"needs_review");flow.destroy();
+});
+test('obsolete metadata after destroy never triggers search or lyric fetch',async()=>{
+ let release;const host=doc.createElement('main'),calls=[];
+ const flow=mountPracticeLyricsFlow({host,videoId,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>true,automatic:true,onSection:()=>true,
+ getVideoMetadata:()=>new Promise(r=>release=r),provider:{search:()=>calls.push("search"),getById:()=>assert.fail()}});
+ flow.update({duration:200,time:1});flow.destroy();release(video);await idle();assert.deepEqual(calls,[]);assert.equal(flow.getDecision().selectedId,null);
 });

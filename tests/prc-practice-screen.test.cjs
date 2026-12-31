@@ -74,7 +74,7 @@ test("lyrics default-denied, metadata then explicit selection and timing confirm
  const {mountPracticeLyricsFlow}=await flowMod,m=mock(),host=m.doc.createElement("main"),requests=[],sections=[],refs=[];let rights=false;
  const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
  const provider={search:async q=>{requests.push("search");return [meta,{...meta,id:8,trackName:"不一致"}];},getById:async id=>{requests.push(id);return {...meta,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成行A\n合成行B"};}};
- const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,onSection:x=>sections.push(x),onReference:x=>refs.push(x)});
+ const flow=mountPracticeLyricsFlow({host,videoId:id,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,onSection:x=>sections.push(x),onReference:x=>refs.push(x)});
  const [,display,status,settings,body]=host.children[0].children,choices=body.children[1];const position={time:1.2,duration:10};
  flow.update(position);await flush();a.deepEqual(requests,[]);a.match(status.textContent,/歌詞表示は利用できません/);
  rights=true;flow.update(position);await flush();a.deepEqual(requests,["search"]);a.equal(choices.children.length,2);
@@ -239,7 +239,7 @@ test("authorized automatic lyrics retrieves one matching duration, shows timed l
  const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
  let rights=false;
  const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:99}];},getById:async id=>{requests.push(id);return {...meta,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成行A\n合成行B"};}};
- const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,automatic:true,onSection(){}});
+ const flow=mountPracticeLyricsFlow({host,videoId:id,getVideoMetadata:async()=>({id,status:{privacyStatus:"public",embeddable:true},snippet:{title:meta.artistName+" - "+meta.trackName+" (Original Version) (Official Audio)",channelId:"synthetic-review",liveBroadcastContent:"none"}}),verifiedChannels:[{channelId:"synthetic-review",artistName:meta.artistName,reviewed:true}],trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>rights,provider,automatic:true,onSection(){}});
  flow.update({time:1.2,duration:10});await flush();a.deepEqual(requests,[]);
  rights=true;flow.update({time:1.2,duration:10});await flush();await flush();
  const [,display,status,settings,body]=host.children[0].children,choices=body.children[1];
@@ -252,6 +252,6 @@ test("existing trial selection ranks near candidates; manual alternatives remain
  const {mountPracticeLyricsFlow}=await flowMod,m=mock(),host=m.doc.createElement("main"),requests=[];
  const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
  const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:11}];},getById:async id=>{requests.push(id);return {...meta,id,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成"};}};
- const flow=mountPracticeLyricsFlow({host,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>true,provider,automatic:true,onSection(){}});
- flow.update({time:1.2,duration:10});await flush();await flush();a.deepEqual(requests,["search",7]);a.ok(host.children[0].children[4].children[1].children.some(b=>b.textContent==="歌詞を変更"));flow.destroy();
+ const flow=mountPracticeLyricsFlow({host,videoId:id,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>true,provider,automatic:true,onSection(){}});
+ flow.update({time:1.2,duration:10});await flush();await flush();a.deepEqual(requests,["search"]);const choices=host.children[0].children[4].children[1];a.equal(choices.children.length,3);choices.children[0].click();await flush();a.deepEqual(requests,["search",7]);a.ok(choices.children.some(b=>b.textContent==="歌詞を変更"));flow.destroy();
 });
