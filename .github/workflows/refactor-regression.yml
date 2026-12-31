@@ -19,7 +19,7 @@ jobs:
       - run: for f in entry.js target-menu.js guest-entry.js; do node --input-type=module --check < "$f" || exit 1; done
       - run: node --test tests/*.test.cjs
       - run: node --test tests/prc-recording-declarations.cjs
-      - run: node --test tests/prc-pre-registration.test.mjs tests/prc-isolated-sync.test.mjs tests/prc-sync-measurement.test.mjs
+      - run: node --test tests/prc-pre-registration.test.mjs tests/prc-isolated-sync.test.mjs tests/prc-sync-measurement.test.mjs tests/prc-sync-comparison.test.mjs
       - run: node --test tests/prc-practice-functionfix.test.mjs tests/prc-practice-lyrics-flow.test.mjs
       - uses: denoland/setup-deno@v2
         with:
