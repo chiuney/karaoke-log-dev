@@ -98,6 +98,18 @@ export function deriveVideoContext({context,response,verifiedChannels=[],reviewe
  return {metadataState:'available',reason:explicit?'VERSION_HINT_AVAILABLE':'VERSION_UNESTABLISHED',format,recordingKind,
   versionEvidence,titleMatched:t.match,selectorKind,channelNameRelation,recordingDiagnostics,declaredRecordingKind:t.match&&t.variants.length===1?t.variants[0]:'unknown'};
 }
+// Shadow comparison only. No authorization or selection is granted by these flags.
+export function compareRecordingApproaches(video,candidate,{durationVerified=false,unique=false,trackName,artistName}={}){
+ const d=video?.recordingDiagnostics;
+ const albumMatch=Boolean(d?.album&&d.album===norm(candidate?.albumName));
+ const versionMatch=Boolean(kinds.has(d?.declaredKind)&&d.declaredKind===candidate?.versionHint);
+ const conflict=d?.conflict===true||Boolean(kinds.has(d?.declaredKind)&&kinds.has(candidate?.versionHint)&&!versionMatch);
+ const common=Boolean(video?.metadataState==='available'&&video.titleMatched&&durationVerified&&unique&&candidate?.band==='near'&&candidate.hasSyncedLyrics===true&&norm(trackName)&&norm(candidate.trackName)===norm(trackName)&&norm(artistName)&&norm(candidate.artistName)===norm(artistName)&&!conflict);
+ return {A:common&&d?.trustedChannel===true&&versionMatch,
+  B:common&&d?.trustedChannel===true&&albumMatch&&d.artistRelation==='match',
+  C:common&&d?.artistRelation==='match'&&albumMatch&&versionMatch,
+  conflict,albumMatch,versionMatch,diagnosticOnly:true};
+}
 // An explicit mismatch here is between metadata labels, not verified audio identities.
 export function compareVersion(video, candidate) {
  const k=video?.recordingKind, c=candidate?.versionHint;
@@ -120,7 +132,7 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
   const versionRelation=compareVersion(v,c);
   if(versionRelation==='version_label_conflict'){excluded.push({id:c.id,reason:'VERSION_LABEL_CONFLICT'});continue;}
   const declaredVersionRelation=compareVersion({recordingKind:v.declaredRecordingKind},c);
-  candidates.push({...c,declaredVersionRelation,autoEligible:provisional?.candidates.find(x=>x.id===c.id)?.autoEligible===true,versionRelation});
+  candidates.push({...c,recordingApproaches:compareRecordingApproaches(v,c,{durationVerified,unique:base.candidates.filter(x=>x.band==="near"&&x.hasSyncedLyrics).length===1&&base.reason!=="INCOMPLETE_OR_SUSPECT_SEARCH",trackName:context.trackName,artistName:context.artistName}),declaredVersionRelation,autoEligible:provisional?.candidates.find(x=>x.id===c.id)?.autoEligible===true,versionRelation});
  }
  // A positive matching metadata label ranks above unknown in the variant-specific shortlist.
  candidates.sort((a,b)=>Number(b.versionRelation==='compatible_kind')-Number(a.versionRelation==='compatible_kind'));
