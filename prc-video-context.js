@@ -102,7 +102,8 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
   video:{id:context.videoId,duration:context.duration,kind:'unknown'},items,retainFarForManual};
  // Reuse the approved ranking/filtering implementation, do not duplicate its threshold/dedup logic.
  const base=decision(input);
- const studio=v.selectorKind==='studio';
+ const durationVerified=response?.video?.contentDetails?.duration!=null&&v.metadataState==='available';
+ const studio=v.selectorKind==='studio'&&durationVerified;
  const provisional=studio?decision({...input,video:{...input.video,kind:'studio'}}):null;
  const candidates=[], excluded=[...base.excluded];
  for(const c of base.candidates){
@@ -119,7 +120,7 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
  for(const c of candidates){c.similarIds=c.similarIds.filter(id=>remaining.has(id));c.durationClusterIds=c.durationClusterIds.filter(id=>remaining.has(id));}
  const state=selectedId?'auto_provisional':candidates.length?'needs_review':base.state==='awaiting_metadata'?'awaiting_metadata':'unavailable';
  const reason=selectedId?'UNIQUE_METADATA_MATCH':!candidates.length?(base.state==='unavailable'?base.reason:'NO_COMPATIBLE_CANDIDATE'):
-  studio?(provisional?.reason||'INSUFFICIENT_RECORDING_EVIDENCE'):v.reason==='VERSION_HINT_AVAILABLE'?'REQUIRES_RECORDING_IDENTITY':v.reason;
+  studio?(provisional?.reason||'INSUFFICIENT_RECORDING_EVIDENCE'):!durationVerified?'VIDEO_DURATION_UNVERIFIED':v.reason==='VERSION_HINT_AVAILABLE'?'REQUIRES_RECORDING_IDENTITY':v.reason;
  return {state,reason,selectedId,confidence:selectedId?'metadata_high':candidates.length?'uncertain':'none',videoContext:v,candidates,excluded};
 }
 // This only plans a request. No external network, auth change, or quota purchase.
