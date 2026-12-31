@@ -20,6 +20,20 @@ function sanitizeVideo(video,videoId){
    if(typeof sn?.title!=="string"||sn.title.length>300||!sn.title.trim()||typeof sn.channelId!=="string"||!sn.channelId||!["none","live","upcoming"].includes(sn.liveBroadcastContent))throw Error("invalid_response");
    return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent,channelTitle:typeof sn.channelTitle==="string"&&sn.channelTitle.length<=300?sn.channelTitle:null},recordingDeclarations:recordingDeclarations(video.recordingDeclarations),contentDetails:{duration:typeof video.contentDetails?.duration==="string"&&video.contentDetails.duration.length<=32&&/^PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?$/.test(video.contentDetails.duration)?video.contentDetails.duration:null}};
 }
+function diagnosticMetadata(result){
+ const safe=v=>typeof v==="string"&&v.length<=300&&!/[\x00-\x1f\x7f]/.test(v)?v:null;
+ const searchDiagnostics=[],reviewMetadata=[],seen=new Set();
+ if(Array.isArray(result.searchDiagnostics)&&result.searchDiagnostics.length<=10)for(const item of result.searchDiagnostics){
+  if(!validId(item?.videoId)||seen.has(item.videoId)||!["exact","review","excluded"].includes(item.classification))continue;
+  seen.add(item.videoId);searchDiagnostics.push({videoId:item.videoId,title:safe(item.title),channelTitle:safe(item.channelTitle),classification:item.classification});
+ }
+ const reviewIds=new Set(searchDiagnostics.filter(x=>x.classification==="review").map(x=>x.videoId));
+ if(Array.isArray(result.reviewMetadata)&&result.reviewMetadata.length<=10)for(const video of result.reviewMetadata){
+  if(!reviewIds.delete(video?.id))continue;
+  try{const clean=sanitizeVideo(video,video.id);if(clean.snippet.liveBroadcastContent==="none")reviewMetadata.push(clean);}catch{}
+ }
+ return {searchDiagnostics,reviewMetadata};
+}
 export function getIsolatedCandidateEndpoint(projectOrigin){return projectOrigin===ISOLATED_ORIGIN?ISOLATED_ORIGIN+"/functions/v1/prc-sync-v3-candidates-test":null;}
 export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnosticOnly=false}={}){
  const url=new URL(endpoint);
@@ -38,7 +52,7 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnos
    if(result.kind!=="metadata"||result.videoId!==videoId||result.video?.id!==videoId||result.video.status?.privacyStatus!=="public"||result.video.status.embeddable!==true)throw Error("invalid_response");
    return sanitizeVideo(result.video,videoId);
   }
-  if(result.kind==="not_found"&&action==="lookup")return result;
+  if(result.kind==="not_found"&&action==="lookup")return diagnosticOnly?{kind:"not_found",...diagnosticMetadata(result)}:result;
   if(action==="lookup"&&result.kind==="review"){
    const items=result.reviewCandidates;if(!Array.isArray(items)||items.length<1||items.length>10||!items.every(x=>validId(x?.videoId)&&Number.isSafeInteger(x.expires)&&typeof x.proof==="string"&&/^[0-9a-f]{64}$/i.test(x.proof))||new Set(items.map(x=>x.videoId)).size!==items.length)throw Error("invalid_response");
    return {kind:"review",reviewCandidates:items.map(({videoId,expires,proof})=>({videoId,expires,proof}))};
@@ -56,6 +70,7 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin,{diagnos
     try{const clean=sanitizeVideo(video,video.id);if(clean.snippet.liveBroadcastContent==="none"){output.candidateMetadata.push(clean);seen.add(video.id);}}catch{}
    }
   }
+  if(diagnosticOnly)Object.assign(output,diagnosticMetadata(result));
   return output;
  }
  // One in-flight/completed result per registered video and record, for this

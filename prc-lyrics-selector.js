@@ -27,6 +27,10 @@ function trackMatch(candidate, expected) {
   return qualifiers.length ? {kind:'qualified',qualifiers} : null;
 }
 const signature = m => JSON.stringify([clean(m.trackName),clean(m.artistName),clean(m.albumName),m.duration,m.instrumental,m.hasSyncedLyrics,m.hasPlainLyrics]);
+export function suspectSearch(items, excluded, duration) {
+  return excluded.some(x=>['INVALID_ID','INVALID_METADATA','CONFLICTING_ID'].includes(x.reason)
+    || (x.reason==='SUSPECT_ALBUM'&&items.some(m=>m?.id===x.id&&Math.abs(m.duration-duration)<=2)));
+}
 function decision({trackName,artistName,artistAliases=[],video,releaseHints=[],items=[],retainFarForManual=false}={}) {
   const base=clean(trackName), artist=clean(artistName);
   const vk=validClass.has(video?.kind)?video.kind:'unknown';
@@ -108,8 +112,7 @@ function decision({trackName,artistName,artistAliases=[],video,releaseHints=[],i
   // Block if any other ordinary near synced candidate exists, even when its album is missing.
   const rivals=candidates.filter(a=>a.band==='near'&&a.hasSyncedLyrics&&!variantKinds.has(a.versionHint));
   // A cap hit, conflicting ID, malformed row, or far/suspect near metadata may hide real alternatives.
-  const selectionBlocked=items.length===20||excluded.some(x=>['INVALID_ID','INVALID_METADATA','CONFLICTING_ID'].includes(x.reason)
-     || (x.reason==='SUSPECT_ALBUM'&&items.some(m=>m?.id===x.id&&Math.abs(m.duration-video.duration)<=2)));
+  const selectionBlocked=items.length===20||suspectSearch(items,excluded,video.duration);
   if(!candidates.length) return {state:'unavailable',reason:'NO_ELIGIBLE_CANDIDATE',selectedId:null,confidence:'none',candidates,excluded};
   if(auto.length===1&&rivals.length===1&&!selectionBlocked) return {state:'auto_provisional',reason:'UNIQUE_METADATA_MATCH',selectedId:auto[0].id,confidence:'metadata_high',candidates,excluded};
   return {state:'needs_review',reason:selectionBlocked?'INCOMPLETE_OR_SUSPECT_SEARCH':rivals.length>1?'AMBIGUOUS_NEAR_MATCH':'INSUFFICIENT_RECORDING_EVIDENCE',selectedId:null,confidence:'uncertain',candidates,excluded};

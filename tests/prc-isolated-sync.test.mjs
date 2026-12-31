@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {evaluateIsolatedSyncCandidates,selectWithContext} from '../prc-video-context.js';
+import {evaluateIsolatedSyncCandidates,selectWithContext,deriveVideoContext} from '../prc-video-context.js';
 import {createRegistrationEvaluation} from '../prc-registration-evaluation.js';
 const id='abcdefghijk',context={videoId:id,generation:1,trackName:'Example',artistName:'Artist',duration:342};
 const item=(id=1,extra={})=>({id,trackName:'Example',artistName:'Artist',albumName:'Example Album',duration:342,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true,...extra});
@@ -46,7 +46,10 @@ test('explicit version contradiction and artist mismatch excluded',()=>{
 test('private or live material, stale and incomplete search cannot qualify',()=>{
  for(const v of [video({status:{privacyStatus:'private',embeddable:true}}),video({snippet:{...video().snippet,liveBroadcastContent:'live'}})])assert.equal(evalWith({response:{state:'ok',generation:1,videoId:id,video:v}}).state,'excluded');
  assert.equal(evalWith({response:{state:'ok',generation:2,videoId:id,video:video()}}).state,'hold');
- assert.equal(evalWith({items:Array.from({length:20},(_,i)=>item(i+1))}).state,'hold');
+ const capped=Array.from({length:20},(_,i)=>item(i+1));
+ const cap=evalWith({items:capped});assert.equal(cap.state,'advisory');assert.equal(cap.searchCapReached,true);assert.ok(cap.candidates.every(x=>x.mode==='comparison_only'&&!x.canMeasure));assert.equal(cap.productSelectionAllowed,false);
+ const suspect=evalWith({items:[item(),item(2,{id:0})]});assert.equal(suspect.state,'hold');
+ const product=selectWithContext({context,response:{state:'ok',generation:1,videoId:id,video:video({snippet:{...video().snippet,title:'Artist / Example (Original Version) (Official Audio)'}})},verifiedChannels:[{channelId:'synthetic',artistName:'Artist',reviewed:true}],items:capped});assert.equal(product.selectedId,null);
 });
 test('product selector still holds untrusted bare title',()=>{
  const r=selectWithContext({context,response:{state:'ok',generation:1,videoId:id,video:video()},items:[item()]});assert.equal(r.selectedId,null);
@@ -64,4 +67,14 @@ test('multiple video leads remain comparison only; no product selection',async()
  const adapter=createRegistrationEvaluation({trackName:'Example',artistName:'Artist',provider:{search:async()=>[item()]},allowed:()=>true,rightsApproved:()=>true,isolatedTrialAllowed:()=>true});
  const results=await adapter.evaluateIsolatedCandidates([video(),video({id:'zyxwvutsrqp'})],{quotaAvailable:true,newRegistration:true});
  assert.equal(results.length,2);assert.ok(results.every(r=>r.productSelectionAllowed===false&&r.candidates.every(c=>c.mode==='comparison_only')));
+});
+
+test('paired-hyphen presentation suffix fixes identity without asserting studio/trust',()=>{
+ const v=video({snippet:{...video().snippet,title:'Artist / Example -Music Video-',channelTitle:'Artist Other'},recordingDeclarations:null});
+ const response={state:'ok',generation:1,videoId:id,video:v};
+ const out=deriveVideoContext({context,response});assert.equal(out.titleMatched,true);assert.equal(out.format,'mv');assert.equal(out.recordingKind,'unknown');
+ const r=evalWith({response,items:[item(1,{duration:323}),item(2,{albumName:'Example Remix',duration:344})]});
+ assert.equal(r.candidates.length,1);assert.equal(r.candidates[0].versionHint,'remix');assert.equal(r.candidates[0].mode,'comparison_only');assert.equal(r.productSelectionAllowed,false);assert.equal(r.candidates[0].canMeasure,false);
+ assert.equal(evalWith({response:{...response,video:{...v,snippet:{...v.snippet,title:'Artist / Example -Unrelated-'}}}}).reason,'SONG_IDENTITY_UNESTABLISHED');
+ assert.equal(evalWith({response,expectedKind:'studio',items:[item(2,{albumName:'Example Remix',duration:344})]}).candidates.length,0);
 });

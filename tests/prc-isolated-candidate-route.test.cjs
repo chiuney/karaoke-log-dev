@@ -9,7 +9,7 @@ test("diagnostic handler permits only new-registration lookup, forces metadata o
  const calls=[];const service={lookup:async(...args)=>{calls.push(args);return {kind:"not_found"}},confirm:()=>a.fail("write"),metadata:()=>a.fail("registered metadata")};
  const handler=createHandler(service,{metadataEnabled:true,diagnosticLookupOnly:true});
  for(const action of ["confirm","metadata","retire","insert_first"])a.equal((await handler(req(action,{videoId:vid}))).status,400);
- a.equal(calls.length,0);a.equal((await handler(req("lookup"))).status,200);a.deepEqual(calls,[["sample",recordId,{includeCandidateMetadata:true}]]);
+ a.equal(calls.length,0);a.equal((await handler(req("lookup"))).status,200);a.deepEqual(calls,[["sample",recordId,{includeCandidateMetadata:true,diagnosticDiscovery:true}]]);
 });
 test("diagnostic client only accepts the isolated endpoint; exposes no mutation method",async t=>{
  const {createPracticeVideoClient,getIsolatedCandidateEndpoint}=await import("../prc-video-client.js"),endpoint=getIsolatedCandidateEndpoint(iso);
@@ -35,4 +35,16 @@ test("real adapter path: unauthorized and registered cases no API; new case one 
  mapping=null;const out=await (await handler(req("lookup"))).json();a.equal(out.kind,"candidate");a.equal(out.candidateMetadata.length,1);
  a.equal("description" in out.candidateMetadata[0].snippet,false);a.deepEqual(calls,["/youtube/v3/search","/youtube/v3/videos"]);
  a.equal((await handler(req("confirm",{videoId:vid}))).status,400);a.equal(calls.length,2);
+});
+test("diagnostic manifest only; one combined batch; never promotes cross-script review candidates",async()=>{
+ const {createService}=require("../lib/prc-shared-video.cjs");
+ const exact={id:{videoId:vid},snippet:{title:"架空曲",channelTitle:"Artist"}};
+ const review={id:{videoId:"zyxwvutsrqp"},snippet:{title:"Example",channelTitle:"Artist - Topic"}};
+ const other={id:{videoId:"abcdefghij1"},snippet:{title:"Other",channelTitle:"Other"}};
+ const batches=[];
+ const service=createService({authorize:async()=>true,repository:{getSong:async()=>({title:"架空曲",artist:"Artist"}),getMapping:async()=>null,isRetired:async()=>false,insertFirst:()=>a.fail("write")},search:async()=>[exact,review,other],verify:()=>a.fail("per-video lookup"),verifyBatch:async ids=>{batches.push(ids);return new Map(ids.map(id=>[id,{id,status:{privacyStatus:"public",embeddable:true},snippet:{title:id===vid?"架空曲":"Example",channelId:"synthetic",channelTitle:"Artist - Topic",liveBroadcastContent:"none",description:"Album: Example Album"},contentDetails:{duration:"PT3M"}}]));}});
+ const out=await service.lookup("actor",recordId,{includeCandidateMetadata:true,diagnosticDiscovery:true});
+ a.deepEqual(out.candidateIds,[vid]);a.deepEqual(out.searchDiagnostics.map(x=>x.classification),["exact","review","excluded"]);a.deepEqual(out.reviewMetadata.map(x=>x.id),[review.id.videoId]);a.deepEqual(batches,[[vid,review.id.videoId]]);a.equal("description" in out.reviewMetadata[0].snippet,false);a.equal("reviewCandidates" in out,false);
+ const normal=await service.lookup("actor",recordId,{includeCandidateMetadata:true});
+ a.deepEqual(normal.candidateIds,[vid]);a.equal("searchDiagnostics" in normal,false);a.equal("reviewMetadata" in normal,false);a.deepEqual(batches[1],[vid]);
 });

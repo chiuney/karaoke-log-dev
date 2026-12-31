@@ -1,6 +1,6 @@
 // PRC73 research supplement. Pure functions only; no API calls or persistence.
 // Input is an isolated, trusted adapter response for a registered video, never raw UI text.
-import {decision} from './prc-lyrics-selector.js';
+import {decision,suspectSearch} from './prc-lyrics-selector.js';
 const norm=v=>typeof v==='string'&&v.length<=300&&!/[\x00-\x1f\x7f]/.test(v)?v.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase():'';
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
 const kinds=new Set(['studio','live','remix','acoustic','karaoke','cover','edit','remaster','rerecording','alternate']);
@@ -33,7 +33,7 @@ function titleSignals(raw, track, artist, trustedChannel) {
  for(let i=0;i<=4;i++){
   if(match())return {match:true,variants:[...new Set(variants)],formats:[...new Set(visual)]};
   if(i===4)break;
-  const suffix=t.match(/^(.*?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u) || t.match(/^(.*)\s[-–—]\s(.+)$/u);
+  const suffix=t.match(/^(.*?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u) || t.match(/^(.*?)\s+[-‐–—−]\s*(.+?)\s*[-‐–—−]$/u) || t.match(/^(.*)\s[-–—]\s(.+)$/u);
   if(!suffix)break;
   const tag=norm(suffix[2]||suffix[3]);
   const k=labels.find(([,re])=>re.test(tag)),f=formats.find(([,re])=>re.test(tag));
@@ -214,7 +214,11 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const kind=knownKinds[0]||null;
  // Existing selector owns matching, duration bands, schema validation and version hints.
  const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items});
- if(['INVALID_SEARCH','INVALID_CONTEXT','INCOMPLETE_OR_SUSPECT_SEARCH'].includes(base.reason))return empty('hold',base.reason);
+ if(['INVALID_SEARCH','INVALID_CONTEXT'].includes(base.reason))return empty('hold',base.reason);
+ // A complete search is required for product selection, not for comparing returned leads.
+ // Malformed or conflicting metadata remains blocked even in isolation.
+ if(suspectSearch(items,base.excluded,duration))return empty('hold','INCOMPLETE_OR_SUSPECT_SEARCH');
+ const searchCapReached=Array.isArray(items)&&items.length===20;
  const excluded=[...base.excluded];
  const leads=base.candidates.filter(c=>{
   if(c.band!=='near'||Math.abs(c.duration-apiDuration)>2||!c.hasSyncedLyrics)return false;
@@ -228,13 +232,13 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const candidates=leads.map(c=>{
   const albumMatch=Boolean(album&&album===norm(c.albumName));
   const versionMatch=Boolean(kind&&kind===c.versionHint);
-  const comparableOnly=leads.length!==1||(!albumMatch&&!versionMatch);
+  const comparableOnly=searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
   const usableRowsVerified=Array.isArray(usableSyncedIds)&&usableSyncedIds.includes(c.id);
   const canMeasure=playerDurationVerified===true&&usableRowsVerified;
   return {id:c.id,videoId:context.videoId,band:c.band,apiDuration,playerDuration:playerDurationVerified===true?duration:null,
-   lyricDuration:c.duration,albumMatch,versionMatch,providerTrust:trusted?'reviewed_channel':'unconfirmed',
+   lyricDuration:c.duration,versionHint:c.versionHint,albumMatch,versionMatch,providerTrust:trusted?'reviewed_channel':'unconfirmed',
    evidenceSource:'uploader_metadata',mode:comparableOnly?'comparison_only':'isolated_measurement',
    canMeasure,requiresPlayerVerification:playerDurationVerified!==true,requiresUsableRowsVerification:!usableRowsVerified};
  });
- return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,candidates,excluded};
+ return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,searchCapReached,candidates,excluded};
 }
