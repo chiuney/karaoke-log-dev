@@ -76,3 +76,54 @@ test("recording option emitted only by diagnostic client",async t=>{
  await createPracticeVideoClient(c,getPracticeVideoEndpoint(iso),iso).lookup(recordId,{recordingSearch:true});
  a.equal(bodies[0].recordingSearch,true);a.equal(bodies[1].recordingSearch,undefined);a.equal(bodies[2].recordingSearch,undefined);
 });
+test("Topic exploration uses an unverified bilingual hint, scopes one extra search, preserves exact and only reviews a plain title",async()=>{
+ const {createRpcVideoServer}=require("../lib/prc-video-server.cjs");
+ const topic="UC"+"a".repeat(22),mv="abcdefghijk",remix="abcdefghij1",plain="abcdefghij2",wrong="abcdefghij3";
+ const items=[
+  {id:{videoId:mv},snippet:{title:"架空作家 / 架空曲 -Music Video-",channelTitle:"架空作家 Example Artist",channelId:"UC"+"b".repeat(22)}},
+  {id:{videoId:remix},snippet:{title:"架空曲 (Remix)",channelTitle:"Example Artist - Topic",channelId:topic}}
+ ];
+ const calls=[];let scopedAvailable=true,changedDetail=false;
+ const svc=createRpcVideoServer({client:{auth:{getUser:async()=>({data:{user:{id:"synthetic"}}})},rpc:async(name,args)=>{a.equal(name,"prc_video_mapping");a.ok(["mapping","retired"].includes(args.p_action));return {data:args.p_action==="mapping"?null:false};}},
+ featureClient:()=>({rpc:async()=>({data:{id:songId,title:"架空曲",artist:"架空作家"}})}),apiKey:"synthetic",fetchImpl:async url=>{
+  const p=new URL(url);calls.push(p);
+  if(p.pathname.endsWith("/search")){
+   if(!p.searchParams.has("channelId"))return Response.json({items});
+   a.equal(p.searchParams.get("channelId"),topic);a.equal(p.searchParams.get("q"),"架空曲");
+   if(!scopedAvailable)return Response.json({}, {status:403});
+   return Response.json({items:[{id:{videoId:plain},snippet:{title:"架空曲",channelTitle:"Example Artist - Topic",channelId:topic}},items[1],{id:{videoId:wrong},snippet:{title:"架空曲",channelTitle:"Example Artist - Topic",channelId:"UC"+"c".repeat(22)}}]});
+  }
+  const ids=p.searchParams.get("id").split(",");
+  a.deepEqual(ids,scopedAvailable&&ids.includes(plain)?[mv,plain]:[mv]);
+  return Response.json({items:ids.map(id=>({id,status:{privacyStatus:"public",embeddable:true},snippet:{title:id===mv?items[0].snippet.title:changedDetail?"架空曲 (Remix)":"架空曲",channelId:id===mv?items[0].snippet.channelId:topic,channelTitle:id===mv?items[0].snippet.channelTitle:"Example Artist - Topic",liveBroadcastContent:"none",description:"self-reported metadata"},contentDetails:{duration:"PT3M"}}))});
+ }});
+ const handler=createHandler(svc,{metadataEnabled:true,diagnosticLookupOnly:true}),normal=createHandler(svc,{metadataEnabled:true});
+ let out=await(await handler(req("lookup",{recordingSearch:true}))).json();
+ a.equal(out.topicSearchStatus,"review_only");a.deepEqual(out.candidateIds,[mv]);a.deepEqual(out.reviewMetadata.map(x=>x.id),[plain]);a.equal(out.searchDiagnostics.find(x=>x.videoId===plain).classification,"review");
+ a.equal(calls.length,3);a.equal(calls[1].searchParams.get("channelId"),topic);a.equal("reviewCandidates" in out,false);
+ changedDetail=true;out=await(await handler(req("lookup",{recordingSearch:true}))).json();a.equal(out.reviewMetadata.length,0);
+ scopedAvailable=false;out=await(await handler(req("lookup",{recordingSearch:true}))).json();a.equal(out.topicSearchStatus,"unavailable");a.deepEqual(out.candidateIds,[mv]);
+ const before=calls.length;out=await(await normal(req("lookup"))).json();a.deepEqual(out.candidateIds,[mv]);a.equal(calls.length,before+1);a.equal("topicSearchStatus" in out,false);
+});
+test("Topic hint fails closed on absent or ambiguous bilingual/channel evidence and an already exact plain recording",()=>{
+ const {recordingTopicHint,isRecordingTopicReview}=require("../lib/prc-video-candidate.cjs");
+ const topic="UC"+"a".repeat(22),other="UC"+"b".repeat(22);
+ const seed={id:{videoId:"abcdefghijk"},snippet:{title:"架空作家 / 架空曲 -Music Video-",channelTitle:"架空作家 Example Artist"}};
+ const hint={id:{videoId:"abcdefghij1"},snippet:{title:"架空曲 (Remix)",channelTitle:"Example Artist - Topic",channelId:topic}};
+ const check=items=>recordingTopicHint("架空曲","架空作家",items);
+ a.equal(check([seed]),null);a.equal(check([hint]),null);a.equal(check([seed,hint,{...hint,id:{videoId:"abcdefghij2"},snippet:{...hint.snippet,channelId:other}}]),null);
+ a.equal(check([seed,hint,{id:{videoId:"abcdefghij3"},snippet:{title:"架空曲",channelTitle:"架空作家 - Topic"}}]),null);
+ const found=check([seed,hint]);a.deepEqual(found,{alias:"exampleartist",channelId:topic});
+ a.equal(isRecordingTopicReview("架空曲",found,hint),false);
+ a.equal(isRecordingTopicReview("架空曲",found,{...hint,snippet:{...hint.snippet,title:"架空曲"}}),true);
+});
+test("already observed Topic track avoids a duplicate channel search",async()=>{
+ const {createService}=require("../lib/prc-shared-video.cjs");
+ const topic="UC"+"a".repeat(22),mv="abcdefghijk",plain="abcdefghij2",items=[
+  {id:{videoId:mv},snippet:{title:"架空作家 / 架空曲 -Music Video-",channelTitle:"架空作家 Example Artist",channelId:"UC"+"b".repeat(22)}},
+  {id:{videoId:plain},snippet:{title:"架空曲",channelTitle:"Example Artist - Topic",channelId:topic}}
+ ];let searches=0;
+ const svc=createService({authorize:async()=>true,repository:{getSong:async()=>({title:"架空曲",artist:"架空作家"}),getMapping:async()=>null,isRetired:async()=>false,insertFirst:()=>a.fail("write")},search:async()=>{searches++;return items},verify:()=>a.fail("per-video lookup"),verifyBatch:async ids=>new Map(ids.map(id=>[id,{id,status:{privacyStatus:"public",embeddable:true},snippet:{...items.find(item=>item.id.videoId===id).snippet,liveBroadcastContent:"none"},contentDetails:{duration:"PT3M"}}]))});
+ const out=await svc.lookup("actor",recordId,{includeCandidateMetadata:true,diagnosticDiscovery:true,recordingSearch:true});
+ a.equal(searches,1);a.equal(out.topicSearchStatus,"first_page_review");a.deepEqual(out.candidateIds,[mv]);a.deepEqual(out.reviewMetadata.map(x=>x.id),[plain]);
+});

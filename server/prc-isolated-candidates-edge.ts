@@ -18,13 +18,14 @@ Deno.serve(async (request:Request)=>{
   return client.rpc(name,args);
  }};
  const featureClient=(token:string)=>createClient(url,anon,{auth,global:{headers:{Authorization:"Bearer "+token}}});
- // One search page, at most the existing bounded detail lookups for that page.
+ // One search page plus at most one metadata-derived Topic channel search.
+ // Same bounded detail lookups, no retries.
  // No retries. This is an invocation guard, not a substitute for Google quota.
  let searchCount=0,detailCount=0;
  const boundedFetch:typeof fetch=async(input,init)=>{
   const target=new URL(String(input));
   if(target.origin!=="https://youtube.googleapis.com"||(init?.method&&init.method!=="GET"))throw Error("forbidden");
-  if(target.pathname==="/youtube/v3/search"){if(++searchCount>1)throw Error("diagnostic_request_limit");}
+  if(target.pathname==="/youtube/v3/search"){if(++searchCount>2||(searchCount===2&&!/^UC[A-Za-z0-9_-]{22}$/.test(target.searchParams.get("channelId")??"")))throw Error("diagnostic_request_limit");}
   else if(target.pathname==="/youtube/v3/videos"){if(++detailCount>11)throw Error("diagnostic_request_limit");}
   else throw Error("forbidden");
   return fetch(input,init);
