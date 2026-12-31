@@ -145,6 +145,17 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
   studio?(provisional?.reason||'INSUFFICIENT_RECORDING_EVIDENCE'):!durationVerified?'VIDEO_DURATION_UNVERIFIED':v.reason==='VERSION_HINT_AVAILABLE'?'REQUIRES_RECORDING_IDENTITY':v.reason;
  return {state,reason,selectedId,confidence:selectedId?'metadata_high':candidates.length?'uncertain':'none',videoContext:v,candidates,excluded};
 }
+// Pre-registration evaluation is advisory; API duration is not player duration.
+export function evaluateBeforeRegistration({context,response,items,verifiedChannels,reviewedVideoEvidence,artistAliases,releaseHints}={}){
+ const hold=reason=>({state:'hold',reason,selectedId:null,requiresPlayerVerification:true,candidates:[]});
+ const raw=response?.video?.contentDetails?.duration;
+ const m=typeof raw==='string'&&raw.length<=32?raw.match(/^PT(?=\\d)(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/):null;
+ const duration=m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):NaN;
+ if(!hasDuration(duration))return hold('API_DURATION_UNVERIFIED');
+ const result=selectWithContext({context:{...context,duration},response,items,verifiedChannels,reviewedVideoEvidence,artistAliases,releaseHints});
+ return {state:'advisory',reason:result.reason,selectedId:null,requiresPlayerVerification:true,
+  candidates:result.candidates.map(c=>({id:c.id,recordingApproaches:c.recordingApproaches,band:c.band}))};
+}
 // This only plans a request. No external network, auth change, or quota purchase.
 export function planMetadataRequest({context,cachedResponse,authorized=false,isolated=false,quotaAvailable=false}={}){
  if(!authorized||!isolated||!validId(context?.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1)
