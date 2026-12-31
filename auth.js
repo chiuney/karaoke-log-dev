@@ -1,13 +1,18 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 
+const startup=window.KaraokeStartup;
+if(startup?.failed())throw Error('STARTUP_EXPIRED');
+const oauthParams=new URL(location.href).searchParams;
+const oauthReturning=oauthParams.has('code')||oauthParams.has('error');
 const client=createClient('https://hwvjkzxjxkxuyhhetbfl.supabase.co','sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu',{auth:{flowType:'pkce'}});
 const el=id=>document.getElementById(id), gate=el('gate'), app=el('app'), dialog=el('account');
 const appUrl=new URL('./',location.href).href;
 const inviteKey='karaokeInviteV13';
+const invitePendingKey='karaokeInviteStartupPendingV1';
 const deletionKey='karaokeAccountDeletionV1';
 let deletionBusy=false,deletionResumeBusy=false,deletionRevision=0;
 const incoming=new URLSearchParams(location.hash.slice(1)).get('invite');
-if(incoming){sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
+if(incoming){if(startup&&sessionStorage.getItem(inviteKey)!==incoming)sessionStorage.removeItem(invitePendingKey);sessionStorage.setItem(inviteKey,incoming);history.replaceState(null,'',location.pathname+location.search)}
 let currentUser=null, generation=0, ready=false, refreshRunning=false, sessionRevision=0;
 let loadingUser=null, observedMarker=null, visibilityWriting=false;
 let enabledFeatures=new Set();
@@ -21,6 +26,7 @@ function invalidateSession(uid){
   currentUser=uid;
   loadingUser=null;
 }
+startup?.onFailure(()=>{invalidateSession(null);ready=false;window.KaraokeDashboard.clearRecords()});
 const markerKey=uid=>'karaokeDataChangeV1:'+uid;
 function dataMarker(uid){try{return localStorage.getItem(markerKey(uid))}catch{return null}}
 function checkDirty(){
@@ -28,7 +34,9 @@ function checkDirty(){
 }
 
 async function rpc(name,args){
-  const {data,error}=await client.rpc(name,args);
+  let request=client.rpc(name,args);
+  if(startup?.pending()&&['get_my_profile','list_invitations','get_my_features'].includes(name)&&request.abortSignal)request=request.abortSignal(startup.signal);
+  const {data,error}=await request;
   if(error)throw error;
   return data;
 }
@@ -49,7 +57,7 @@ function closeAccount(){
 function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}){
   enabledFeatures.clear();
   ready=false;observedMarker=null;el('onboarding').hidden=true;el('onboarding-name').value='';closeAccount();window.KaraokeDashboard.clearRecords();
-  app.hidden=true;gate.hidden=false;
+  app.hidden=true;gate.hidden=!!(startup?.pending()||startup?.failed());
   const registering=login&&!!sessionStorage.getItem(inviteKey);
   const heading=el('auth-heading');
   if(heading)heading.textContent=registering?'新規登録':'ログイン';
@@ -60,19 +68,26 @@ function showGate(message,{login=false,redeem=false,retry=false,logout=false}={}
   el('redeem').hidden=!redeem;el('retry').hidden=!retry;el('gate-logout').hidden=!logout;
   el('issue').hidden=true;
 }
+function finishGate(){
+  if(startup?.failed())return;
+  gate.hidden=false;startup?.complete();
+}
+function currentGeneration(g){return !startup?.failed()&&g===generation}
 async function loadOwnerDashboard(expectedGeneration=generation){
  const {data,error}=await client.auth.getSession();
- if(error||!data.session)throw Error('AUTH_REQUIRED');
- if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
+ if(error){if(startup?.pending())throw error;throw Error('AUTH_REQUIRED')}
+ if(!data.session)throw Error('AUTH_REQUIRED');
+ if(!currentGeneration(expectedGeneration))throw Error('SESSION_CHANGED');
  const response=await fetch('https://hwvjkzxjxkxuyhhetbfl.supabase.co/functions/v1/owner-dashboard',{
-  method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu'},cache:'no-store'
+  method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu'},cache:'no-store',...(startup?.pending()?{signal:startup.signal}:{})
  });
  const payload=await response.json();
- if(expectedGeneration!==generation)throw Error('SESSION_CHANGED');
+ if(!currentGeneration(expectedGeneration))throw Error('SESSION_CHANGED');
  if(!response.ok)throw Error(payload.error||'SERVER_ERROR');
  return payload;
 }
 async function refresh(session){
+  if(startup?.failed())return;
   const uid=session?.user?.id??null;
   if(uid&&loadingUser===uid)return;
   const g=++generation;
@@ -80,7 +95,7 @@ async function refresh(session){
     currentUser=uid;
     showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid});
   }
-  if(!uid){showGate('Googleアカウントでログインしてください',{login:true});return}
+  if(!uid){showGate('Googleアカウントでログインしてください',{login:true});finishGate();return}
   const wasReady=ready;
   if(!wasReady)showGate('利用権限を確認中…',{logout:true});
   window.KaraokeSynthetic?.close();
@@ -94,42 +109,51 @@ async function refresh(session){
       catch(e){
         const token=sessionStorage.getItem(inviteKey);
         if(e.message!=='MEMBERSHIP_REQUIRED'||!token)throw e;
-        if(g!==generation)return;
+        if(!currentGeneration(g))return;
+        // An interrupted initial redemption may have committed. Never resend
+        // automatically unless a different invite has been explicitly opened.
+        if(startup&&sessionStorage.getItem(invitePendingKey)){
+          showGate('登録状況を確認できません。再試行して登録状況を確認してください。',{retry:true,logout:true});finishGate();return;
+        }
         showGate('招待を確認中…',{logout:true});
+        if(startup?.pending())sessionStorage.setItem(invitePendingKey,'1');
         try{await rpc('redeem_invite',{token})}
         catch(inviteError){
-          if(g!==generation)return;
-          showGate(inviteError.message==='INVITE_INVALID'?'招待リンクが無効か、有効期限が切れています。':'登録できませんでした。再試行してください。',{retry:inviteError.message!=='INVITE_INVALID',logout:true});
+          if(!currentGeneration(g))return;
+          if(startup&&inviteError.message==='INVITE_INVALID')sessionStorage.removeItem(invitePendingKey);
+          showGate(inviteError.message==='INVITE_INVALID'?'招待リンクが無効か、有効期限が切れています。':'登録できませんでした。再試行してください。',{retry:inviteError.message!=='INVITE_INVALID',logout:true});finishGate();
           return;
         }
-        if(g!==generation)return;
+        if(!currentGeneration(g))return;
         sessionStorage.removeItem(inviteKey);
         profile=await rpc('get_my_profile');newMember=true;
       }
-      if(g!==generation)return;
+      if(!currentGeneration(g))return;
+      if(startup)sessionStorage.removeItem(invitePendingKey);
       if(sessionStorage.getItem(inviteKey))sessionStorage.removeItem(inviteKey);
       if(!profile?.display_name?.trim()){showOnboarding(newMember);return;}
     }
-    if(g!==generation)return;
+    if(!currentGeneration(g))return;
     const payload=await loadOwnerDashboard(g);
-    if(g!==generation)return;
+    if(!currentGeneration(g))return;
     if(!wasReady){
       // A successful admin-only read is a permission check; do not retain the result.
       el('issue').hidden=true;
-      try{await rpc('list_invitations',{page_size:1});if(g===generation)el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&g===generation)console.warn('招待権限を確認できませんでした')}
+      try{await rpc('list_invitations',{page_size:1});if(currentGeneration(g))el('issue').hidden=false}catch(e){if(e.message!=='FORBIDDEN'&&currentGeneration(g))console.warn('招待権限を確認できませんでした')}
     }
-    if(g!==generation)return;
+    if(!currentGeneration(g))return;
     let features=[];
     try{const result=await rpc('get_my_features');if(Array.isArray(result))features=result;}catch{ /* Unavailable feature configuration fails closed. */ }
-    if(g!==generation)return;
+    if(!currentGeneration(g))return;
     enabledFeatures=new Set(features);
     window.KaraokeDashboard.setOwnerDashboard(payload,uid);
-    gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;
+    gate.hidden=true;app.hidden=false;ready=true;observedMarker=marker;startup?.complete();
   }catch(e){
-    if(g!==generation)return;
+    if(!currentGeneration(g))return;
     if(e.message==='MEMBERSHIP_REQUIRED'){
       const haveInvite=!!sessionStorage.getItem(inviteKey);
-      showGate(haveInvite?'登録できませんでした。再試行してください。':'利用には招待リンクが必要です',{retry:haveInvite,logout:true});
+      showGate(haveInvite?'登録できませんでした。再試行してください。':'利用には招待リンクが必要です',{retry:haveInvite,logout:true});finishGate();
+    }else if(startup?.pending()){startup.fail();
     }else if(e.message==='AUTH_REQUIRED'){
       showGate('ログイン状態を確認できません',{login:true,logout:true,retry:true});
     }else{
@@ -137,7 +161,7 @@ async function refresh(session){
       console.error('Dashboard load failed:',e.message);
     }
   }finally{
-    if(g===generation){loadingUser=null;window.KaraokeSyncSyntheticEntry?.();setTimeout(checkDirty,0)}
+    if(currentGeneration(g)){loadingUser=null;window.KaraokeSyncSyntheticEntry?.();setTimeout(checkDirty,0)}
   }
 }
 window.KaraokeSetRecordVisibility=async(id,visible,version)=>{
@@ -285,7 +309,7 @@ let onboardingBusy=false,onboardingComposing=false;
 function showOnboarding(newMember){
  showGate('カラオケログで使用する名前を設定してください。あとから変更できます。',{logout:true});
  el('auth-heading').textContent='表示名を設定';el('onboarding').hidden=false;
- el('onboarding-private').hidden=!newMember;el('onboarding-save').textContent=newMember?'はじめる':'保存';updateOnboarding();
+ el('onboarding-private').hidden=!newMember;el('onboarding-save').textContent=newMember?'はじめる':'保存';updateOnboarding();finishGate();
 }
 function updateOnboarding(){
  const n=el('onboarding-name').value.trim(),error=nameError(n);
@@ -351,28 +375,33 @@ el('issue').onclick=async()=>{
 };
 el('copy').onclick=()=>copyLink('invite-link','invite-label');
 async function resume(){
-  if(refreshRunning||loadingUser||visibilityWriting||document.visibilityState!=='visible')return;
+  if(startup?.failed()||refreshRunning||loadingUser||visibilityWriting||document.visibilityState!=='visible')return;
   refreshRunning=true;
   const revision=sessionRevision;
   try{
     const {data,error}=await client.auth.getSession();
-    if(revision!==sessionRevision)return;
+    if(startup?.failed()||revision!==sessionRevision)return;
     if(error)throw error;
+    if(startup?.pending()&&oauthReturning&&!data.session){startup.fail();return;}
     if(readDeletion()){await resumeDeletion(data.session);return}await refresh(data.session);
-  }catch(e){if(revision===sessionRevision)showGate('ログイン状態を確認できません。再試行してください。',{retry:true,login:true,logout:true})}
-  finally{refreshRunning=false;setTimeout(checkDirty,0)}
+  }catch(e){if(!startup?.failed()&&revision===sessionRevision){if(startup?.pending())startup.fail();else showGate('ログイン状態を確認できません。再試行してください。',{retry:true,login:true,logout:true})}}
+  finally{refreshRunning=false;if(!startup?.failed())setTimeout(checkDirty,0)}
 }
 el('retry').onclick=resume;
+let initialSessionNotified=false;
 client.auth.onAuthStateChange((event,session)=>{
   // Do not await another Supabase operation inside this synchronous callback.
-  if(readDeletion()){if(!deletionBusy&&!deletionResumeBusy)setTimeout(()=>resumeDeletion(session),0);return;}
+  if(startup?.failed())return;
+  // INITIAL_SESSION(null) alone does not distinguish an SDK lookup error.
+  if(startup?.pending()&&event==='INITIAL_SESSION'){initialSessionNotified=true;setTimeout(resume,0);return;}
+  if(readDeletion()){if(!deletionBusy&&!deletionResumeBusy)setTimeout(()=>{if(!startup?.failed())resumeDeletion(session)},0);return;}
   const uid=session?.user?.id??null;
   if(uid!==currentUser||!uid){invalidateSession(uid);showGate(uid?'利用権限を確認中…':'Googleアカウントでログインしてください',{login:!uid,logout:!!uid})}
   const revision=sessionRevision;
   if(uid&&(ready||loadingUser===uid||!el('onboarding').hidden)){setTimeout(checkDirty,0);return;}
-  setTimeout(()=>{if(revision===sessionRevision)refresh(session)},0);
+  setTimeout(()=>{if(revision===sessionRevision&&!startup?.failed())refresh(session)},0);
 });
-document.addEventListener('visibilitychange',checkDirty);
+document.addEventListener('visibilitychange',()=>{if(startup?.pending()&&initialSessionNotified)resume();else checkDirty()});
 window.addEventListener('pageshow',e=>{if(e.persisted)checkDirty()});
 window.addEventListener('storage',e=>{if(currentUser&&e.key===markerKey(currentUser))checkDirty()});
 
@@ -412,8 +441,9 @@ el('deletion-reauth').onclick=async()=>{
  finally{deletionBusy=false;el('deletion-reauth').disabled=false}
 };
 async function resumeDeletion(session){
- if(deletionResumeBusy)return;const d=readDeletion();if(!d)return;
+ if(startup?.failed()||deletionResumeBusy)return;const d=readDeletion();if(!d)return;
  deletionResumeBusy=true;openDeletionOnly();
+ if(startup?.pending()){deletionView('progress','確認しています','削除手続きの状況を確認しています。','loading');startup.complete();}
  try{
  if(d.phase==='submitted'){await checkDeletion();return}
  if(d.phase==='recovered'){showRecoveredDeletion();return}

@@ -43,3 +43,8 @@ Node回帰、Deno型・Edge実行、隔離PostgreSQL共有/削除、Live API負�
 
 
 REV-101：S1〜5/W1〜2未実行。合成unit/browserコード作成のみ。実認可差分・既存回帰・通信/保存境界・実音高/同期は別承認後。
+
+
+## 起動画面改善 v1.2（REV-223・候補）
+
+起動専用の VM テストは node --test tests/startup-splash.test.cjs、隔離ブラウザテストは既存 Playwright 環境で node tests/startup-splash-browser.cjs。実通信・実アカウントを使用しない。SP-01〜48の判定・残作業は [起動画面改善 v1.2](startup-splash-v12.md)。

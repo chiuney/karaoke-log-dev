@@ -8,12 +8,89 @@
   <meta name="referrer" content="no-referrer" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>カラオケログ</title>
+  <style>
+    [hidden]{display:none!important}
+    body[data-startup="pending"] #gate,body[data-startup="pending"] #app,body[data-startup="pending"] #account,
+    body[data-startup="failed"] #gate,body[data-startup="failed"] #app,body[data-startup="failed"] #account{display:none!important}
+    #startup .startup-brand svg{width:48px;height:48px}
+    #startup{min-height:100vh;background:var(--paper,#F5F4EF);color:var(--ink,#22312E);display:grid;place-items:center;text-align:center}
+  </style>
+  <script id="startup-bootstrap">
+  (() => {
+    // Independent of entry.js, CDN and application modules. A retry is a fresh
+    // document, never a second evaluation of the authentication module.
+    const limit=30000, deadline=Date.now()+limit;
+    const el=id=>document.getElementById(id);
+    const abort=new AbortController(), invalidators=[];
+    let state='pending', timer, reloading=false;
+    function hideDestinations(){
+      for(const id of ['gate','app','account']){const node=document.getElementById(id);if(node)node.hidden=true;}
+    }
+    function renderFailure(){
+      if(state!=='failed')return;
+      if(document.body)document.body.dataset.startup='failed';
+      hideDestinations();
+      const wait=el('startup-wait'),error=el('startup-error');
+      if(wait)wait.hidden=true;if(error)error.hidden=false;
+    }
+    function fail(){
+      if(state!=='pending')return false;
+      state='failed';clearTimeout(timer);
+      abort.abort();
+      for(const invalidate of invalidators){try{invalidate()}catch{}}
+      renderFailure();
+      return true;
+    }
+    function expire(){if(state==='pending'&&Date.now()>=deadline)fail();}
+    function complete(){
+      expire();if(state!=='pending')return false;
+      state='done';clearTimeout(timer);invalidators.length=0;
+      el('startup').hidden=true;document.body.dataset.startup='done';
+      return true;
+    }
+    window.KaraokeStartup={
+      pending(){expire();return state==='pending'},
+      failed(){expire();return state==='failed'},
+      complete,fail,signal:abort.signal,
+      onFailure(fn){if(state==='failed')fn();else if(state==='pending')invalidators.push(fn)}
+    };
+    document.addEventListener('click',event=>{
+      if(event.target?.id!=='startup-retry'||state!=='failed'||reloading)return;
+      reloading=true;event.target.disabled=true;location.reload();
+    });
+    document.addEventListener('DOMContentLoaded',renderFailure);
+    window.addEventListener('error',event=>{
+      if(state==='pending'&&(event.target?.tagName==='SCRIPT'||event.target===window))fail();
+    },true);
+    window.addEventListener('unhandledrejection',()=>{if(state==='pending')fail()});
+    document.addEventListener('visibilitychange',expire);
+    window.addEventListener('pageshow',expire);
+    timer=setTimeout(expire,limit);
+  })();
+  </script>
   <link rel="stylesheet" href="styles.css?v=rev215-shared-video-v1" />
-  <link rel="stylesheet" href="auth.css?v=admin-cycle-map-v1" />
+  <link rel="stylesheet" href="auth.css?v=startup-splash-v12" />
   <link rel="stylesheet" href="prc-synthetic.css?v=rev215-shared-video-v1" />
 </head>
-<body>
-  <main id="gate" class="app-shell">
+<body data-startup="pending">
+  <main id="startup" aria-labelledby="startup-title">
+    <div class="startup-content">
+      <div class="brand-mark startup-brand" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4"/></svg></div>
+      <div class="eyebrow startup-eyebrow">KARAOKE LOG</div>
+      <h1 id="startup-title">カラオケログ</h1>
+      <p class="startup-copy">歌う楽しさを、もっと。</p>
+      <div id="startup-wait" role="status">
+        <span class="startup-sr-only">読み込み中</span>
+        <span class="startup-spinner" aria-hidden="true"></span>
+      </div>
+      <div id="startup-error" hidden>
+        <p role="alert">読み込めませんでした。<br>通信環境を確認して、もう一度お試しください。</p>
+        <button id="startup-retry" type="button" class="auth-action">再試行</button>
+      </div>
+      <noscript><p>JavaScriptを有効にして、ページを再読み込みしてください。</p><style>#startup-wait{display:none}</style></noscript>
+    </div>
+  </main>
+  <main id="gate" class="app-shell" hidden>
     <div class="content">
       <header class="top"><div class="brand-mark"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4"/></svg></div><div class="header-text"><div class="eyebrow">KARAOKE LOG</div><h1>カラオケログ</h1></div></header>
       <section class="auth-card">
@@ -92,7 +169,7 @@
   <script src="prc-synthetic.js?v=prc-ui-v1"></script>
   <script src="app.js?v=ux15-cache1"></script>
   <script src="shared-targets.js?v=2"></script>
-  <script type="module" src="entry.js?v=feature-flags-v1"></script>
+  <script type="module" src="entry.js?v=startup-splash-v12"></script>
 </body>
 </html>
 
