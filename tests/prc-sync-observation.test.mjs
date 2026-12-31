@@ -55,12 +55,12 @@ test('opaque records reuse independent time comparison without exporting actual 
 });
 import {mountSyncObservationView} from '../prc-sync-observation-view.js';
 function viewFixture(){
- const nodes=Object.fromEntries(['sync-observation','sync-prepare','sync-stop','sync-result','sync-clock','sync-status','sync-player'].map(id=>[id,{hidden:false,disabled:false,textContent:'',replaceChildren(...children){this.children=children;}}]));
- const events={},doc={getElementById:id=>nodes[id],hidden:false,defaultView:{performance:{now:()=>0}},addEventListener:(k,v)=>events[k]=v,removeEventListener:k=>delete events[k]};
+ const nodes=Object.fromEntries(['sync-observation','sync-prepare','sync-clock-only','sync-stop','sync-result','sync-clock','sync-status','sync-player'].map(id=>[id,{hidden:false,disabled:false,textContent:'',replaceChildren(...children){this.children=children;}}]));
+ const events={},timers=new Map();let timerId=0;const doc={getElementById:id=>nodes[id],hidden:false,defaultView:{performance:{now:()=>0},setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);}},addEventListener:(k,v)=>events[k]=v,removeEventListener:k=>delete events[k]};
  let r={song:'Synthetic title',artist:'Synthetic artist'},permitted=true,auth=0,body=0,frame=0,destroyed=0,config=null;
  const view=mountSyncObservationView({doc,fixture:{trackName:r.song,artistName:r.artist,ids:[1],videoId:'abcdefghijk',expectedDuration:90},record:()=>r,allowed:()=>permitted,
  reauthorize:async()=>auth++,createProvider:()=>({getById:async id=>{body++;return record(id);}}),createFrame:()=>{frame++;return {remove(){}};},createBridge:c=>{config=c;return {destroy(){destroyed++;}};}});
- return {view,nodes,events,doc,get state(){return {auth,body,frame,destroyed,config};},deny(){permitted=false;r=null;view.reset();}};
+ return {view,nodes,events,doc,timers,get state(){return {auth,body,frame,destroyed,config};},deny(){permitted=false;r=null;view.reset();}};
 }
 test('observation view only starts after authorized user action, never commands player',async()=>{
  const f=viewFixture();assert.equal(f.state.frame,0);assert.equal(f.state.body,0);
@@ -81,4 +81,32 @@ test('view stops bridge on visibility loss and keeps incomplete evidence separat
  const f=viewFixture();await f.nodes['sync-prepare'].onclick();f.doc.hidden=true;f.events.visibilitychange();
  assert.equal(f.state.destroyed,1);assert.equal(f.nodes['sync-result'].disabled,false);
  assert.match(f.nodes['sync-status'].textContent,/停止/);
+});
+
+test('unverified ad-duration clocks and early end stay out of trace; valid track resumes',async()=>{
+ const f=viewFixture();await f.nodes['sync-prepare'].onclick();const snap=f.state.config.onSnapshot;
+ snap({videoId:'abcdefghijk',duration:15,time:2,state:1,rate:1});
+ assert.match(f.nodes['sync-status'].textContent,/待機中/);assert.equal(f.state.destroyed,0);
+ snap({videoId:'abcdefghijk',duration:15,time:15,state:0,rate:1});
+ assert.equal(f.state.destroyed,0);
+ snap({videoId:'abcdefghijk',duration:90,time:0,state:1,rate:1});
+ assert.match(f.nodes['sync-status'].textContent,/観測中/);assert.equal(f.state.body,1);
+ snap({videoId:'abcdefghijk',duration:90,time:5,state:0,rate:1});assert.equal(f.state.destroyed,0);
+ f.state.config.onStale();assert.match(f.nodes['sync-status'].textContent,/待機中/);
+ snap({videoId:'abcdefghijk',duration:90,time:5,state:1,rate:1});assert.match(f.nodes['sync-status'].textContent,/再開/);
+ snap({videoId:'abcdefghijk',duration:90,time:90,state:0,rate:1});assert.equal(f.state.destroyed,1);assert.equal(f.timers.size,0);
+});
+test('clock-only mode reuses prior candidate evidence without provider calls; bounded wait stops safely',async()=>{
+ const f=viewFixture();await f.nodes['sync-clock-only'].onclick();assert.equal(f.state.body,0);assert.equal(f.state.auth,1);assert.equal(f.state.frame,1);
+ f.state.config.onStale();const timer=[...f.timers.values()].find(x=>x.ms===180000);assert.ok(timer);timer.fn();
+ assert.equal(f.state.destroyed,1);assert.equal(f.nodes['sync-result'].disabled,false);assert.equal(f.timers.size,0);
+ await f.nodes['sync-prepare'].onclick();assert.equal(f.state.body,0);
+});
+test('trace marks a short interrupted interval as discontinuous, excluding the untrusted clock',()=>{
+ let t=0;const trace=createSyncClockTrace({now:()=>t});const s={videoId:'abcdefghijk',duration:90,time:0,state:1,rate:1};trace.add(s);t=20;trace.interrupt('unverified_media_clock');t=40;trace.add({...s,time:.04});
+ const r=trace.exportTrace();assert.equal(r.interruptions.length,1);assert.equal(r.samples.length,2);assert.equal(r.samples[1].discontinuity,true);assert.equal(r.formalMeasurement,false);
+});
+
+test('small backward media clock step is not treated as continuous',()=>{
+ let t=0;const trace=createSyncClockTrace({now:()=>t});const s={videoId:'abcdefghijk',duration:90,time:.392,state:1,rate:1};trace.add(s);t=91;trace.add({...s,time:.211});assert.equal(trace.exportTrace().samples[1].discontinuity,true);
 });

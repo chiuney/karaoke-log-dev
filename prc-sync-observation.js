@@ -63,8 +63,16 @@ export async function inspectSuppliedCandidateIds({ids,trackName,artistName,getB
 // Preserve discontinuities; export only the clock trace and no audio or text.
 export function createSyncClockTrace({now=()=>performance.now(),maxSamples=15000,minGapMs=70}={}){
  if(typeof now!=='function'||!Number.isSafeInteger(maxSamples)||maxSamples<2||maxSamples>30000||!Number.isFinite(minGapMs)||minGapMs<0)throw Error('INVALID_TRACE_CONFIG');
- let origin=null,previous=null,stopped=false,reason=null;const samples=[];
+ let origin=null,previous=null,stopped=false,reason=null,interrupted=false;const samples=[],interruptions=[];
  function stop(code='user_stopped'){if(!stopped){stopped=true;reason=code;}}
+ // Explicitly quarantine unverified clocks (e.g. ads or a stale bridge). Never
+ // interpolate across an interruption, even when the receive gap is short.
+ function interrupt(code){
+  if(stopped||interrupted)return;
+  const t=now();if(!Number.isFinite(t)){stop('invalid_clock');return;}
+  if(origin===null)origin=t;
+  interrupted=true;interruptions.push({elapsedMs:Number((t-origin).toFixed(3)),reason:code});
+ }
  function add(s){
   if(stopped)return false;
   const t=now();
@@ -74,14 +82,14 @@ export function createSyncClockTrace({now=()=>performance.now(),maxSamples=15000
   if(previous&&(t<previous.absoluteMs||s.videoId!==previous.videoId||s.duration!==previous.duration)){stop('identity_or_clock_changed');return false;}
   const elapsedMs=t-origin;
   const changed=!previous||s.state!==previous.state||s.rate!==previous.rate||Math.abs(s.time-previous.time)>0.5;
-  if(previous&&!changed&&t-previous.absoluteMs<minGapMs)return true;
+  if(previous&&!interrupted&&!changed&&t-previous.absoluteMs<minGapMs)return true;
   if(samples.length>=maxSamples){stop('sample_limit');return false;}
   const gapMs=previous?t-previous.absoluteMs:null;
   const expected=previous&&previous.state===1&&s.state===1&&previous.rate===s.rate?gapMs*s.rate/1000:null;
-  const discontinuity=previous&&(gapMs>500||(expected!==null&&Math.abs(s.time-previous.time-expected)>0.35)||s.rate!==1||previous.rate!==1);
+  const discontinuity=interrupted||(previous&&(gapMs>500||(expected!==null&&(s.time<previous.time-0.001||Math.abs(s.time-previous.time-expected)>0.35))||s.rate!==1||previous.rate!==1));
   samples.push({elapsedMs:Number(elapsedMs.toFixed(3)),mediaSec:s.time,durationSec:s.duration,state:s.state,rate:s.rate,gapMs,discontinuity:Boolean(discontinuity)});
-  previous={...s,absoluteMs:t};return true;
+  previous={...s,absoluteMs:t};interrupted=false;return true;
  }
- function exportTrace(){return {schema:'prc-sync-clock-trace-v1',videoId:previous?.videoId??null,durationSec:previous?.duration??null,stopped,reason,samples:[...samples],formalMeasurement:false};}
- return Object.freeze({add,stop,exportTrace});
+ function exportTrace(){return {schema:'prc-sync-clock-trace-v1',videoId:previous?.videoId??null,durationSec:previous?.duration??null,stopped,reason,interruptions:[...interruptions],samples:[...samples],formalMeasurement:false};}
+ return Object.freeze({add,interrupt,stop,exportTrace});
 }
