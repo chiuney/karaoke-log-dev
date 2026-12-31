@@ -14,23 +14,27 @@ function recordingDeclarations(value){
  return {source:"uploader_description",artist:clean(value.artist),album:clean(value.album),distributor:clean(value.distributor),version:clean(value.version),conflict:value.conflict};
 }
 const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{11}$/.test(id);
+function sanitizeVideo(video,videoId){
+ if(!validId(videoId)||video?.id!==videoId||video.status?.privacyStatus!=="public"||video.status.embeddable!==true)throw Error("invalid_response");
+   const sn=video.snippet;
+   if(typeof sn?.title!=="string"||sn.title.length>300||!sn.title.trim()||typeof sn.channelId!=="string"||!sn.channelId||!["none","live","upcoming"].includes(sn.liveBroadcastContent))throw Error("invalid_response");
+   return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent,channelTitle:typeof sn.channelTitle==="string"&&sn.channelTitle.length<=300?sn.channelTitle:null},recordingDeclarations:recordingDeclarations(video.recordingDeclarations),contentDetails:{duration:typeof video.contentDetails?.duration==="string"&&video.contentDetails.duration.length<=32&&/^PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?$/.test(video.contentDetails.duration)?video.contentDetails.duration:null}};
+}
 export function createPracticeVideoClient(client,endpoint,projectOrigin){
  const url=new URL(endpoint);
  if(url.protocol!=="https:"||url.origin!==projectOrigin||new URL(client.supabaseUrl).origin!==projectOrigin||
     url.href!==getPracticeVideoEndpoint(projectOrigin)||url.username||url.password||url.search||url.hash)throw Error("invalid_endpoint");
- async function call(action,recordId,videoId,review){
+ async function call(action,recordId,videoId,review,includeCandidateMetadata=false){
   if(typeof recordId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId))throw Error("invalid_record");
   if((action==="confirm"||action==="metadata")&&!validId(videoId))throw Error("invalid_video");
   const {data,error}=await client.auth.getSession();
   if(error||!data.session?.access_token)throw Error("unauthorized");
-  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId,review}),cache:"no-store",redirect:"error",credentials:"omit"});
+  const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action,recordId,videoId,review,...(action==="lookup"&&includeCandidateMetadata===true&&projectOrigin===ISOLATED_ORIGIN?{includeCandidateMetadata:true}:{})}),cache:"no-store",redirect:"error",credentials:"omit"});
   if(!response.ok)throw Error("video_unavailable");
   const result=await response.json();
   if(action==="metadata"){
    if(result.kind!=="metadata"||result.videoId!==videoId||result.video?.id!==videoId||result.video.status?.privacyStatus!=="public"||result.video.status.embeddable!==true)throw Error("invalid_response");
-   const sn=result.video.snippet;
-   if(typeof sn?.title!=="string"||sn.title.length>300||!sn.title.trim()||typeof sn.channelId!=="string"||!sn.channelId||!["none","live","upcoming"].includes(sn.liveBroadcastContent))throw Error("invalid_response");
-   return {id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:sn.title,channelId:sn.channelId,liveBroadcastContent:sn.liveBroadcastContent,channelTitle:typeof sn.channelTitle==="string"&&sn.channelTitle.length<=300?sn.channelTitle:null},recordingDeclarations:recordingDeclarations(result.video.recordingDeclarations),contentDetails:{duration:typeof result.video.contentDetails?.duration==="string"&&result.video.contentDetails.duration.length<=32&&/^PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?$/.test(result.video.contentDetails.duration)?result.video.contentDetails.duration:null}};
+   return sanitizeVideo(result.video,videoId);
   }
   if(result.kind==="not_found"&&action==="lookup")return result;
   if(action==="lookup"&&result.kind==="review"){
@@ -41,7 +45,16 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
   if(result.kind==="registered")return {kind:result.kind,videoId:result.videoId};
   if(action!=="lookup"||result.kind!=="candidate"||!Array.isArray(result.candidateIds)||result.candidateIds.length<1||result.candidateIds.length>10||
     result.candidateIds[0]!==result.videoId||!result.candidateIds.every(validId)||new Set(result.candidateIds).size!==result.candidateIds.length)throw Error("invalid_response");
-  return {kind:result.kind,videoId:result.videoId,candidateIds:result.candidateIds};
+  const output={kind:result.kind,videoId:result.videoId,candidateIds:result.candidateIds};
+  if(includeCandidateMetadata===true&&projectOrigin===ISOLATED_ORIGIN){
+   output.candidateMetadata=[];
+   const seen=new Set();
+   if(Array.isArray(result.candidateMetadata)&&result.candidateMetadata.length<=10)for(const video of result.candidateMetadata){
+    if(!output.candidateIds.includes(video?.id)||seen.has(video.id))continue;
+    try{const clean=sanitizeVideo(video,video.id);if(clean.snippet.liveBroadcastContent==="none"){output.candidateMetadata.push(clean);seen.add(video.id);}}catch{}
+   }
+  }
+  return output;
  }
  // One in-flight/completed result per registered video and record, for this
  // mounted practice only. The new request is NEVER sent to the production endpoint.
@@ -53,5 +66,5 @@ export function createPracticeVideoClient(client,endpoint,projectOrigin){
   if(!details.has(key))details.set(key,call("metadata",recordId,videoId).catch(()=>({id:videoId,metadataFailed:true})));
   return details.get(key);
  }
- return {metadata,lookup:id=>call("lookup",id),confirm:(id,video,review)=>call("confirm",id,video,review)};
+ return {metadata,lookup:(id,options)=>call("lookup",id,undefined,undefined,options?.includeCandidateMetadata===true),confirm:(id,video,review)=>call("confirm",id,video,review)};
 }
