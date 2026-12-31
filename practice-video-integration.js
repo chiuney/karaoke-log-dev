@@ -537,6 +537,19 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  diagnostic.append(diagnosticText,retryPractice);card.append(preview,diagnostic);section.append(card);host.append(section);
  let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null,mounting=false,nativeTimeout=null;
  const active=()=>allowed()&&!signal.aborted&&card.isConnected;
+ const advisoryAllowed=()=>projectOrigin==="https://mpewcakridmkfwefcilm.supabase.co"&&practiceCandidate===true&&ownerV2===true&&lyricsTrial===true&&active();
+ let registrationEvaluation=null,sharedLyricsProvider=null;
+ async function evaluateCandidates(videos){
+  if(!advisoryAllowed())return null;
+  if(!registrationEvaluation){
+   const [{createRegistrationEvaluation},{createLyricsClient}]=await Promise.all([import("./prc-registration-evaluation.js"),import("./prc-lyrics-client.js?v=prc-functionfix1")]);
+   if(!advisoryAllowed())return null;
+   const provider=createLyricsClient({rightsApproved:advisoryAllowed});
+   registrationEvaluation=createRegistrationEvaluation({trackName,artistName,provider,allowed:active,rightsApproved:advisoryAllowed,signal});
+   sharedLyricsProvider={search:()=>registrationEvaluation.search(),get:(...args)=>provider.get(...args)};
+  }
+  return registrationEvaluation.evaluateCandidates(videos);
+ }
  const canConfirm=id=>{
   if(!id||!active()||preview.hidden||selected!==id)return false;
   const frame=preview.querySelector("iframe");
@@ -598,6 +611,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   }
   setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
    getVideoMetadata:()=>active()&&selected===id?api.metadata(recordId,id):null,
+   ...(sharedLyricsProvider&&advisoryAllowed()?{lyricsProvider:sharedLyricsProvider}:{}),
    rightsApproved:()=>ownerV2===true&&lyricsTrial===true&&active()&&selected===id,
    allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。",true);}}});
   }catch{if(active()&&selected===id)showNative(id,{reason:"PRACTICE_INIT",stage:setupStage});}
@@ -606,5 +620,5 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  retryPractice.addEventListener("click",()=>{if(active()&&selected&&practiceCandidate&&!disposePractice)void onRegistered(selected);},{signal});
  return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showVideo,
    uiActions:{reloadVideo:(_id)=>{if(active()&&selected===_id){if(practiceCandidate){disposePractice?.();disposePractice=null;void onRegistered(_id);}else showNative(_id);}}},
-   ...(practiceCandidate?{onRegistered}:{})});
+   ...(practiceCandidate?{onRegistered}:{}),...(advisoryAllowed()?{evaluateCandidates}:{})});
 }
