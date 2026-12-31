@@ -78,7 +78,7 @@ test("lyrics default-denied, metadata then explicit selection and timing confirm
  const [,display,status,settings,body]=host.children[0].children,choices=body.children[1];const position={time:1.2,duration:10};
  flow.update(position);await flush();a.deepEqual(requests,[]);a.match(status.textContent,/歌詞表示は利用できません/);
  rights=true;flow.update(position);await flush();a.deepEqual(requests,["search"]);a.equal(choices.children.length,2);
- choices.children[0].click();await flush();a.deepEqual(requests,["search",7]);a.equal(refs.at(-1),7);a.equal(display.children[0].children[2].tag,"div");
+ const candidate=choices.children[0].children.find(x=>x.tag==="button");a.ok(candidate);a.equal(candidate.attrs["aria-pressed"],"false");candidate.click();await flush();a.deepEqual(requests,["search",7]);a.equal(refs.at(-1),7);a.equal(display.children[0].children[2].tag,"div");
  choices.children[0].click();const lines=display.children[0].children[2].children;a.equal(lines[0].attrs["aria-current"],"true");lines[0].click();lines[0].click();a.deepEqual(sections[0],{start:1,end:2,requiresManualEnd:false});
  rights=false;flow.update(position);a.equal(display.children.length,0);a.equal(refs.at(-1),null);flow.destroy();a.equal(host.children.length,0);
 });
@@ -253,5 +253,5 @@ test("existing trial selection ranks near candidates; manual alternatives remain
  const meta={id:7,trackName:"合成曲",artistName:"合成作者",albumName:"合成",duration:10,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
  const provider={search:async()=>{requests.push("search");return [meta,{...meta,id:8,duration:11}];},getById:async id=>{requests.push(id);return {...meta,id,rows:[{timeMs:1000,lines:["合成行A"]},{timeMs:2000,lines:["合成行B"]}],plain:"合成"};}};
  const flow=mountPracticeLyricsFlow({host,videoId:id,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>true,provider,automatic:true,onSection(){}});
- flow.update({time:1.2,duration:10});await flush();await flush();a.deepEqual(requests,["search"]);const choices=host.children[0].children[4].children[1];a.equal(choices.children.length,3);choices.children[0].click();await flush();a.deepEqual(requests,["search",7]);a.ok(choices.children.some(b=>b.textContent==="歌詞を変更"));flow.destroy();
+ flow.update({time:1.2,duration:10});await flush();await flush();a.deepEqual(requests,["search"]);const choices=host.children[0].children[4].children[1];const alternatives=choices.children[0].children.filter(x=>x.tag==="button");a.equal(alternatives.length,2);a.equal(choices.children.length,2);alternatives[0].click();await flush();a.deepEqual(requests,["search",7]);a.ok(choices.children.some(b=>b.textContent==="歌詞を変更"));flow.destroy();
 });
