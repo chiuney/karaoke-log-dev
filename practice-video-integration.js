@@ -546,7 +546,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    if(!advisoryAllowed())return null;
    const provider=createLyricsClient({rightsApproved:advisoryAllowed});
    registrationEvaluation=createRegistrationEvaluation({trackName,artistName,provider,allowed:active,rightsApproved:advisoryAllowed,signal});
-   sharedLyricsProvider={search:()=>registrationEvaluation.search(),get:(...args)=>provider.get(...args)};
+   sharedLyricsProvider={search:()=>registrationEvaluation.search(),getById:(...args)=>provider.getById(...args)};
   }
   return registrationEvaluation.evaluateCandidates(videos);
  }
