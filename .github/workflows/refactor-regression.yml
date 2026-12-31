@@ -22,6 +22,7 @@ jobs:
       - run: node --test tests/prc-pre-registration.test.mjs tests/prc-isolated-sync.test.mjs tests/prc-sync-measurement.test.mjs tests/prc-sync-comparison.test.mjs tests/prc-sync-observation.test.mjs
       - run: node --test tests/prc-practice-functionfix.test.mjs tests/prc-practice-lyrics-flow.test.mjs
       - run: node --test tests/prc-unified-selection.test.mjs
+      - run: node --test tests/prc-sync-evidence.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x

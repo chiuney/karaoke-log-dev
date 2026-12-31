@@ -30,6 +30,9 @@ jobs:
         env:
           PRC_BROWSER_ENGINE: ${{ matrix.engine }}
           PRC_TARGET_PRODUCTION: '1'
+      - run: node tests/prc-sync-display-evidence-browser.cjs
+        env:
+          PRC_BROWSER_ENGINE: ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
