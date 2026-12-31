@@ -108,7 +108,8 @@ export function selectWithContext({context,response,verifiedChannels,reviewedVid
  for(const c of base.candidates){
   const versionRelation=compareVersion(v,c);
   if(versionRelation==='version_label_conflict'){excluded.push({id:c.id,reason:'VERSION_LABEL_CONFLICT'});continue;}
-  candidates.push({...c,autoEligible:provisional?.candidates.find(x=>x.id===c.id)?.autoEligible===true,versionRelation});
+  const declaredVersionRelation=compareVersion({recordingKind:v.declaredRecordingKind},c);
+  candidates.push({...c,declaredVersionRelation,autoEligible:provisional?.candidates.find(x=>x.id===c.id)?.autoEligible===true,versionRelation});
  }
  // A positive matching metadata label ranks above unknown in the variant-specific shortlist.
  candidates.sort((a,b)=>Number(b.versionRelation==='compatible_kind')-Number(a.versionRelation==='compatible_kind'));
