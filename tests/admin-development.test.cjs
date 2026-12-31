@@ -32,6 +32,6 @@ test('static development UI is hidden initially and mocks are noninteractive',()
  assert.match(auth,/\['settings-menu','settings-name','share-settings','settings-invite','settings-development','settings-features'\]/);
 });
 test('updated cache versions',()=>{
- assert.match(html,/auth\.css\?v=admin-cycle-map-v1/);assert.match(html,/entry\.js\?v=feature-flags-v1/);
- assert.match(read('entry.js'),/auth\.js\?v=feature-flags-v1/);
+ assert.match(html,/auth\.css\?v=startup-splash-v12/);assert.match(html,/entry\.js\?v=startup-splash-v12/);
+ assert.match(read('entry.js'),/auth\.js\?v=startup-splash-v12/);
 });
