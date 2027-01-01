@@ -146,3 +146,59 @@ export function compareOpaqueCandidateGroups({reference,duration,sampleIds,inspe
  return {state:'comparison_only',productSelectionAllowed:false,formalMeasurement:false,inspectionComplete:inspection.state==='complete',sample:expected,candidates,groups,differences};
 }
 
+
+// Candidate-to-candidate disagreement without an independent reference.
+// Reuse conservative ordered exact-fingerprint alignment; never select the
+// most common group, nearest timestamp, or infer which candidate is correct.
+export function auditOpaqueCandidateDisagreement({inspection,duration}={}){
+ const fail=reason=>({state:'unavailable',reason,formalMeasurement:false,productSelectionAllowed:false});
+ if(!validDuration(duration)||inspection?.schema!=='prc-sync-opaque-candidates-v1'||
+    inspection.state!=='complete'||!Number.isSafeInteger(inspection.requestedCount)||inspection.requestedCount<1||
+    inspection.requestedCount>8||inspection.inspectedCount!==inspection.requestedCount||
+    !Array.isArray(inspection.candidates)||inspection.candidates.length!==inspection.inspectedCount||
+    !Array.isArray(inspection.groups)||inspection.groups.length>8)return fail('INCOMPLETE_INSPECTION');
+ const ids=new Map(),seen=new Set(),groupIds=new Set(),groups=[],keys=new Set(),hash=/^[a-f0-9]{64}$/;
+ for(const c of inspection.candidates){
+  if(!Number.isSafeInteger(c?.id)||c.id<1||ids.has(c.id)||!['usable_comparison_only','unusable'].includes(c.state))return fail('INVALID_CANDIDATE');
+  ids.set(c.id,c);
+ }
+ for(const g of inspection.groups){
+  if(typeof g?.groupId!=='string'||!g.groupId||groupIds.has(g.groupId)||!Array.isArray(g.ids)||!g.ids.length||
+    !Array.isArray(g.rows)||!g.rows.length||g.rows.length>MAX_LINES)return fail('INVALID_GROUP');
+  groupIds.add(g.groupId);const lines=[],empty=[];let prev=-1;
+  for(const r of g.rows){
+   if(!Number.isSafeInteger(r?.timeMs)||r.timeMs<=prev||!validTime(r.timeMs/1000,duration)||
+      !Array.isArray(r.lineHashes)||r.lineHashes.some(h=>typeof h!=='string'||!hash.test(h)))return fail('INVALID_GROUP_ROWS');
+   prev=r.timeMs;if(!r.lineHashes.length)empty.push(r.timeMs);
+   for(const text of r.lineHashes)lines.push({timeMs:r.timeMs,text});
+   if(lines.length>MAX_LINES)return fail('INVALID_GROUP_ROWS');
+  }
+  if(!lines.length)return fail('INVALID_GROUP_ROWS');
+  const key=JSON.stringify(g.rows.map(r=>[r.timeMs,r.lineHashes]));if(keys.has(key))return fail('DUPLICATE_GROUP');keys.add(key);
+  for(const id of g.ids){
+   const c=ids.get(id);
+   if(seen.has(id)||c?.state!=='usable_comparison_only'||c.groupId!==g.groupId||c.rowCount!==g.rows.length||c.lineCount!==lines.length)return fail('INVALID_GROUP_MEMBERSHIP');
+   seen.add(id);
+  }
+  groups.push({lines,empty,count:g.ids.length});
+ }
+ if([...ids].some(([id,c])=>c.state==='usable_comparison_only'&&!seen.has(id)))return fail('INVALID_GROUP_MEMBERSHIP');
+ const pairs=[];
+ for(let i=0;i<groups.length;i++)for(let j=i+1;j<groups.length;j++){
+  const a=groups[i],b=groups[j];
+  const ref=a.lines.map((r,k)=>({lineId:String(k),text:r.text,vocalStartSec:r.timeMs/1000,section:'candidate_only'}));
+  const alignment=align(ref,b.lines);
+  const deltas=alignment.rows.filter(r=>r.state==='matched').map(r=>r.signedDataErrorSec);
+  const abs=deltas.map(Math.abs);
+  // All timestamps and fingerprints remain local. Only aggregate
+  // disagreement is returned, not a reconstructed song sequence.
+  pairs.push({groupA:i+1,groupB:j+1,leftLines:a.lines.length,rightLines:b.lines.length,
+   maximumOrderedMatches:alignment.lcs,unambiguousMatches:deltas.length,
+   leftUnmatchedCount:alignment.missingLineCount,rightUnmatchedCount:alignment.extraLineCount,
+   ambiguousLeftCount:alignment.ambiguousLineCount,meanAbsoluteDifferenceSec:abs.length?abs.reduce((s,v)=>s+v,0)/abs.length:null,
+   maxAbsoluteDifferenceSec:abs.length?Math.max(...abs):null,
+   sameEmptyBoundaries:JSON.stringify(a.empty)===JSON.stringify(b.empty)});
+ }
+ return {state:'comparison_only',formalMeasurement:false,productSelectionAllowed:false,truthKnown:false,
+  candidateCount:ids.size,groupCount:groups.length,groupSizes:groups.map(g=>g.count),pairs};
+}

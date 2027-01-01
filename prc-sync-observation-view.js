@@ -1,11 +1,13 @@
 // Isolated, caller-authorized view. Existing player bridge is injected.
 // No automatic playback, audio download/capture, persistent storage or data write.
 import {inspectSuppliedCandidateIds,createSyncClockTrace} from './prc-sync-observation.js';
-export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed,createProvider,createFrame,createBridge}={}){
+import {createCaptureMarker,formatCaptureClock} from './prc-sync-capture.js';
+export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed,createProvider,createFrame,createBridge,newCaptureMarker=createCaptureMarker}={}){
  const el=id=>doc.getElementById(id),panel=el('sync-observation'),start=el('sync-prepare'),clockOnly=el('sync-clock-only'),stop=el('sync-stop'),save=el('sync-result'),clock=el('sync-clock'),status=el('sync-status'),host=el('sync-player');
  if(!panel||!start||!clockOnly||!stop||!save||!clock||!status||!host)throw Error('OBSERVATION_VIEW_MISSING');
  const MAX_WAIT_MS=180000,MAX_OBSERVATION_MS=900000,END_CONFIRM_WAIT_MS=10000;
- let generation=0,attempted=false,busy=false,bridge=null,frame=null,controller=null,candidates=null,trace=null,current=null,waitTimer=null,overallTimer=null;
+ let generation=0,attempted=false,busy=false,bridge=null,frame=null,controller=null,candidates=null,trace=null,capture=null,current=null,waitTimer=null,overallTimer=null;
+ if(clock.style){clock.style.whiteSpace='pre-line';clock.style.fontVariantNumeric='tabular-nums';clock.style.overflowWrap='anywhere';}
  const setStatus=s=>status.textContent=s;
  const eligible=r=>r&&r.song===fixture.trackName&&r.artist===fixture.artistName&&allowed(r)===true;
  const active=()=>current!==null&&eligible(current)&&!controller?.signal.aborted&&!doc.hidden;
@@ -17,7 +19,8 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
   doc.defaultView.clearTimeout(waitTimer);doc.defaultView.clearTimeout(overallTimer);waitTimer=overallTimer=null;
   generation++;controller?.abort();controller=null;bridge?.destroy();bridge=null;frame?.remove();frame=null;
   trace?.stop(reason);busy=false;current=null;
-  if(discard){candidates=null;trace=null;clock.textContent='—';}
+  if(discard){candidates=null;trace=null;capture=null;clock.textContent='—';}
+  else if(capture){const last=trace?.latestSample();clock.textContent='観測終了（現在時刻未確認）\n観測 '+capture.tag+(last?'\n最後の確認時刻 '+last.mediaSec.toFixed(3)+' 秒':'');}
   controls();
  }
  function reset(){close('context_changed',{discard:true});if(!eligible(record()))panel.hidden=true;else setStatus(attempted?'このページでは準備済みです。再検索・自動再試行は行いません。':'対象曲の認可後、観測準備を押してください。');controls();}
@@ -35,7 +38,9 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
    if(!localActive())throw Error('AUTHORIZATION_LOST');
    candidates=inspected;
    if(candidates.state!=='complete'){setStatus('候補確認を停止しました（'+(candidates.reason??'不明')+'）。再試行は行いません。');close('candidate_stop');return;}}
+   capture=newCaptureMarker();
    trace=createSyncClockTrace({now:()=>doc.defaultView.performance.now()});
+   clock.textContent='観測 '+capture.tag+'\n楽曲時刻の確認待ち';
    frame=createFrame(doc);let started=false,ended=false,duration=null,waiting=false,lastVerified=null;
    const wait=reason=>{
     if(!localActive()||ended)return;
@@ -46,7 +51,7 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
      setStatus(nearEnd?'終端の確定時刻を確認できませんでした。取得済みの観測結果を保存できます（正式測定未完了）。':'楽曲時刻を確認できない状態が3分続いたため観測を停止しました。');
      close(nearEnd?'near_end_unverified':'clock_wait_timeout');
     }},nearEnd?END_CONFIRM_WAIT_MS:MAX_WAIT_MS);}
-    clock.textContent=lastVerified?'最後の確認時刻 '+lastVerified.time.toFixed(3)+' / '+lastVerified.duration.toFixed(3)+' 秒（現在時刻未確認）':'楽曲時刻の確認待ち';
+    clock.textContent=lastVerified?'最後の確認時刻 '+lastVerified.time.toFixed(3)+' / '+lastVerified.duration.toFixed(3)+' 秒（現在時刻未確認）\n観測 '+capture.tag:'楽曲時刻の確認待ち\n観測 '+capture.tag;
     setStatus(nearEnd?'終端時刻の確認待ち（最大10秒）。':'広告・読み込み等で楽曲時刻を確認できません。再生は止めず待機中です。');
    };
    overallTimer=doc.defaultView.setTimeout(()=>{if(localActive()){setStatus('観測時間の上限に達しました。');close('observation_timeout');}},MAX_OBSERVATION_MS);
@@ -56,12 +61,12 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
     // treat their durations or an early ENDED state as target-song evidence.
     if(s.videoId!==fixture.videoId||!Number.isFinite(s.duration)||Math.abs(s.duration-fixture.expectedDuration)>2||(duration!==null&&s.duration!==duration)){wait('unverified_media_clock');return;}
     if(s.state===0&&(!started||s.time<s.duration-1)){wait('unverified_ended_state');return;}
-    const resumed=waiting;waiting=false;doc.defaultView.clearTimeout(waitTimer);waitTimer=null;duration=s.duration;
-    clock.textContent=s.time.toFixed(3)+' / '+s.duration.toFixed(3)+' 秒';
+    const resumed=waiting,firstVerified=duration===null;waiting=false;doc.defaultView.clearTimeout(waitTimer);waitTimer=null;duration=s.duration;
     if(!trace.add(s)){setStatus('観測を停止しました（時刻または映像識別の不整合）。');close('trace_invalid');return;}
+    clock.textContent=formatCaptureClock(capture,trace.latestSample());
     lastVerified={time:s.time,duration:s.duration,state:s.state,rate:s.rate};
     if(s.state===1&&!started){started=true;setStatus('観測中。曲の最後まで再生してください。');}
-    else if(resumed)setStatus(started?'楽曲時刻の観測を再開しました。':'楽曲時刻を確認しました。動画内の再生を押してください。');
+    else if(resumed||firstVerified)setStatus(started?'楽曲時刻の観測を再開しました。':'楽曲時刻を確認しました。動画内の再生を押してください。');
     if(started&&s.state===0){ended=true;trace.stop('player_ended');setStatus('時刻観測終了。画面収録を停止し、結果ファイルを保存してください。');close('player_ended');}
    };
    bridge=createBridge({frame,videoId:fixture.videoId,allowed:localActive,commandAllowed:()=>false,transportAllowed:()=>false,
@@ -75,7 +80,7 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
  stop.onclick=()=>{setStatus('観測を停止しました。正式同期精度は未測定です。');close('user_stopped');};
  save.onclick=()=>{
   if(!eligible(record())||busy||bridge||(!candidates&&!trace))return;
-  const payload={schema:'prc-sync-observation-v1',candidateInspection:candidates,clockTrace:trace?.exportTrace()??null,formalMeasurement:false};
+  const payload={schema:'prc-sync-observation-v1',candidateInspection:candidates,clockTrace:trace?.exportTrace()??null,capture,formalMeasurement:false};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),url=URL.createObjectURL(blob),a=doc.createElement('a');
   a.href=url;a.download='karaoke-sync-observation.json';doc.body.append(a);a.click();a.remove();doc.defaultView.setTimeout(()=>URL.revokeObjectURL(url),1000);
  };

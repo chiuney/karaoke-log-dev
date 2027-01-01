@@ -33,6 +33,9 @@ jobs:
       - run: node tests/prc-sync-display-evidence-browser.cjs
         env:
           PRC_BROWSER_ENGINE: ${{ matrix.engine }}
+      - run: node tests/prc-sync-capture-browser.cjs
+        env:
+          PRC_BROWSER_ENGINE: ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

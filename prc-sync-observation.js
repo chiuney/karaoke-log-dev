@@ -91,5 +91,8 @@ export function createSyncClockTrace({now=()=>performance.now(),maxSamples=15000
   previous={...s,absoluteMs:t};interrupted=false;return true;
  }
  function exportTrace(){return {schema:'prc-sync-clock-trace-v1',videoId:previous?.videoId??null,durationSec:previous?.duration??null,stopped,reason,interruptions:[...interruptions],samples:[...samples],formalMeasurement:false};}
- return Object.freeze({add,interrupt,stop,exportTrace});
+ // An exact copy of the latest persisted sample, not the unthrottled
+ // player event. The 1-based index matches the JSON array plus one.
+ function latestSample(){const sample=samples.at(-1);return sample?{index:samples.length,...sample}:null;}
+ return Object.freeze({add,interrupt,stop,exportTrace,latestSample});
 }

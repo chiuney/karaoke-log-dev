@@ -45,3 +45,17 @@ test('all unmatched rows yield null metrics, not zero',()=>{
  const o=compare([candidate(1,reference.map(r=>({...r,text:'unrelated'})))]);
  assert.equal(o.groups[0].summary.observed,0);assert.equal(o.groups[0].summary.meanAbsoluteDataErrorSec,null);
 });
+
+
+import {auditOpaqueCandidateDisagreement} from '../prc-sync-comparison.js';
+import {inspectSuppliedCandidateIds} from '../prc-sync-observation.js';
+test('candidate disagreement uses forced exact line matches and cannot choose a majority or establish truth',async()=>{
+ const m=(id)=>({id,trackName,artistName,albumName:'Synthetic album',duration,instrumental:false,rows:[
+  {timeMs:1000+(id===3?250:0),lines:['synthetic a']},{timeMs:2000+(id===3?750:0),lines:['synthetic b']},
+  ...(id===3?[{timeMs:3000,lines:['synthetic c']}]:[])]});
+ const inspection=await inspectSuppliedCandidateIds({ids:[1,2,3],trackName,artistName,allowed:()=>true,getById:async id=>m(id)});
+ const result=auditOpaqueCandidateDisagreement({inspection,duration});
+ assert.deepEqual(result.groupSizes,[2,1]);assert.equal(result.truthKnown,false);assert.equal(result.formalMeasurement,false);assert.equal(result.productSelectionAllowed,false);
+ assert.deepEqual(result.pairs[0],{groupA:1,groupB:2,leftLines:2,rightLines:3,maximumOrderedMatches:2,unambiguousMatches:2,leftUnmatchedCount:0,rightUnmatchedCount:1,ambiguousLeftCount:0,meanAbsoluteDifferenceSec:.5,maxAbsoluteDifferenceSec:.75,sameEmptyBoundaries:true});
+ assert.ok(!JSON.stringify(result).includes('synthetic'));assert.equal(auditOpaqueCandidateDisagreement({inspection:{...inspection,state:'stopped'},duration}).state,'unavailable');
+});

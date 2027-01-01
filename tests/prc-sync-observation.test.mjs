@@ -123,3 +123,44 @@ test('near-end wait cancels if independently verified player end arrives',async(
  f.state.config.onSnapshot(s);f.state.config.onStale();assert.ok([...f.timers.values()].some(x=>x.ms===10000));
  f.state.config.onSnapshot({...s,time:90,state:0});assert.equal(f.state.destroyed,1);assert.equal(f.timers.size,0);assert.match(f.nodes['sync-status'].textContent,/時刻観測終了/);
 });
+
+import {createCaptureMarker,captureAnchor,formatCaptureClock,inspectRecordedAnchors} from '../prc-sync-capture.js';
+const marker=()=>createCaptureMarker({getRandomValues:bytes=>{bytes.fill(0xab);return bytes;}});
+test('capture marker is random-run-only and clock displays the exact persisted sample, not a throttled event',()=>{
+ const m=marker();assert.equal(m.tag,'ABAB-ABAB-ABAB-ABAB');
+ let t=100;const trace=createSyncClockTrace({now:()=>t});const s={videoId:'abcdefghijk',duration:90,time:0,state:1,rate:1};
+ assert.equal(trace.latestSample(),null);trace.add(s);t+=20;trace.add({...s,time:.020});
+ const a=trace.latestSample();assert.equal(a.index,1);assert.equal(a.mediaSec,0);
+ assert.match(formatCaptureClock(m,a),/0\.000 \/ 90\.000 秒\n観測 ABAB-ABAB-ABAB-ABAB\n#1  E 0\.000 ms/);
+ a.mediaSec=42;assert.equal(trace.latestSample().mediaSec,0);
+ t+=70;trace.add({...s,time:.09});const b=trace.latestSample();assert.equal(b.index,2);assert.deepEqual({...b,index:undefined},{...trace.exportTrace().samples[1],index:undefined});
+});
+test('authorized clock-only observation displays unique tag, exact index and waiting state without extra candidate requests',async()=>{
+ const f=viewFixture();await f.nodes['sync-clock-only'].onclick();const s={videoId:'abcdefghijk',duration:90,time:0,state:2,rate:1};
+ assert.match(f.nodes['sync-clock'].textContent,/観測 [A-F0-9-]+\n楽曲時刻の確認待ち/);
+ const tag=f.nodes['sync-clock'].textContent.match(/観測 ([A-F0-9-]+)/)[1];
+ f.state.config.onSnapshot(s);assert.match(f.nodes['sync-clock'].textContent,new RegExp('観測 '+tag+'\\n#1  E 0\\.000 ms'));
+ assert.match(f.nodes['sync-status'].textContent,/楽曲時刻を確認しました/);
+ f.state.config.onStale();assert.match(f.nodes['sync-clock'].textContent,/現在時刻未確認/);assert.ok(!/\n#\d+/.test(f.nodes['sync-clock'].textContent));
+ assert.equal(f.state.body,0);f.view.destroy();assert.equal(f.nodes['sync-clock'].textContent,'—');
+});
+function recordingFixture(){
+ let t=0;const trace=createSyncClockTrace({now:()=>t,minGapMs:0}),m=marker();
+ for(t=0;t<=90000;t+=100)trace.add({videoId:'abcdefghijk',duration:90,time:t/1000,state:1,rate:1});
+ trace.stop('player_ended');const exported=trace.exportTrace();
+ const anchors=[50,100,350,400,650,700].map(i=>({...captureAnchor(m,{index:i,...exported.samples[i-1]}),framePtsMs:exported.samples[i-1].elapsedMs+250+(i%3)}));
+ return {marker:m,trace:exported,anchors};
+}
+test('same run and exact anchor values verify correspondence only, never audio or formal precision',()=>{
+ const result=inspectRecordedAnchors(recordingFixture());assert.equal(result.state,'correspondence_only');assert.deepEqual(result.eligibleByTimeThird,[2,2,2]);
+ assert.equal(result.relativeOffsetSpreadMs,1);assert.equal(result.formalMeasurement,false);assert.equal(result.clockMappingVerified,false);assert.equal(result.productSelectionAllowed,false);
+});
+test('old untagged trace, different run, modified value, out-of-order PTS and absent later sections cannot establish correspondence',()=>{
+ const f=recordingFixture();assert.equal(inspectRecordedAnchors({...f,marker:null}).reason,'CAPTURE_MARKER_MISSING');
+ assert.equal(inspectRecordedAnchors({...f,anchors:[{...f.anchors[0],tag:'AAAA-BBBB-CCCC-DDDD'}]}).reason,'CAPTURE_MARKER_MISMATCH');
+ assert.equal(inspectRecordedAnchors({...f,anchors:[{...f.anchors[0],mediaSec:'1.234'}]}).reason,'ANCHOR_VALUE_MISMATCH');
+ assert.equal(inspectRecordedAnchors({...f,anchors:[f.anchors[1],f.anchors[0]]}).reason,'INVALID_ANCHOR_ORDER');
+ assert.equal(inspectRecordedAnchors({...f,anchors:f.anchors.slice(0,4)}).reason,'ANCHORS_DO_NOT_SPAN_ALL_THIRDS');
+ const samples=f.trace.samples.map((s,i)=>i===f.anchors[4].index-1?{...s,discontinuity:true}:s);
+ assert.equal(inspectRecordedAnchors({...f,trace:{...f.trace,samples}}).reason,'ANCHORS_DO_NOT_SPAN_ALL_THIRDS');
+});
