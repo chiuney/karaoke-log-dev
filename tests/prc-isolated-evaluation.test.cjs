@@ -1,0 +1,110 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const origin='https://mpewcakridmkfwefcilm.supabase.co';
+const rid='12345678-1234-4234-8234-123456789012',sid='12345678-1234-4234-8234-123456789013';
+const pathname='/practice-isolated.html',hash='#isolatedEvaluation=1&recordId='+rid;
+const first='abcdefghijk',second='zyxwvutsrqp';
+const video=id=>({id,status:{privacyStatus:'public',embeddable:true},snippet:{title:'Example',channelId:'synthetic',channelTitle:'Artist - Topic',liveBroadcastContent:'none'},recordingDeclarations:{source:'uploader_description',artist:'Artist',album:'Example Album',conflict:false},contentDetails:{duration:'PT5M42S'}});
+const item={id:1,trackName:'Example',artistName:'Artist',albumName:'Example Album',duration:342,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true};
+async function fixture(t,changes={}){
+ const {runIsolatedEvaluation,isIsolatedEvaluationRoute}=await import('../prc-isolated-evaluation.js');
+ const logs=[],controller=new AbortController(),state={allowed:true,rights:true,quota:true,admin:true,feature:true,owner:true,uid:'synthetic-user',...changes};
+ const session={user:{id:'synthetic-user'},access_token:'synthetic-only'};
+ const client={supabaseUrl:origin,auth:{getSession:async()=>({data:{session:{...session,user:{id:state.uid}}}})},rpc:async(name,args)=>{
+  logs.push({rpc:name,args});
+  if(name==='get_my_features')return {data:state.feature?['singing_practice']:[]};
+  if(name==='list_feature_flags')return state.admin?{data:[{feature_key:'singing_practice',release_status:'beta'}]}:{error:{}};
+  if(name==='prc_video_record_context')return state.owner?{data:{id:sid,title:'Example',artist:'Artist'}}:{error:{}};
+  assert.fail('unexpected RPC '+name);
+ }};
+ const original=global.fetch;t.after(()=>{global.fetch=original;});
+ global.fetch=async(input,options)=>{
+  const u=new URL(input),headers=new Headers(options.headers);
+  logs.push({url:u.origin+u.pathname,method:options.method,body:options.body?JSON.parse(options.body):null});
+  if(u.origin===origin){
+   assert.equal(u.pathname,'/functions/v1/prc-sync-v3-candidates-test');assert.equal(options.method,'POST');
+   assert.deepEqual(JSON.parse(options.body),{action:'lookup',recordId:rid,includeCandidateMetadata:true,recordingSearch:true});
+   assert.equal(headers.get('authorization'),'Bearer synthetic-only');assert.equal(options.signal,controller.signal);
+   state.afterLookup?.(state,controller);
+   return Response.json(state.lookup??{kind:'candidate',videoId:first,candidateIds:[first],candidateMetadata:[video(first)],searchDiagnostics:[{videoId:first,classification:'exact'},{videoId:second,classification:'review'}],reviewMetadata:[video(second)]});
+  }
+  assert.equal(u.origin,'https://lrclib.net');assert.equal(u.pathname,'/api/v2/search');assert.equal(options.method,'GET');
+  assert.equal(headers.has('authorization'),false);assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:'Example',artist_name:'Artist'});
+  state.afterSearch?.(state,controller);return Response.json(state.items??[item]);
+ };
+ const opts={client,projectOrigin:origin,pathname,hash,recordId:rid,sessionUserId:'synthetic-user',signal:controller.signal,allowed:()=>state.allowed,rightsApproved:()=>state.rights,quotaAvailable:()=>state.quota};
+ return {run:(overrides={})=>runIsolatedEvaluation({...opts,...overrides}),isIsolatedEvaluationRoute,state,logs,controller,requests:()=>logs.filter(x=>x.url)};
+}
+test('explicit isolated route and lookup-only metadata path reuse selector; review remains advisory',async t=>{
+ const f=await fixture(t);
+ assert.equal(f.isIsolatedEvaluationRoute(pathname,hash),true);
+ const result=await f.run();
+ assert.equal(result.state,'advisory');assert.equal(result.productSelectionAllowed,false);assert.equal(result.selectedId,null);
+ assert.deepEqual(result.results.map(r=>r.searchClass),['exact','review']);
+ for(const {evaluation} of result.results){
+  assert.equal(evaluation.selectedId,null);assert.equal(evaluation.productSelectionAllowed,false);
+  assert.equal(evaluation.candidates.length,1);
+  assert.equal(evaluation.candidates[0].mode,'comparison_only');
+  assert.equal(evaluation.candidates[0].canMeasure,false);
+  assert.equal(evaluation.candidates[0].requiresPlayerVerification,true);
+  assert.equal(evaluation.candidates[0].requiresUsableRowsVerification,true);
+ }
+ assert.equal(f.requests().length,2);
+ assert.ok(f.logs.filter(x=>x.rpc==='prc_video_record_context').length>=3);
+ assert.ok(!JSON.stringify(result).includes('synthetic-user'));
+});
+test('production, ordinary, duplicate mode and invalid record are refused before any RPC',async t=>{
+ const f=await fixture(t);
+ for(const x of [{projectOrigin:'https://hwvjkzxjxkxuyhhetbfl.supabase.co'},{pathname:'/practice-preview.html'},{hash:'#recordId='+rid},{hash:hash+'&isolatedEvaluation=1'},{hash:hash+'&recordId='+rid},{recordId:'invalid'},{hash:hash.replace(rid,sid)}])assert.equal((await f.run(x)).state,'hold');
+ assert.deepEqual(f.logs,[]);
+});
+test('missing explicit permission or quota aborts before communicating',async t=>{
+ const f=await fixture(t);
+ for(const k of ['allowed','rights','quota']){f.state[k]=false;assert.equal((await f.run()).state,'hold');f.state[k]=true;}
+ assert.deepEqual(f.logs,[]);
+});
+test('non-admin, feature denial, another owner and changed session never reach lookup',async t=>{
+ const f=await fixture(t);
+ for(const k of ['admin','feature','owner']){f.state[k]=false;await assert.rejects(f.run(),/NOT_AUTHORIZED/);f.state[k]=true;}
+ f.state.uid='other';await assert.rejects(f.run(),/NOT_AUTHORIZED/);
+ assert.deepEqual(f.requests(),[]);
+});
+test('registered video is not re-evaluated or written',async t=>{
+ const f=await fixture(t,{lookup:{kind:'registered',videoId:first}});
+ assert.equal((await f.run()).reason,'ALREADY_REGISTERED');assert.equal(f.requests().length,1);
+});
+test('no metadata means no lyric query',async t=>{
+ const f=await fixture(t,{lookup:{kind:'not_found'}});
+ assert.equal((await f.run()).reason,'NO_VIDEO_METADATA');assert.equal(f.requests().length,1);
+});
+test('review-only discovery can be compared but never selected',async t=>{
+ const f=await fixture(t,{lookup:{kind:'not_found',searchDiagnostics:[{videoId:second,classification:'review'}],reviewMetadata:[video(second)]}});
+ const r=await f.run();assert.equal(r.results[0].searchClass,'review');assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
+ assert.equal(f.requests().length,2);
+});
+test('feature revoked during lookup prevents metadata search',async t=>{
+ const f=await fixture(t,{afterLookup:state=>{state.feature=false;}});
+ await assert.rejects(f.run(),/NOT_AUTHORIZED/);assert.equal(f.requests().length,1);
+});
+test('abort during lookup prevents results and any subsequent search',async t=>{
+ const f=await fixture(t,{afterLookup:(_state,controller)=>controller.abort()});
+ await assert.rejects(f.run(),{name:'AbortError'});assert.equal(f.requests().length,1);
+});
+test('authorization lost during metadata request prevents result publication',async t=>{
+ const f=await fixture(t,{afterSearch:state=>{state.admin=false;}});
+ await assert.rejects(f.run(),/NOT_AUTHORIZED/);assert.equal(f.requests().length,2);
+});
+test('incompatible version never silently becomes a selection',async t=>{
+ const f=await fixture(t,{items:[{...item,albumName:'Example Remix'}]});
+ const r=await f.run();assert.equal(r.state,'hold');assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
+});
+test('entry branches before registration; only isolated page CSP allows precise search endpoint',()=>{
+ const read=name=>fs.readFileSync(require('node:path').join(__dirname,'..',name),'utf8');
+ const access=read('practice-access.js'),start=access.indexOf("if(isolated&&params.has('isolatedEvaluation'))"),end=access.indexOf('let options=[],catalogFailed=false;',start);
+ assert.ok(start>0&&end>start);assert.match(access.slice(start,end),/mountIsolatedEvaluation\([\s\S]*?return;/);
+ assert.match(access,/lyricsTrial:!isolated&&ownerV2&&!!selected/);
+ assert.match(read('practice-isolated.html'),/connect-src https:\/\/mpewcakridmkfwefcilm\.supabase\.co https:\/\/lrclib\.net\/api\/v2\/search;/);
+ assert.doesNotMatch(read('practice-isolated.html').match(/connect-src[^;]+;/)[0],/hwvjkzxjxkxuyhhetbfl|api\/get/);
+});
