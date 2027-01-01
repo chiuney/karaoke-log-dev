@@ -64,10 +64,10 @@ export function auditSyncClockTrace(input){return analyzeClock(input).summary;}
 // Reuse the prescribed first-five-per-third plan; no candidate time or
 // candidate body is accepted. The operator records the returned plan before
 // candidate inspection. This is not cryptographic proof of that chronology.
-export function prepareIndependentSample({reference,videoId,durationSec,captureId}={}){
+export function prepareIndependentSample({reference,videoId,durationSec,captureId,perSection=5}={}){
  if(!identity(videoId)||!id(captureId)||!durationValid(durationSec)||!Array.isArray(reference)||reference.some((r,i)=>!id(r?.lineId)||!finite(r.elapsedMs,0,900000)||(i>0&&r.elapsedMs<reference[i-1].elapsedMs)))throw Error('INVALID_CAPTURE_CONTEXT');
- const sample=planIndependentSample({reference,duration:durationSec});
- return Object.freeze({schema:'prc-sync-sample-plan-v1',videoId,durationSec,captureId,referenceCount:reference.length,
+ const sample=planIndependentSample({reference,duration:durationSec,perSection});
+ return Object.freeze({schema:'prc-sync-sample-plan-v1',videoId,durationSec,captureId,perSection,referenceCount:reference.length,
   sample:Object.freeze(sample.map(r=>Object.freeze({...r})))});
 }
 const unmeasured=(reason,extra={})=>({state:'not_measured',reason,formalMeasurement:false,meanAbsoluteError:null,maxAbsoluteError:null,...extra});
@@ -105,11 +105,11 @@ export function evaluateFormalSyncEvidence({videoId,durationSec,reference,vocalC
  const vocal=checkCapture(vocalCapture,ctx),display=checkCapture(displayCapture,ctx);
  if(!vocal||!display||vocalCapture.sourceKind!==displayCapture.sourceKind)return unmeasured('INDEPENDENT_CAPTURE_UNVERIFIED');
  let expected;
- try{expected=prepareIndependentSample({reference,...ctx,captureId:vocalCapture.captureId});}catch{return unmeasured('INDEPENDENT_SAMPLE_INVALID');}
+ try{expected=prepareIndependentSample({reference,...ctx,captureId:vocalCapture.captureId,perSection:plan?.perSection??5});}catch{return unmeasured('INDEPENDENT_SAMPLE_INVALID');}
  if(plan?.schema!==expected.schema||plan.videoId!==videoId||plan.durationSec!==durationSec||plan.captureId!==expected.captureId||
-   plan.referenceCount!==expected.referenceCount||!Array.isArray(plan.sample)||plan.sample.length!==15||
+   plan.referenceCount!==expected.referenceCount||!Array.isArray(plan.sample)||plan.sample.length!==expected.sample.length||
    expected.sample.some((r,i)=>r.lineId!==plan.sample[i]?.lineId||r.section!==plan.sample[i]?.section||r.vocalStartSec!==plan.sample[i]?.vocalStartSec))return unmeasured('SAMPLE_PLAN_MISMATCH');
- if(!Array.isArray(displayRows)||displayRows.length>15)return unmeasured('DISPLAY_SAMPLE_INVALID');
+ if(!Array.isArray(displayRows)||displayRows.length>expected.sample.length)return unmeasured('DISPLAY_SAMPLE_INVALID');
  const ids=new Set(expected.sample.map(r=>r.lineId)),byId=new Map(),ref=new Map(reference.map(r=>[r.lineId,r]));
  for(const r of displayRows){
   if(!ids.has(r?.lineId)||byId.has(r.lineId)||!['observed','confirmed_missing','unobserved'].includes(r.state))return unmeasured('DISPLAY_SAMPLE_INVALID');
