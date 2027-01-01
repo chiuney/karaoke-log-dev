@@ -1,10 +1,17 @@
 // Formal score calculation from independently supplied observations only.
 // No audio, lyrics, network, UI, or persistent storage.
+const MAX_OBSERVATION_UNCERTAINTY_SEC=0.1;
+// Roundoff only, not a measurement tolerance. With trace media clocks <=3600 s
+// and elapsed clocks <=900000 ms, two full-interval differences and the
+// bounded sum can overshoot the exact 100 ms boundary by <1e-12 s.
+const UNCERTAINTY_ROUNDOFF_SEC=1e-12;
 export function assessSyncMeasurement({rows=[],observationUncertaintySec,independentVocalObservation=false,displayObservation=false,measurementMethodVerified=false,manualCorrectionUsed,perSongPreparationUsed}={}){
  const insufficient=reason=>({state:'not_measured',reason,rows:[],meanAbsoluteError:null,maxAbsoluteError:null,lineMismatchCount:null});
  if(!independentVocalObservation||!displayObservation||!measurementMethodVerified||
-    !Number.isFinite(observationUncertaintySec)||observationUncertaintySec<0||observationUncertaintySec>0.1||
+    !Number.isFinite(observationUncertaintySec)||observationUncertaintySec<0||observationUncertaintySec-MAX_OBSERVATION_UNCERTAINTY_SEC>UNCERTAINTY_ROUNDOFF_SEC||
     typeof manualCorrectionUsed!=='boolean'||typeof perSongPreparationUsed!=='boolean')return insufficient('METHOD_UNVERIFIED');
+ // Normalize an accepted roundoff-only overshoot before scoring or reporting.
+ observationUncertaintySec=Math.min(observationUncertaintySec,MAX_OBSERVATION_UNCERTAINTY_SEC);
  const groups=['early','middle','late'];
  if(!Array.isArray(rows)||rows.length<15||rows.some(r=>!groups.includes(r?.section))||groups.some(section=>rows.filter(r=>r?.section===section).length<5))return insufficient('INVALID_SAMPLE');
  const seen=new Set();

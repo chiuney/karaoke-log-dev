@@ -92,6 +92,10 @@ function bracket(pairs,mediaSec,elapsedMs){
  }
  return null;
 }
+// Full width, not half-width or interpolated residual: two positions anywhere
+// within the same verified uninterrupted interval can differ by up to its
+// entire media/elapsed width. Both captures charge that width independently.
+// Bracketing alone does not verify the underlying event or clock mapping.
 const bracketBound=p=>Math.max(p.mediaEnd-p.mediaStart,(p.elapsedEnd-p.elapsedStart)/1000);
 // Accept only separately verified vocal and display observation packages,
 // which may refer to the same media capture but not to candidate timing data.
@@ -149,6 +153,8 @@ export function evaluateFormalSyncEvidence({videoId,durationSec,reference,vocalC
  }
  // Sum two independently bounded timebase, event, A/V, and bracketing errors.
  // Do not treat bridge receipt spacing as proof of audible/visible accuracy.
+ // Do not round individual components (which could understate the bound).
+ // The scorer normalizes only floating-point overshoot at the 100 ms limit.
  const uncertainty=vocal.bound+display.bound+maxVocalSampling+maxDisplaySampling;
  const result=assessSyncMeasurement({rows,observationUncertaintySec:uncertainty,independentVocalObservation:true,displayObservation:true,measurementMethodVerified:true,manualCorrectionUsed,perSongPreparationUsed});
  return {...result,scope,formalMeasurement:scope==='authorized_recording'&&result.state!=='not_measured',confirmedMissingCount:0,unobservedCount:0,observedCount:rows.length};

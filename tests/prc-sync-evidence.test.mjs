@@ -77,3 +77,67 @@ test('precommitted 18-line evidence evaluates all rows without promoting synthet
  assert.equal(evaluateFormalSyncEvidence({...p,plan:{...p.plan,perSection:5}}).reason,'SAMPLE_PLAN_MISMATCH');
  for(const perSection of [4,7,5.5,167])assert.throws(()=>prepareIndependentSample({reference,videoId,durationSec,captureId:p.vocalCapture.captureId,perSection}));
 });
+
+test('mathematical 100 ms capture and bracket sum is measurable, genuine excess is not',()=>{
+ const p=fixture();
+ // Each capture: 30 ms declared + 20 ms full sampling interval.
+ for(const c of [p.vocalCapture,p.displayCapture])c.uncertainty={clockMappingSec:.02,eventResolutionSec:.005,avSkewSec:.005};
+ const result=evaluateFormalSyncEvidence(p);
+ assert.notEqual(result.state,'not_measured');
+ assert.equal(result.observationUncertaintySec,.1);
+ assert.equal(result.formalMeasurement,false);
+ p.displayCapture.uncertainty.clockMappingSec+=.000001;
+ assert.equal(evaluateFormalSyncEvidence(p).state,'not_measured');
+});
+
+test('opposite relative positions within one bracket retain the full interval uncertainty',()=>{
+ const p=fixture();
+ // Media is close to the far endpoint; elapsed clock is near the other.
+ // The 20 ms bracket is charged in full, never interpolated to zero.
+ Object.assign(p.displayRows[0],{displayStartSec:1.4399,elapsedMs:1420.1});
+ const result=evaluateFormalSyncEvidence(p);
+ assert.equal(result.state,'inconclusive');
+ assert.ok(result.observationUncertaintySec>=.07-1e-12);
+ assert.ok(result.maxDisplayLag+result.observationUncertaintySec>.5);
+ assert.equal(result.formalMeasurement,false);
+ // Move elapsed just outside that bracket; no independent correspondence.
+ p.displayRows[0].elapsedMs=1419.9;
+ assert.equal(evaluateFormalSyncEvidence(p).reason,'DISPLAY_CLOCK_NOT_BRACKETED');
+});
+
+test('opposite relative vocal positions are also charged the full bracket',()=>{
+ const p=fixture();
+ p.reference=p.reference.map((r,i)=>i===0?{...r,vocalStartSec:1.0199,elapsedMs:1000.1}:r);
+ p.plan=prepareIndependentSample({reference:p.reference,videoId,durationSec,captureId:p.vocalCapture.captureId});
+ const result=evaluateFormalSyncEvidence(p);
+ assert.equal(result.state,'pass');
+ assert.ok(result.observationUncertaintySec>=.07-1e-12);
+ assert.equal(result.formalMeasurement,false);
+ p.reference[0].elapsedMs=999.9;
+ assert.equal(evaluateFormalSyncEvidence(p).reason,'VOCAL_CLOCK_NOT_BRACKETED');
+});
+
+test('100 ms boundary also holds near the maximum supported media timestamp',()=>{
+ const p=fixture(),durationSec=3600;
+ p.durationSec=durationSec;
+ p.reference=Array.from({length:18},(_,i)=>({lineId:'synthetic-'+i,text:'synthetic phrase '+i,
+  vocalStartSec:[100,1400,3590][Math.floor(i/6)]+i%6,elapsedMs:(i+1)*1000}));
+ const buildTrace=offset=>{
+  const samples=p.reference.flatMap(r=>[-10,10].map(delta=>({elapsedMs:r.elapsedMs+delta,
+   mediaSec:r.vocalStartSec+offset+delta/1000,durationSec,state:1,rate:1,discontinuity:false})));
+  samples.forEach((s,i)=>s.gapMs=i?s.elapsedMs-samples[i-1].elapsedMs:null);
+  return {...trace(),durationSec,samples};
+ };
+ const uncertainty={clockMappingSec:.02,eventResolutionSec:.005,avSkewSec:.005};
+ p.vocalCapture={...p.vocalCapture,trace:buildTrace(0),uncertainty:{...uncertainty}};
+ p.displayCapture={...p.displayCapture,trace:buildTrace(.1),uncertainty:{...uncertainty}};
+ p.plan=prepareIndependentSample({reference:p.reference,videoId,durationSec,captureId:p.vocalCapture.captureId});
+ p.displayRows=p.plan.sample.map(r=>({lineId:r.lineId,state:'observed',displayStartSec:r.vocalStartSec+.1,
+  elapsedMs:p.reference.find(ref=>ref.lineId===r.lineId).elapsedMs,lineMatched:true}));
+ const result=evaluateFormalSyncEvidence(p);
+ assert.notEqual(result.state,'not_measured');
+ assert.equal(result.observationUncertaintySec,.1);
+ assert.equal(result.formalMeasurement,false);
+ p.displayCapture.uncertainty.avSkewSec+=.000000001;
+ assert.equal(evaluateFormalSyncEvidence(p).state,'not_measured');
+});

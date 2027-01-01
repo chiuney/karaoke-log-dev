@@ -36,3 +36,14 @@ test('v0.2 accepts additional independently observed lines',()=>{
  assert.equal(result.state,'pass');
  assert.ok(Math.abs(result.meanAbsoluteError-0.2)<1e-9);
 });
+
+test('100 ms uncertainty accepts only floating-point boundary noise, not genuine excess',()=>{
+ for(const uncertainty of [.099999999999,.1,.1+.1*Number.EPSILON,.1+5e-13]){
+  const result=assessSyncMeasurement({...options,observationUncertaintySec:uncertainty});
+  assert.notEqual(result.state,'not_measured');
+  assert.equal(result.observationUncertaintySec,Math.min(uncertainty,.1));
+ }
+ for(const uncertainty of [.1+2e-12,.100000001,.1001,.101,-Number.EPSILON,NaN,Infinity]){
+  assert.equal(assessSyncMeasurement({...options,observationUncertaintySec:uncertainty}).state,'not_measured');
+ }
+});
