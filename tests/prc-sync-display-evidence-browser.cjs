@@ -41,7 +41,7 @@ window.run=async()=>{
  // Inspect actual DOM state and layout in the browser at each modeled clock
  // tick, rather than calling the selection algorithm or using LRC time for
  // displayed onset. A virtual tick is NOT real elapsed display/paint latency.
- for(ms=0;ms<=durationSec*1000;ms+=50){
+ for(ms=0;ms<=durationSec*1000;ms+=25){
   const sec=ms/1000;clock.add({videoId,duration:durationSec,time:sec,state:1,rate:1});
   flow.update({videoId,duration:durationSec,time:sec});
   const active=host.querySelectorAll('.prc-lyrics-line[aria-current="true"]');
@@ -53,7 +53,7 @@ window.run=async()=>{
   if(!captured.has(lineId))captured.set(lineId,{lineId,state:'observed',displayStartSec:sec,elapsedMs:ms,lineMatched:true});
  }
  clock.stop('player_ended');const t=clock.exportTrace();
- const uncertainty={clockMappingSec:0,eventResolutionSec:.05,avSkewSec:0};
+ const uncertainty={clockMappingSec:0,eventResolutionSec:.025,avSkewSec:0};
  const shared={sourceKind:'synthetic',sourceAuthorized:true,independentObservation:true,methodVerified:true,clockMappingVerified:true,trace:t,uncertainty};
  const result=evaluateFormalSyncEvidence({videoId,durationSec,reference,plan,planCommittedBeforeCandidateReview:true,
  vocalCapture:{...shared,captureId:'fixture-vocal',referenceComplete:true},displayCapture:{...shared,captureId:'fixture-display',completeDisplayReviewed:true},
@@ -93,7 +93,7 @@ window.run=async()=>{
   await page.goto(base);await page.waitForFunction(()=>typeof window.run==='function');
   const result=await page.evaluate(()=>window.run());
   assert.deepEqual(result.calls,['search',71]);assert.equal(result.clockRecovery,true);assert.equal(result.transportSnapshots,9);assert.equal(result.observedCount,15);assert.equal(result.state,'pass');
-  assert.equal(result.scope,'synthetic');assert.equal(result.formalMeasurement,false);assert.ok(result.mae+result.uncertainty<=.5);assert.ok(result.max+result.uncertainty<=1);
+  assert.equal(result.scope,'synthetic');assert.equal(result.formalMeasurement,false);assert.ok(result.mae+result.uncertainty<=.3);assert.ok(result.max+result.uncertainty<=.7);
   assert.equal(result.remaining,0);assert.deepEqual(external,[]);
   console.log('PRC synthetic browser display evidence: '+JSON.stringify(result)+' external requests 0');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
