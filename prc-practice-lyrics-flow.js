@@ -11,7 +11,7 @@ const matching=(a,b)=>name(a)&&name(b)&&normalize(a)===normalize(b);
 const near=(m,duration)=>Math.abs(m.duration-duration)<=2;
 // Only an eligible, selected video can start this flow. Rights policy is
 // fail-closed; even a search is forbidden until application access is explicitly authorized.
-export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artistName,videoId,getVideoMetadata,verifiedChannels=[],reviewedVideoEvidence=[],reviewedAliases=[],allowed,rightsApproved=()=>false,provider,automatic=false,onSection,onSeekPhrase=null,canSeekPhrase=()=>false,onReference=()=>{}}={}){
+export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artistName,videoId,getVideoMetadata,verifiedChannels=[],reviewedVideoEvidence=[],reviewedAliases=[],releaseHints=[],allowed,rightsApproved=()=>false,provider,automatic=false,onSection,onSeekPhrase=null,canSeekPhrase=()=>false,onReference=()=>{}}={}){
  if(!host?.ownerDocument||typeof allowed!=="function"||typeof rightsApproved!=="function"||typeof onSection!=="function")throw Error("INVALID_LYRICS_FLOW");
  const doc=host.ownerDocument,section=doc.createElement("section"),heading=doc.createElement("h3"),status=doc.createElement("p"),choices=doc.createElement("div"),display=doc.createElement("div");
  section.className="prc-v16-lyrics-flow";heading.textContent="歌詞";status.className="prc-simple-status";status.setAttribute("role","status");choices.className="prc-lyrics-choices";
@@ -208,7 +208,7 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
   if(!cachedSearch||!last||cachedSearch.requestGeneration!==generation)return;
   const {detail,items,requestGeneration}=cachedSearch;
   decisionResult=selectWithContext({context:{videoId,generation:requestGeneration,duration:last.duration,trackName,artistName},
-   response:detail?{state:detail.metadataFailed?"failed":"ok",generation:requestGeneration,videoId:detail.id,video:detail}:null,verifiedChannels,reviewedVideoEvidence,reviewedAliases,items,verifiedRecords:[...verifiedRecords.values()],retainFarForManual:true});
+   response:detail?{state:detail.metadataFailed?"failed":"ok",generation:requestGeneration,videoId:detail.id,video:detail}:null,verifiedChannels,reviewedVideoEvidence,reviewedAliases,releaseHints,items,verifiedRecords:[...verifiedRecords.values()],retainFarForManual:true});
   if(invalidFetchedSync.size){
    decisionResult={...decisionResult,candidates:decisionResult.candidates.map(c=>invalidFetchedSync.has(c.id)?{...c,autoEligible:false,classification:"needs_review",reviewReason:"INVALID_FETCHED_SYNC"}:c)};
    if(invalidFetchedSync.has(decisionResult.selectedId))decisionResult={...decisionResult,state:"needs_review",selectedId:null,confidence:"uncertain",reason:"INVALID_FETCHED_SYNC"};
