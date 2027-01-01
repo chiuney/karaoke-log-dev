@@ -106,3 +106,52 @@ test('similar candidates remain individual choices until selected records establ
  assert.deepEqual(f.calls,['search',1,2]);assert.deepEqual(f.flow.getDecision().decision.candidates[0].duplicateIds,[1,2]);
  f.flow.update({time:3,duration:200,videoId:'zzzzzzzzzzz'});assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1,2]);
 });
+
+// When the bridge is temporarily unqualified, the chosen response must wait
+// for the same clock rather than losing initial auto selection or re-fetching.
+function deferredChoiceFixture(){
+ const host=doc.createElement('main'),calls=[],refs=[];let release,requestSignal,allowed=true;
+ const m=meta(1,200),value={...m,plain:'synthetic only',rows:[{timeMs:1000,lines:['A']},{timeMs:2000,lines:['B']}]};
+ const flow=mountPracticeLyricsFlow({host,videoId,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>allowed,automatic:true,onSection:()=>true,onReference:id=>refs.push(id),verifiedChannels,
+  getVideoMetadata:async()=>({...video,contentDetails:{duration:'PT3M20S'}}),provider:{search:async()=>{calls.push('search');return [m];},getById:(id,{signal})=>{calls.push(id);requestSignal=signal;return new Promise(r=>release=r);}}});
+ return {host,flow,calls,refs,revoke(){allowed=false},release:()=>release(value),aborted:()=>requestSignal.aborted};
+}
+const clock=(time,duration=200,id=videoId)=>({videoId:id,time,duration,state:1,rate:1,allowed:true});
+test('selected auto body waits for recovered identical clock with no repeat GET or manual input',async()=>{
+ const f=deferredChoiceFixture();f.flow.update(clock(0));await idle();
+ assert.deepEqual(f.calls,['search',1]);f.flow.update(null);f.release();await idle();
+ assert.equal(f.flow.getDecision().selectionState,'waiting_clock');assert.equal(f.flow.getDecision().selectedId,null);assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ f.flow.update(clock(2.2));assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
+ assert.equal(flatten(f.host).find(x=>x.attrs['aria-current']==='true')?.textContent,'B');
+ f.flow.update(null);assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ f.flow.update(clock(1.2));assert.equal(flatten(f.host).find(x=>x.attrs['aria-current']==='true')?.textContent,'A');
+ assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+});
+test('a changed duration invalidates in-flight auto selection even if original duration returns',async()=>{
+ const f=deferredChoiceFixture();f.flow.update(clock(0));await idle();f.flow.update(clock(0,203));
+ assert.equal(f.aborted(),true);f.flow.update(clock(1));f.release();await idle();
+ assert.equal(f.flow.getDecision().selectedId,null);assert.equal(f.flow.getDecision().selectionState,'needs_review');assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+});
+test('a deferred selected body is discarded on changed duration, wrong video, revoked access or destroy',async()=>{
+ for(const invalidate of [f=>f.flow.update(clock(2,203)),f=>f.flow.update(clock(2,200,'zzzzzzzzzzz')),f=>{f.revoke();f.flow.update(clock(2));},f=>f.flow.destroy()]){
+  const f=deferredChoiceFixture();f.flow.update(clock(0));await idle();f.flow.update(null);f.release();await idle();
+  assert.equal(f.flow.getDecision().selectionState,'waiting_clock');invalidate(f);
+  f.flow.update(clock(2));await idle();assert.equal(f.flow.getDecision().selectedId,null);assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+  assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+ }
+});
+test('out-of-range, denied and oversized clocks never start selection or apply a waiting body',async()=>{
+ const f=deferredChoiceFixture();for(const s of [clock(-1),clock(201),clock(0,3601),{...clock(0),allowed:false}])f.flow.update(s);
+ await idle();assert.deepEqual(f.calls,[]);
+ f.flow.update(clock(0));await idle();f.flow.update(clock(-1));f.release();await idle();
+ assert.equal(f.flow.getDecision().selectedId,null);assert.equal(f.flow.getDecision().selectionState,'waiting_clock');
+ f.flow.update(clock(1.1));assert.equal(f.flow.getDecision().selectedId,1);assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+});
+test('failed manual change from automatic selection preserves origin and duration invalidation',async()=>{
+ const f=fixture([meta(1,200),meta(2,220)],{metadata:{...video,contentDetails:{duration:'PT3M20S'}},fail:new Set([2])});
+ f.flow.update(clock(1.2));await idle();assert.equal(f.flow.getDecision().selectionState,'auto_provisional');
+ btn(f.host,'歌詞を変更').click();btn(f.host,'Album 2').click();await idle();
+ assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
+ f.flow.update(clock(1.2,203));assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1,2]);
+ f.flow.destroy();
+});

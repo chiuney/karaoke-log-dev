@@ -55,7 +55,7 @@ async function run(){
  const browser=await ({chromium,webkit}[engine]).launch({headless:true,...(process.env.PRC_BROWSER_PATH?{executablePath:process.env.PRC_BROWSER_PATH}:{}),args:engine==="chromium"?["--no-sandbox"]:[]});
  try{
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"});
-  const denied=[],lookup=[],catalogCalls=[],pageErrors=[],lyricCalls=[];let bridgeLoads=0,apiLoads=0;
+  const denied=[],lookup=[],confirmCalls=[],catalogCalls=[],pageErrors=[],lyricCalls=[];let bridgeLoads=0,apiLoads=0,newlyRegistered=false;
   await context.addInitScript(setupFixture,{isolation,video});
   await context.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url()),p=u.pathname;
@@ -97,14 +97,32 @@ async function run(){
    if(req.url()===isolation+"/functions/v1/"+(production?"prc-shared-video":"prc-shared-video-test")){
     const headers={"access-control-allow-origin":"https://chiuney.github.io","access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"POST,OPTIONS"};
     if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const body=req.postDataJSON();lookup.push(body.recordId);assert.equal(body.action,"lookup");assert.ok([record,secondRecord].includes(body.recordId));
-    return route.fulfill({contentType:"application/json",headers,body:JSON.stringify({kind:"registered",videoId:video})});
+    const body=req.postDataJSON();assert.ok([record,secondRecord].includes(body.recordId));
+    if(body.action==="confirm"){
+     assert.ok(production&&!newlyRegistered&&body.recordId===record&&body.videoId===video);
+     confirmCalls.push(body.recordId);newlyRegistered=true;
+     return route.fulfill({contentType:"application/json",headers,body:JSON.stringify({kind:"registered",videoId:video})});
+    }
+    assert.equal(body.action,"lookup");lookup.push(body.recordId);
+    const result=production&&body.recordId===record&&!newlyRegistered?{kind:"candidate",videoId:video,candidateIds:[video]}:{kind:"registered",videoId:video};
+    return route.fulfill({contentType:"application/json",headers,body:JSON.stringify(result)});
    }
    if(u.origin==="https://www.youtube.com"&&p==="/embed/"+video)return route.fulfill({contentType:"text/html",body:"<html><body>synthetic native player</body></html>"});
    denied.push(req.url());return route.abort();
   });
   const page=await context.newPage();page.on("pageerror",e=>pageErrors.push(e.message));
   await page.goto(entry);
+  if(production){
+   // New registration through actual access, picker, video client, and real
+   // HTML/CSP: no lyric query or registered practice until explicit video
+   // registration. Metadata remains disabled in this production-like fixture.
+   const confirm=page.locator("[data-video-confirm]");await confirm.waitFor();
+   await page.waitForFunction(()=>!document.querySelector("[data-video-confirm]").disabled);
+   assert.equal(await page.locator(".prc-session-panel").count(),0);
+   assert.deepEqual(lyricCalls,[]);assert.deepEqual(lookup,[record]);assert.deepEqual(confirmCalls,[]);
+   await confirm.click();await page.getByText("動画を登録しました。").waitFor();
+   assert.deepEqual(confirmCalls,[record]);
+  }
   await page.locator(".prc-session-panel").waitFor({state:"attached"});
   await page.locator("iframe[src*=\"practice-youtube-bridge-v5.html\"]").waitFor({state:"attached"});
   let frame=await page.locator("iframe[src*=\"practice-youtube-bridge-v5.html\"]").elementHandle().then(h=>h.contentFrame());assert.ok(frame);await frame.waitForURL(url=>url.origin===bridgeOrigin&&url.pathname===bridgePath);
@@ -136,6 +154,7 @@ async function run(){
   if(production){
    await page.locator(".prc-lyric-choice").first().waitFor();
    assert.equal(await page.locator(".prc-lyrics-line").count(),0);
+   assert.deepEqual(lyricCalls,["/api/v2/search"]); // no auto GET without approved recording evidence
    await page.locator(".prc-lyric-choice").first().click();
    await page.locator(".prc-lyrics-line").first().waitFor();
    await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
@@ -211,8 +230,9 @@ async function run(){
   }
   await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));assert.equal(await page.locator("iframe").count(),0);
   assert.deepEqual(pageErrors,[]);assert.deepEqual(denied,[]);assert.equal(apiLoads,bridgeLoads);
+  assert.deepEqual(confirmCalls,production?[record]:[]);
   await context.close();
-  console.log("PRC integrated browser ("+engine+"): real HTML/CSP and bridge, synthetic YT API and RPC, 3 viewports, external requests 0: PASS");
+  console.log("PRC integrated browser ("+engine+"): real HTML/CSP and bridge, synthetic YT API and RPC, 3 viewports, new registration "+(production?"1, unverified lyrics held":"not applicable")+", external requests 0: PASS");
  }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
