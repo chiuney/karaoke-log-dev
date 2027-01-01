@@ -1,6 +1,6 @@
 import {evaluateBeforeRegistration,evaluateIsolatedSyncCandidates} from "./prc-video-context.js?v=prc-unified-v5";
 // Mounted-session only. No persistence, no lyric body retrieval, no new authorization.
-export function createRegistrationEvaluation({trackName,artistName,provider,allowed,rightsApproved,signal,verifiedChannels=[],reviewedVideoEvidence=[],isolatedTrialAllowed=()=>false}){
+export function createRegistrationEvaluation({trackName,artistName,provider,allowed,rightsApproved,signal,verifiedChannels=[],reviewedVideoEvidence=[],releaseHints=[],isolatedTrialAllowed=()=>false}){
  let pending=null;
  const active=()=>!signal?.aborted&&allowed()===true&&rightsApproved()===true;
  async function search(){
@@ -16,7 +16,7 @@ export function createRegistrationEvaluation({trackName,artistName,provider,allo
   const matches=[];
   for(const video of videos){
    const context={videoId:video.id,generation:1,trackName,artistName};
-   const result=evaluateBeforeRegistration({context,response:{state:"ok",generation:1,videoId:video.id,video},items,verifiedChannels,reviewedVideoEvidence});
+   const result=evaluateBeforeRegistration({context,response:{state:"ok",generation:1,videoId:video.id,video},items,verifiedChannels,reviewedVideoEvidence,releaseHints});
    if(result.candidates.some(c=>c.recordingApproaches?.A===true||c.recordingApproaches?.B===true))matches.push(video.id);
   }
   return active()&&matches.length===1?matches[0]:null;
