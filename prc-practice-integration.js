@@ -9,7 +9,7 @@ import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-unifi
 // Isolated candidate or server-confirmed production owner trial.
 // Lyrics access is limited by the caller’s owner-trial policy; no claim of third-party rights. Transport is a direct user action.
 export function mountRegisteredPractice({card,preview,videoId,trackName,artistName,allowed,signal,restoreNative,
- contentControlAllowed=()=>false,rightsApproved=()=>false,lyricsProvider,getVideoMetadata,storage,ownerTrial=false}={}){
+ contentControlAllowed=()=>false,rightsApproved=()=>false,lyricsProvider,getVideoMetadata,releaseHints=[],reviewedVideoEvidence=[],verifiedChannels=[],storage,ownerTrial=false}={}){
  if(!card?.ownerDocument||!preview||typeof allowed!=="function"||typeof restoreNative!=="function"||!signal||signal.aborted||allowed()!==true)return null;
  const doc=card.ownerDocument,frame=createPracticeBridgeFrame(doc),host=doc.createElement("div"),fallback=doc.createElement("button"),connectionNote=doc.createElement("p");
  host.className="prc-session-host";fallback.type="button";fallback.className="prc-session-button prc-session-fallback";fallback.textContent="標準プレーヤーに戻す";
@@ -48,7 +48,7 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
   session=createYoutubePracticeSession({player:bridge.player,videoId,allowed:active,visible:()=>!doc.hidden,contentControlAllowed:control,sampledBridge:!!trial});
   card.append(host);connectionStatus("FRAME_LOADING");
   panel=mountPracticePanel({host,session,allowed:active,controlAllowed:control,onRangeEdit:()=>lyrics?.clearSelection(),uiActions:trial?{playbackReady:()=>bridge.canTransport(),togglePlayback:()=>{try{bridge.transport();session.noteResume();diag('transport',{result:'allowed'});}catch(e){diag('transport',{result:'error'});throw e;}}}:{togglePlayback:()=>session.togglePlayback()}});
-  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,settingsHost:panel.lyricsSettingsHost,trackName,artistName,videoId,getVideoMetadata,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),canSeekPhrase:()=>panel.canSeek(),onSeekPhrase:({timeMs})=>panel.seekPhrase(timeMs/1000),onReference:id=>{selectedLyricId=id;}});
+  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,settingsHost:panel.lyricsSettingsHost,trackName,artistName,videoId,getVideoMetadata,releaseHints,reviewedVideoEvidence,verifiedChannels,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),canSeekPhrase:()=>panel.canSeek(),onSeekPhrase:({timeMs})=>panel.seekPhrase(timeMs/1000),onReference:id=>{selectedLyricId=id;}});
   // v1.5 does not expose saved practice settings or ranges. Existing stored data is retained.
   // Automatic error fallback remains in close(true, reason); no normal manual switch.
   host.append(connectionNote);
