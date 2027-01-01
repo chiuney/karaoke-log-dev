@@ -86,7 +86,7 @@ test('obsolete metadata after destroy never triggers search or lyric fetch',asyn
 });
 
 
-test('validated auto candidate fetches once; invalid fetched rows stay unselected without retry',async()=>{
+test('validated auto candidate fetches once; invalid fetched rows retain plain lyrics without retry',async()=>{
  const metadata={...video,contentDetails:{duration:'PT3M20S'}};
  const f=fixture([meta(1,200)],{metadata});f.flow.update({time:1.2,duration:200,videoId});await idle();
  assert.deepEqual(f.calls,['search',1]);assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
@@ -94,7 +94,7 @@ test('validated auto candidate fetches once; invalid fetched rows stay unselecte
  f.flow.update({time:2,duration:203,videoId});assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1]);
  const bad=fixture([meta(1,200)],{metadata,recordOverride:{rows:[{timeMs:1000,lines:['架空行 A']}]}});
  bad.flow.update({time:1,duration:200,videoId});await idle();
- assert.deepEqual(bad.calls,['search',1]);assert.equal(bad.flow.getDecision().selectedId,null);assert.equal(bad.flow.getDecision().selectionState,'needs_review');assert.equal(bad.flow.getDecision().decision.selectedId,null);assert.equal(bad.flow.getDecision().decision.candidates[0].reviewReason,'INVALID_FETCHED_SYNC');
+ assert.deepEqual(bad.calls,['search',1]);assert.equal(bad.flow.getDecision().selectedId,1);assert.equal(bad.flow.getDecision().syncState,'none');assert.ok(flatten(bad.host).some(x=>x.textContent==='架空テスト行 1'));assert.ok(!flatten(bad.host).some(x=>x.attrs['aria-current']==='true'));assert.equal(bad.flow.getDecision().selectionState,'needs_review');assert.equal(bad.flow.getDecision().decision.selectedId,null);assert.equal(bad.flow.getDecision().decision.candidates[0].reviewReason,'INVALID_FETCHED_SYNC');
  bad.flow.update({time:2,duration:200,videoId});await idle();assert.deepEqual(bad.calls,['search',1]);
 });
 test('similar candidates remain individual choices until selected records establish same rows',async()=>{
