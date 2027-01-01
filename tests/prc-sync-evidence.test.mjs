@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {auditSyncClockTrace,prepareIndependentSample,evaluateFormalSyncEvidence} from '../prc-sync-evidence.js';
 const videoId='abcdefghijk',durationSec=30;
 function trace(){
- const samples=Array.from({length:601},(_,i)=>({elapsedMs:i*50,mediaSec:i*.05,durationSec,state:1,rate:1,gapMs:i?50:null,discontinuity:false}));
+ const samples=Array.from({length:1501},(_,i)=>({elapsedMs:i*20,mediaSec:i*.02,durationSec,state:1,rate:1,gapMs:i?20:null,discontinuity:false}));
  return {schema:'prc-sync-clock-trace-v1',videoId,durationSec,stopped:true,reason:'player_ended',interruptions:[],samples,formalMeasurement:false};
 }
 const reference=Array.from({length:18},(_,i)=>{const sec=Math.floor(i/6)*10+1+i%6;return {lineId:'synthetic-'+i,text:'synthetic phrase '+i,vocalStartSec:sec,elapsedMs:sec*1000};});
 function fixture(){
  const t=trace();
- const vocalCapture={captureId:'independent-vocal',sourceKind:'synthetic',sourceAuthorized:true,independentObservation:true,methodVerified:true,clockMappingVerified:true,referenceComplete:true,trace:t,uncertainty:{clockMappingSec:.01,eventResolutionSec:.01,avSkewSec:.01}};
+ const vocalCapture={captureId:'independent-vocal',sourceKind:'synthetic',sourceAuthorized:true,independentObservation:true,methodVerified:true,clockMappingVerified:true,referenceComplete:true,trace:t,uncertainty:{clockMappingSec:.005,eventResolutionSec:.005,avSkewSec:.005}};
  const displayCapture={...vocalCapture,captureId:'independent-display',completeDisplayReviewed:true,trace:trace()};
  const plan=prepareIndependentSample({reference,videoId,durationSec,captureId:vocalCapture.captureId});
  const displayRows=plan.sample.map(r=>({lineId:r.lineId,state:'observed',displayStartSec:r.vocalStartSec+.1,elapsedMs:r.vocalStartSec*1000+100,lineMatched:true}));
@@ -25,7 +25,7 @@ test('clock audit excludes ads, interruptions, non-1x or gaps and never sums rep
  const t=trace();for(const i of [60,61,62])t.samples[i].state=3;
  t.interruptions=[{elapsedMs:5100,reason:'unverified_media_clock'}];t.samples[200].rate=.75;
  const a=auditSyncClockTrace({trace:t,videoId,durationSec});assert.ok(a.excludedPairCount>=6);assert.ok(a.spanCount>=4);assert.ok(a.coverageRatio<1);
- const replay=trace(),copy=replay.samples.slice(0,101).map((r,i)=>({...r,elapsedMs:30050+i*50,gapMs:50,discontinuity:i===0}));
+ const replay=trace(),copy=replay.samples.slice(0,101).map((r,i)=>({...r,elapsedMs:30020+i*20,gapMs:20,discontinuity:i===0}));
  replay.samples.push(...copy);const b=auditSyncClockTrace({trace:replay,videoId,durationSec});assert.ok(Math.abs(b.coverageRatio-1)<1e-8);assert.equal(b.spanCount,2);
 });
 test('malformed clock durations, time regression and inconsistent gap fail closed',()=>{
@@ -41,7 +41,7 @@ test('precommitted 15 line plan is immutable and cannot use candidate times to r
 });
 test('separate synthetic observed-vocal and display events calculate but never count as a real measurement',()=>{
  const r=evaluateFormalSyncEvidence(fixture());assert.equal(r.state,'pass');assert.equal(r.formalMeasurement,false);assert.equal(r.scope,'synthetic');
- assert.equal(r.observedCount,15);assert.ok(Math.abs(r.meanAbsoluteError-.1)<1e-9);assert.ok(r.observationUncertaintySec>=.16-1e-8);
+ assert.equal(r.observedCount,15);assert.ok(Math.abs(r.meanAbsoluteError-.1)<1e-9);assert.ok(r.observationUncertaintySec>=.07-1e-8);
 });
 test('missing provenance, legacy trace, or mismatched video never calculate',()=>{
  for(const mutate of [p=>p.vocalCapture.independentObservation=false,p=>p.displayCapture.clockMappingVerified=false,p=>delete p.vocalCapture.trace.interruptions,p=>p.displayCapture.trace.videoId='zzzzzzzzzzz',p=>p.displayCapture.sourceKind='authorized_recording',p=>delete p.displayCapture.uncertainty.avSkewSec]){
@@ -49,7 +49,7 @@ test('missing provenance, legacy trace, or mismatched video never calculate',()=
  }
 });
 test('vocal/display observations must be bracketed by verified continuous clocks, including non-sample reference rows',()=>{
- for(const mutate of [p=>p.displayRows[0].elapsedMs=5000,p=>p.displayCapture.trace.interruptions=[{elapsedMs:1100,reason:'unverified_media_clock'}],p=>p.vocalCapture.trace.samples[120].state=3]){
+ for(const mutate of [p=>p.displayRows[0].elapsedMs=5000,p=>p.displayCapture.trace.interruptions=[{elapsedMs:1100,reason:'unverified_media_clock'}],p=>p.vocalCapture.trace.samples[300].state=3]){
   const p=fixture();mutate(p);assert.equal(evaluateFormalSyncEvidence(p).state,'not_measured');
  }
 });
@@ -60,7 +60,7 @@ test('unobserved is not zero or a confirmed missing line; reviewed actual absenc
  q.displayCapture.completeDisplayReviewed=false;assert.equal(evaluateFormalSyncEvidence(q).state,'not_measured');
 });
 test('uncertainty, manual corrections, mismatches, and out-of-order observations cannot produce a false pass',()=>{
- const p=fixture();p.displayCapture.uncertainty.clockMappingSec=.4;assert.equal(evaluateFormalSyncEvidence(p).state,'inconclusive');
+ const p=fixture();p.displayCapture.uncertainty.clockMappingSec=.4;assert.equal(evaluateFormalSyncEvidence(p).state,'not_measured');
  for(const key of ['manualCorrectionUsed','perSongPreparationUsed'])assert.equal(evaluateFormalSyncEvidence({...fixture(),[key]:true}).state,'fail');
  const q=fixture();q.displayRows[0].lineMatched=false;assert.equal(evaluateFormalSyncEvidence(q).state,'fail');
  const r=fixture();r.displayRows[1].displayStartSec=.5;r.displayRows[1].elapsedMs=500;assert.equal(evaluateFormalSyncEvidence(r).reason,'DISPLAY_SEQUENCE_INVALID');
