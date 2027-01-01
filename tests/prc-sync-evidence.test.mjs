@@ -65,3 +65,15 @@ test('uncertainty, manual corrections, mismatches, and out-of-order observations
  const q=fixture();q.displayRows[0].lineMatched=false;assert.equal(evaluateFormalSyncEvidence(q).state,'fail');
  const r=fixture();r.displayRows[1].displayStartSec=.5;r.displayRows[1].elapsedMs=500;assert.equal(evaluateFormalSyncEvidence(r).reason,'DISPLAY_SEQUENCE_INVALID');
 });
+
+test('precommitted 18-line evidence evaluates all rows without promoting synthetic evidence',()=>{
+ const p=fixture();
+ p.plan=prepareIndependentSample({reference,videoId,durationSec,captureId:p.vocalCapture.captureId,perSection:6});
+ p.displayRows=p.plan.sample.map(r=>({lineId:r.lineId,state:'observed',displayStartSec:r.vocalStartSec+.1,elapsedMs:r.vocalStartSec*1000+100,lineMatched:true}));
+ assert.equal(p.plan.sample.length,18);
+ const result=evaluateFormalSyncEvidence(p);
+ assert.equal(result.state,'pass');assert.equal(result.observedCount,18);assert.equal(result.formalMeasurement,false);
+ assert.equal(evaluateFormalSyncEvidence({...p,displayRows:p.displayRows.slice(0,15)}).state,'not_measured');
+ assert.equal(evaluateFormalSyncEvidence({...p,plan:{...p.plan,perSection:5}}).reason,'SAMPLE_PLAN_MISMATCH');
+ for(const perSection of [4,7,5.5,167])assert.throws(()=>prepareIndependentSample({reference,videoId,durationSec,captureId:p.vocalCapture.captureId,perSection}));
+});
