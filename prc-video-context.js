@@ -193,7 +193,7 @@ export function evaluate(rows){
  * retrieval. The trusted caller supplies actual player duration and usable-row
  * evidence separately; API duration alone is only an advisory lead.
  */
-export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[]}={}){
+export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],releaseHints=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[]}={}){
  const empty=(state,reason)=>({state,reason,selectedId:null,productSelectionAllowed:false,candidates:[],excluded:[]});
  if([isolated,authorized,rightsApproved,quotaAvailable,newRegistration].some(v=>v!==true))return empty('blocked','ISOLATION_OR_AUTHORIZATION_UNCONFIRMED');
  if(!context||!validId(context.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1||!norm(context.trackName)||!norm(context.artistName))return empty('hold','INVALID_CONTEXT');
@@ -221,7 +221,7 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  if(video.recordingDeclarations?.conflict===true||(declaredArtist&&declaredArtist!==artist)||knownKinds.length>1||title.formats.length>1||(kinds.has(expectedKind)&&knownKinds.some(k=>k!==expectedKind)))return empty('excluded','CONFLICTING_VIDEO_EVIDENCE');
  const kind=knownKinds[0]||null;
  // Existing selector owns matching, duration bands, schema validation and version hints.
- const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items});
+ const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items,releaseHints});
  if(['INVALID_SEARCH','INVALID_CONTEXT'].includes(base.reason))return empty('hold',base.reason);
  // A complete search is required for product selection, not for comparing returned leads.
  // Malformed or conflicting metadata remains blocked even in isolation.
