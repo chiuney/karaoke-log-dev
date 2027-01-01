@@ -111,7 +111,7 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
    else if(usable)invalidFetchedSync.delete(meta.id);
    if(auto&&!usable&&!plain){pendingChoice=null;selectionState="needs_review";status.textContent="同期に使える歌詞を確認できませんでした。";renderActions();return;}
    if(!usable&&!plain)throw Error("LYRIC_METADATA_MISMATCH");
-   pendingChoice=null;record=usable?value:{...value,rows:null};selectionState=auto?(usable?"auto_provisional":"needs_review"):"manual";autoDuration=auto&&usable?expectedDuration:null;
+   pendingChoice=null;record=usable?value:{...value,rows:null};selectionState=auto?(usable?"auto_provisional":"needs_review"):"manual";autoDuration=auto?expectedDuration:null;
    if(usable){
     // Reuse only already selected and validated records, in the mounted
     // authorized session. Do not retrieve any unselected candidate body.
