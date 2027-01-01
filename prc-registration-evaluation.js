@@ -29,7 +29,7 @@ export function createRegistrationEvaluation({trackName,artistName,provider,allo
   if(!permitted())return [];
   const results=videos.map(video=>evaluateIsolatedSyncCandidates({
    context:{videoId:video.id,generation:1,trackName,artistName,duration:playerDurations[video.id]},
-   response:{state:"ok",generation:1,videoId:video.id,video},items,verifiedChannels,reviewedVideoEvidence,
+   response:{state:"ok",generation:1,videoId:video.id,video},items,verifiedChannels,reviewedVideoEvidence,releaseHints,
    isolated:true,authorized:true,rightsApproved:true,quotaAvailable,newRegistration,expectedKind,
    playerDurationVerified:Object.hasOwn(playerDurations,video.id),usableSyncedIds:usableSyncedIdsByVideo[video.id]??[]
   }));
