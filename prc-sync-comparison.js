@@ -20,10 +20,11 @@ function checkedReference(reference,duration){
 }
 // Freeze the first five independently observed sung lines in each time third,
 // before opening or inspecting any candidate's timings. A short third is a blocker.
-export function planIndependentSample({reference,duration}={}){
+export function planIndependentSample({reference,duration,perSection=5}={}){
+ if(!Number.isSafeInteger(perSection)||perSection<5||perSection>Math.floor(MAX_LINES/3))throw Error('INVALID_SAMPLE_SIZE');
  const rows=checkedReference(reference,duration);
- const sample=SECTIONS.flatMap(section=>rows.filter(r=>r.section===section).slice(0,5).map(({lineId,vocalStartSec})=>({lineId,section,vocalStartSec})));
- if(sample.length!==15)throw Error('INSUFFICIENT_SECTION_OBSERVATIONS');
+ const sample=SECTIONS.flatMap(section=>rows.filter(r=>r.section===section).slice(0,perSection).map(({lineId,vocalStartSec})=>({lineId,section,vocalStartSec})));
+ if(sample.length!==3*perSection)throw Error('INSUFFICIENT_SECTION_OBSERVATIONS');
  return sample;
 }
 // Identify only mandatory, unambiguous matches across ALL optimal monotone
@@ -73,10 +74,10 @@ function metadata(record,trackName,artistName,duration){
   duration:validDuration(record.duration)?record.duration:null,durationDeltaSec:validDuration(record.duration)?record.duration-duration:null,
   versionHint:match?.versionHint??null,metadataStatus:match?'comparable':result.excluded[0]?.reason??result.reason};
 }
-export function compareIndependentCandidates({reference,duration,trackName,artistName,sampleIds,candidates}={}){
+export function compareIndependentCandidates({reference,duration,trackName,artistName,sampleIds,candidates,perSection=5}={}){
  const ref=checkedReference(reference,duration);
- const expected=planIndependentSample({reference,duration});
- if(!Array.isArray(sampleIds)||sampleIds.length!==15||expected.some((r,i)=>sampleIds[i]!==r.lineId))throw Error('SAMPLE_NOT_PRECOMMITTED');
+ const expected=planIndependentSample({reference,duration,perSection});
+ if(!Array.isArray(sampleIds)||sampleIds.length!==expected.length||expected.some((r,i)=>sampleIds[i]!==r.lineId))throw Error('SAMPLE_NOT_PRECOMMITTED');
  if(!normalized(trackName)||!normalized(artistName)||!Array.isArray(candidates)||!candidates.length||candidates.length>20)throw Error('INVALID_COMPARISON');
  const ids=new Set(),groups=new Map(),results=[];
  for(const record of candidates){
@@ -116,10 +117,10 @@ export function compareIndependentCandidates({reference,duration,trackName,artis
 // supplies NFC/trim SHA-256 line fingerprints in text (not candidate timings).
 // This route reuses the same conservative sequence alignment and never
 // exposes playback, product selection or formal-display measurement.
-export function compareOpaqueCandidateGroups({reference,duration,sampleIds,inspection}={}){
- const ref=checkedReference(reference,duration),expected=planIndependentSample({reference,duration});
+export function compareOpaqueCandidateGroups({reference,duration,sampleIds,inspection,perSection=5}={}){
+ const ref=checkedReference(reference,duration),expected=planIndependentSample({reference,duration,perSection});
  const hash=/^[a-f0-9]{64}$/;
- if(ref.some(r=>!hash.test(r.text))||!Array.isArray(sampleIds)||sampleIds.length!==15||expected.some((r,i)=>sampleIds[i]!==r.lineId))throw Error('INVALID_FINGERPRINT_REFERENCE_OR_SAMPLE');
+ if(ref.some(r=>!hash.test(r.text))||!Array.isArray(sampleIds)||sampleIds.length!==expected.length||expected.some((r,i)=>sampleIds[i]!==r.lineId))throw Error('INVALID_FINGERPRINT_REFERENCE_OR_SAMPLE');
  if(inspection?.schema!=='prc-sync-opaque-candidates-v1'||!Array.isArray(inspection.groups)||inspection.groups.length>8||
     !Array.isArray(inspection.candidates)||inspection.candidates.length>8)throw Error('INVALID_FINGERPRINT_INSPECTION');
  const groupIds=new Set(),ids=new Set(),groups=[];
