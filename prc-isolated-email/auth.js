@@ -1,9 +1,9 @@
-// Isolated fixture B only. No credentials or session persistence; no product fallback.
+// Isolated singing-practice fixture only. No credentials or session persistence; no product fallback.
 import {mountIsolatedEvaluation} from '../prc-isolated-evaluation.js?v=prc-isolated-eval-v1';
 export const ISOLATED_ORIGIN='https://mpewcakridmkfwefcilm.supabase.co';
 const PUBLIC_KEY='sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt';
-export const FIXTURE_ID='56375a0f-67df-4739-8da4-7b9000a4531f';
-export const FIXTURE_EMAIL='bcp-fixture-b-20261226@example.invalid';
+export const FIXTURE_ID='5d4618d0-1cf6-47c0-815e-c80b2be29081';
+export const FIXTURE_EMAIL='prc-sync-fixture-20270102@example.invalid';
 const RECORD=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATH=/^\/karaoke-log-prc73-trial\/prc75-isolated-evaluation\/[0-9a-f]{12}\/prc-isolated-email\/practice-isolated\.html$/;
 export function parseEmailRoute(location){

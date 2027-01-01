@@ -36,6 +36,14 @@ async function fixture(t,changes={}){
  const fire=async(id,type)=>{els[id].dispatchEvent(new Event(type,{cancelable:true}));await tick();};
  return {els,calls,mounts,doc,win,l,advance:()=>{time+=601000;},fire,login:async()=>{els.password.value='synthetic-password';await fire('email-auth','submit');}};
 }
+test('new singing-practice fixture identity is fixed and previous BCP identities are rejected',async()=>{
+ const {FIXTURE_ID,FIXTURE_EMAIL,isFixtureUser}=await mod();
+ assert.equal(FIXTURE_ID,'5d4618d0-1cf6-47c0-815e-c80b2be29081');
+ assert.equal(FIXTURE_EMAIL,'prc-sync-fixture-20270102@example.invalid');
+ assert.equal(isFixtureUser({id:FIXTURE_ID,email:FIXTURE_EMAIL,is_anonymous:false}),true);
+ assert.equal(isFixtureUser({id:'56375a0f-67df-4739-8da4-7b9000a4531f',email:'bcp-fixture-b-20261226@example.invalid'}),false);
+ assert.equal(isFixtureUser({id:'065a8481-d40a-4d8d-943d-a3187c827383',email:'bcp-fixture-a-20261226@example.invalid'}),false);
+});
 test('wrong URL does not create a client or expose the credential form',async t=>{
  const f=await fixture(t,{location:{origin:'https://example.test'}});assert.equal(f.els['email-auth'].hidden,true);await f.login();assert.deepEqual(f.calls,[]);
 });
