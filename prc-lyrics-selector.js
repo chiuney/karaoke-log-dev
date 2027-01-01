@@ -80,8 +80,8 @@ function decision({trackName,artistName,artistAliases=[],reviewedAliases=[],vide
     if(m.instrumental||(!m.hasSyncedLyrics&&!m.hasPlainLyrics)){reject('NO_LYRICS');continue;}
     const album=clean(m.albumName);
     // Only explicitly reviewed release facts for this exact song/artist/album.
-    const hints=releaseHints.filter(h=>clean(h.trackName)===base&&clean(h.artistName)===artist&&clean(h.albumName)===album
-      && (h.kind==='studio'||variantKinds.has(h.kind)) && typeof h.source==='string'&&h.source.length>0);
+    const hints=(Array.isArray(releaseHints)?releaseHints:[]).filter(h=>h?.reviewed===true&&clean(h.trackName)===base&&clean(h.artistName)===artist&&clean(h.albumName)===album
+      && (h.kind==='studio'||variantKinds.has(h.kind)) && typeof h.source==='string'&&h.source.trim().length>0);
     const kinds=[...new Set([...tm.qualifiers,...markers(album),...hints.map(h=>h.kind)])];
     const kind=kinds.length===1?kinds[0]:kinds.length>1?'conflict':'unmarked';
     const delta=m.duration-video.duration, distance=Math.abs(delta);
