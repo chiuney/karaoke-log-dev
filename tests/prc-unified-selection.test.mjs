@@ -38,3 +38,15 @@ test('actual rows and metadata must be valid; exact text normalization only',()=
  assert.equal(syncedRowIdentityKey([{timeMs:1,lines:[' e\u0301 ']}],200),syncedRowIdentityKey([{timeMs:1,lines:['é']}],200));
  assert.notEqual(syncedRowIdentityKey(rows,200),syncedRowIdentityKey([...rows,{timeMs:3000,lines:[]}],200));
 });
+
+test('release hints require explicit review and nonblank provenance',()=>{
+ const hint={trackName:one.trackName,artistName:one.artistName,albumName:one.albumName,kind:'remix',source:'synthetic release evidence'};
+ const base=decision({...input,items:[one]});
+ assert.equal(base.selectedId,one.id);
+ for(const releaseHints of [[hint],[{...hint,reviewed:false}],[{...hint,reviewed:true,source:'   '}],[null],null]){
+  assert.deepEqual(decision({...input,items:[one],releaseHints}),base);
+ }
+ const reviewed=decision({...input,items:[one],releaseHints:[{...hint,reviewed:true}]});
+ assert.equal(reviewed.selectedId,null);
+ assert.equal(reviewed.excluded[0].reason,'OTHER_VERSION');
+});
