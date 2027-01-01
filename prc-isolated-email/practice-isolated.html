@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src https://mpewcakridmkfwefcilm.supabase.co https://lrclib.net/api/v2/search; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+<title>カラオケログ｜隔離候補評価</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#22312e;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",Meiryo,sans-serif}main{max-width:620px;padding:20px 16px;margin:auto}h1{font-size:23px;margin:0}h2{font-size:19px;margin:0 0 10px}p{margin:8px 0}section{background:white;border:1px solid #dce2da;border-radius:12px;padding:16px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){display:block;width:100%;min-height:44px;font:inherit;border:1px solid #9aa9a2;border-radius:8px;padding:8px;background:white}input[readonly]{background:#f5f4ef}button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid #376e65;border-radius:8px;background:#376e65;color:white;margin-top:8px}button:disabled{opacity:.5}#logout{background:white;color:#376e65}#status{overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}
+</style>
+<script type="module" src="./entry.js?v=prc-email-eval-v1"></script>
+</head>
+<body>
+<main>
+<h1>隔離候補評価</h1>
+<p>karaoke-log-test・試験アカウントB専用。動画登録・データ更新・正式同期測定は行いません。</p>
+<section>
+<p id="status" role="status" aria-live="polite">隔離経路を確認中…</p>
+<form id="email-auth" hidden>
+<label>試験アカウント<input id="email" type="email" readonly autocomplete="off"></label>
+<label>既存の試験用パスワード<input id="password" type="password" required autocomplete="off"></label>
+<button id="login" type="submit">ログイン</button>
+</form>
+<button id="logout" type="button" hidden>ログアウト</button>
+<form id="record-form" hidden>
+<label>評価対象の履歴UUID<input id="record" type="text" autocomplete="off" spellcheck="false" required maxlength="36"></label>
+<button type="submit">評価画面を開く</button>
+</form>
+</section>
+<div id="evaluation" hidden></div>
+</main>
+</body>
+</html>
