@@ -524,7 +524,7 @@ export function createPracticeVideoFrame(doc,id,pitch=null){
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false,lyricsTrial=false}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false,lyricsTrial=false,releaseHints=[],reviewedVideoEvidence=[],verifiedChannels=[]}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -551,7 +551,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    const [{createRegistrationEvaluation},{createLyricsClient}]=await Promise.all([import("./prc-registration-evaluation.js?v=prc-unified-v5"),import("./prc-lyrics-client.js?v=prc-unified-v5")]);
    if(!advisoryAllowed())return null;
    const provider=createLyricsClient({rightsApproved:advisoryAllowed});
-   registrationEvaluation=createRegistrationEvaluation({trackName,artistName,provider,allowed:active,rightsApproved:advisoryAllowed,signal});
+   registrationEvaluation=createRegistrationEvaluation({trackName,artistName,provider,allowed:active,rightsApproved:advisoryAllowed,signal,releaseHints,reviewedVideoEvidence,verifiedChannels});
    sharedLyricsProvider={search:()=>registrationEvaluation.search(),getById:(...args)=>provider.getById(...args)};
   }
   return registrationEvaluation.evaluateCandidates(videos);
@@ -615,7 +615,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    if(!active()||selected!==id||disposePractice)return;
    setupStage="STORAGE_INIT";storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
   }
-  setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
+  setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,releaseHints,reviewedVideoEvidence,verifiedChannels,ownerTrial:ownerV2===true,
    getVideoMetadata:()=>active()&&selected===id?api.metadata(recordId,id):null,
    ...(sharedLyricsProvider&&advisoryAllowed()?{lyricsProvider:sharedLyricsProvider}:{}),
    rightsApproved:()=>ownerV2===true&&lyricsTrial===true&&active()&&selected===id,
