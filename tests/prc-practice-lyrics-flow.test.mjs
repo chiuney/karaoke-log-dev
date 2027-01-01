@@ -155,3 +155,15 @@ test('failed manual change from automatic selection preserves origin and duratio
  f.flow.update(clock(1.2,203));assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1,2]);
  f.flow.destroy();
 });
+
+test('automatic plain fallback is invalidated when original video duration changes',async()=>{
+ const f=fixture([meta(1,200)],{metadata:{...video,contentDetails:{duration:'PT3M20S'}},recordOverride:{rows:[{timeMs:1000,lines:['A']}]}});
+ f.flow.update(clock(1));await idle();
+ assert.equal(f.flow.getDecision().selectedId,1);
+ assert.equal(f.flow.getDecision().syncState,'none');
+ f.flow.update(clock(2,203));
+ assert.equal(f.flow.getDecision().selectedId,null);
+ assert.equal(f.refs.at(-1),null);
+ assert.deepEqual(f.calls,['search',1]);
+ f.flow.destroy();
+});
