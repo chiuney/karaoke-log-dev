@@ -17,8 +17,22 @@ test('line mismatch, correction and preparation fail',()=>{
  assert.equal(assessSyncMeasurement({...options,rows:bad}).state,'fail');
 });
 test('uncertainty cannot turn a borderline result into a pass',()=>{
- const borderline=rows.map(row=>({...row,displayStartSec:row.vocalStartSec+0.49}));
+ const borderline=rows.map(row=>({...row,displayStartSec:row.vocalStartSec+0.29}));
  assert.equal(assessSyncMeasurement({...options,rows:borderline}).state,'inconclusive');
  const bad=rows.map((row,i)=>i===0?{...row,displayStartSec:row.vocalStartSec+1.2}:row);
  assert.equal(assessSyncMeasurement({...options,rows:bad}).state,'fail');
+});
+
+test('v0.2 directional limits and uncertainty',()=>{
+ const at=(delta)=>rows.map((r,i)=>i===0?{...r,displayStartSec:r.vocalStartSec+delta}:r);
+ for(const delta of [-0.71,0.51])assert.equal(assessSyncMeasurement({...options,rows:at(delta),observationUncertaintySec:0}).state,'fail');
+ for(const delta of [-0.7,0.5])assert.equal(assessSyncMeasurement({...options,rows:at(delta),observationUncertaintySec:0}).state,'pass');
+ assert.equal(assessSyncMeasurement({...options,observationUncertaintySec:0.101}).state,'not_measured');
+ assert.equal(assessSyncMeasurement({...options,rows:rows.map(r=>({...r,displayStartSec:r.vocalStartSec+0.301})),observationUncertaintySec:0}).state,'fail');
+});
+test('v0.2 accepts additional independently observed lines',()=>{
+ const extra=['early','middle','late'].map((section,i)=>({...rows[i],section,lineId:'extra-'+i}));
+ const result=assessSyncMeasurement({...options,rows:[...rows,...extra]});
+ assert.equal(result.state,'pass');
+ assert.ok(Math.abs(result.meanAbsoluteError-0.2)<1e-9);
 });
