@@ -167,3 +167,25 @@ test('automatic plain fallback is invalidated when original video duration chang
  assert.deepEqual(f.calls,['search',1]);
  f.flow.destroy();
 });
+
+test('B-2 synthetic clock inputs select exact lyric boundaries, seek and repeat without stale highlighting',async()=>{
+ const f=fixture([meta(1,200)],{metadata:{...video,contentDetails:{duration:'PT3M20S'}}});
+ f.flow.update(clock(0));await idle();
+ const cases=[
+ ['before first',.999,1,1,null],['first boundary',1,1,1,'架空行 A'],
+ ['before second',1.999,1,1,'架空行 A'],['second boundary',2,1,1,'架空行 B'],
+ ['backward seek',1.2,1,1,'架空行 A'],['paused',1.2,2,1,'架空行 A'],
+ ['resume',1.2,1,1,'架空行 A'],['half speed',1.999,1,.5,'架空行 A'],
+ ['half speed boundary',2,1,.5,'架空行 B'],['repeat return',1,1,1,'架空行 A'],
+ ['seek before lyrics',.5,1,1,null]];
+ for(const [label,time,state,rate,expected] of cases){
+  f.flow.update({...clock(time),state,rate});
+  const actual=flatten(f.host).filter(x=>x.attrs['aria-current']==='true').map(x=>x.textContent);
+  assert.deepEqual(actual,expected===null?[]:[expected],label);
+  console.log(JSON.stringify({scope:'B-2 synthetic input',label,time,state,rate,expected,actual}));
+ }
+ f.flow.update(clock(2,200,'zzzzzzzzzzz'));
+ assert.equal(f.flow.getDecision().selectedId,null);
+ assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ f.flow.destroy();
+});
