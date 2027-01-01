@@ -78,3 +78,16 @@ test('paired-hyphen presentation suffix fixes identity without asserting studio/
  assert.equal(evalWith({response:{...response,video:{...v,snippet:{...v.snippet,title:'Artist / Example -Unrelated-'}}}}).reason,'SONG_IDENTITY_UNESTABLISHED');
  assert.equal(evalWith({response,expectedKind:'studio',items:[item(2,{albumName:'Example Remix',duration:344})]}).candidates.length,0);
 });
+
+test('reviewed release hints propagate through isolated adapter and reject incompatible version',async()=>{
+ const hint={trackName:'Example',artistName:'Artist',albumName:'Example Album',kind:'remix',reviewed:true,source:'synthetic review'};
+ const options={trackName:'Example',artistName:'Artist',provider:{search:async()=>[item()]},allowed:()=>true,rightsApproved:()=>true,isolatedTrialAllowed:()=>true};
+ const args={quotaAvailable:true,newRegistration:true,expectedKind:'studio'};
+ const baseline=await createRegistrationEvaluation(options).evaluateIsolatedCandidates([video()],args);
+ assert.equal(baseline[0].candidates.length,1);
+ const reviewed=await createRegistrationEvaluation({...options,releaseHints:[hint]}).evaluateIsolatedCandidates([video()],args);
+ assert.equal(reviewed[0].candidates.length,0);
+ assert.equal(reviewed[0].selectedId,null);
+ const unreviewed=await createRegistrationEvaluation({...options,releaseHints:[{...hint,reviewed:false}]}).evaluateIsolatedCandidates([video()],args);
+ assert.equal(unreviewed[0].candidates.length,1);
+});
