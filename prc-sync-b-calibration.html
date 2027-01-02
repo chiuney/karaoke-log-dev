@@ -29,6 +29,7 @@ $('start').onclick=async()=>{
  run.performanceOriginMs=p0;run.audioOriginSec=a0;run.sampleRate=ctx.sampleRate;
  const events=Array.from({length:5},(_,i)=>({id:i+1,plannedPerformanceMs:p0+1000+i*1000,scheduledAudioSec:a0+1+i,visualCallbackMs:null,visualOffCallbackMs:null}));
  run.events=events;
+ run.frameTiming={callbackCount:0,lastCallbackMs:null,maxCallbackGapMs:null,gapsOver100Ms:0,missed:null};
  for(const e of events){
  const o=ctx.createOscillator(),v=ctx.createGain();o.frequency.value=800+e.id*100;
  v.gain.setValueAtTime(0,e.scheduledAudioSec);v.gain.linearRampToValueAtTime(.08,e.scheduledAudioSec+.005);v.gain.setValueAtTime(.08,e.scheduledAudioSec+.075);v.gain.linearRampToValueAtTime(0,e.scheduledAudioSec+.08);
@@ -37,9 +38,22 @@ $('start').onclick=async()=>{
  function frame(){
  if(g!==generation)return;
  if(document.hidden||ctx.state!=='running'){finish('interrupted');return}
- const t=performance.now();
+ const t=performance.now(),ft=run.frameTiming;
+ const previous=ft.lastCallbackMs;
+ const gap=t-(previous??p0);
+ ft.callbackCount++;
+ ft.lastCallbackMs=t;
+ ft.maxCallbackGapMs=Math.max(ft.maxCallbackGapMs??0,gap);
+ if(gap>100)ft.gapsOver100Ms++;
  const due=events.filter(e=>e.visualCallbackMs===null&&t>=e.plannedPerformanceMs);
- if(due.length>1||due.some(e=>t-e.plannedPerformanceMs>100)|| (due.length&&events.some(e=>e.visualCallbackMs!==null&&e.visualOffCallbackMs===null))){finish('visual_event_missed');return}
+ const overdue=due.filter(e=>t-e.plannedPerformanceMs>100);
+ const unclosed=events.filter(e=>e.visualCallbackMs!==null&&e.visualOffCallbackMs===null);
+ if(due.length>1||overdue.length||(due.length&&unclosed.length)){
+ ft.missed={callbackMs:t,previousCallbackMs:previous,callbackGapMs:gap,
+  dueIds:due.map(e=>e.id),overdueIds:overdue.map(e=>e.id),
+  unclosedIds:unclosed.map(e=>e.id),documentHidden:document.hidden,audioContextState:ctx.state};
+ finish('visual_event_missed');return
+ }
  for(const e of events){
  if(e.visualCallbackMs===null&&t>=e.plannedPerformanceMs){
  e.visualCallbackMs=t;e.audioClockAtVisualCallbackSec=ctx.currentTime;
