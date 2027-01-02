@@ -1,0 +1,22 @@
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+(async()=>{const browser=await ({chromium,webkit}[process.env.PRC_BROWSER_ENGINE||'chromium']).launch();try{
+const page=await browser.newPage(),external=[],errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/*',async route=>{const u=new URL(route.request().url()),name=u.pathname.slice(1);if(u.origin!=='https://trial.invalid'||!/^prc-[a-z0-9-]+\.(js|html)$/.test(name)){external.push(u.href);return route.abort();}return route.fulfill({contentType:name.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync(path.join(__dirname,'..',name))});});
+await page.goto('https://trial.invalid/prc-uni35-comparison.html');
+assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('iframe').count(),0);
+const result=await page.evaluate(async()=>{
+ const {createComparisonTrial,VIDEO_ID,CANDIDATE_IDS}=await import('./prc-uni35-comparison-trial.js');
+ let time=1,state=2,rate=1,duration=323,visible=true,allowed=true,clock=0,id=VIDEO_ID;
+ const host=document.getElementById('lyrics'),stops=[];
+ const player={getVideoUrl:()=> 'https://www.youtube.com/watch?v='+id,getCurrentTime:()=>time,getDuration:()=>duration,getPlayerState:()=>state,getPlaybackRate:()=>rate,getAvailablePlaybackRates:()=>[1,2],seekTo:t=>{time=t},setPlaybackRate:r=>{rate=r},playVideo:()=>{state=1},pauseVideo:()=>{state=2}};
+ const t=createComparisonTrial({host,player,allowed:()=>allowed,visible:()=>visible,contentControlAllowed:()=>true,now:()=>clock,onStop:r=>stops.push(r)});
+ const m={id:CANDIDATE_IDS[0],videoId:VIDEO_ID,mode:'comparison_only',canMeasure:false,productSelectionAllowed:false,selectedId:null,sourceVerified:true,rowsVerified:true,reuseAuthorized:true,lrc:'[00:00.00]架空行A\n[00:02.00]架空行B\n[00:04.00]架空行C'};
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)},current=()=>host.querySelector('[aria-current=true]')?.textContent;
+ for(const bad of [{...m,lrc:''},{...m,lrc:'invalid'},{...m,sourceVerified:false},{...m,id:0},{...m,canMeasure:true},{...m,productSelectionAllowed:true},{...m,selectedId:1}]){let rejected=false;try{t.select(bad)}catch{rejected=true}check(rejected,'bad material accepted');}
+ t.select(m);check(current()==='架空行A','initial');t.playPause();check(state===1,'play');t.seek(2.5);clock+=100;t.tick();check(current()==='架空行B','seek');t.rate(2);check(rate===2,'rate');t.playPause();check(state===2,'pause');
+ t.select({...m,id:CANDIDATE_IDS[1]});check(t.getState().comparisonCandidateId===CANDIDATE_IDS[1]&&t.getState().selectedId===null&&!t.getState().canMeasure&&!t.getState().productSelectionAllowed,'selection isolation');
+ duration=324;check(t.tick()===null,'duration stop');duration=323;t.select(m);visible=false;check(t.tick()===null,'hidden stop');visible=true;t.select(m);id='aaaaaaaaaaa';check(t.tick()===null,'identity stop');id=VIDEO_ID;t.select(m);check(t.getState().comparisonCandidateId===m.id,'recovery');t.destroy();return true;
+});assert.equal(result,true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('UNI-37 comparison mock PASS');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
