@@ -136,3 +136,17 @@ test('A21 canonical original version rejects explicit movie version even without
  const out=evalWith({context:{...context,trackName},songId,reviewedSongAliases:[alias],response:{state:'ok',generation:1,videoId:id,video:v},items:[item(1,{trackName})]});
  assert.equal(out.reason,'CONFLICTING_VIDEO_EVIDENCE');assert.equal(out.identityReason,'REQUESTED_RECORDING_VERSION_CONFLICT');assert.equal(out.productSelectionAllowed,false);
 });
+
+test('A22 reviewed lyric alias propagates and remains comparison only',()=>{
+ const songId='synthetic-lyrics',alias={songId,trackName:'Example',artistName:'Artist',titleAlias:'別名',reviewed:true,source:'synthetic listing'};
+ const args={songId,items:[item(1,{trackName:'別名'})],playerDurationVerified:true,usableSyncedIds:[1]};
+ assert.equal(evalWith(args).excluded[0].reason,'SONG_MISMATCH');
+ const out=evalWith({...args,reviewedSongAliases:[alias]});
+ assert.equal(out.candidates.length,1);assert.equal(out.candidates[0].mode,'comparison_only');assert.equal(out.candidates[0].canMeasure,false);
+ assert.equal(evalWith({...args,reviewedSongAliases:[alias],items:[item(1,{trackName:'別名 (movie ver.)'})],expectedKind:'studio'}).candidates.length,0);
+});
+test('A22 catalog presentation and balanced artist brackets are comparison only',()=>{
+ const trackName='Example《本人映像》',artistName='[Artist]';
+ const out=evalWith({context:{...context,trackName,artistName},items:[item()],playerDurationVerified:true,usableSyncedIds:[1]});
+ assert.equal(out.candidates.length,1);assert.equal(out.candidates[0].mode,'comparison_only');assert.equal(out.candidates[0].canMeasure,false);assert.equal(out.productSelectionAllowed,false);
+});
