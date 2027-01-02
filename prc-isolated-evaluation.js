@@ -67,7 +67,7 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  const provider=createLyricsClient({rightsApproved:active});
  const evaluation=createRegistrationEvaluation({...context,provider:{search:provider.search},
    allowed:active,rightsApproved:active,isolatedTrialAllowed:active,signal});
- const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio'});
+ const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
  requireActive();
  if(!sameSong(song,await authorize()))throw Error('RECORD_CHANGED');
  // Keep the server search classification separate: review leads never become exact
