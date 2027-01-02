@@ -225,7 +225,12 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const aliasRows=Array.isArray(reviewedSongAliases)?reviewedSongAliases.filter(a=>a?.reviewed===true&&a.songId===songId&&songId&&norm(a.trackName)===norm(context.trackName)&&norm(a.artistName)===artist&&typeof a.source==='string'&&a.source.trim()):[];
  // Only remove an explicit catalog presentation suffix; never remove recording qualifiers.
  const catalogTitle=norm(context.trackName).replace(/\s*《本人映像》$/u,'');
- const titles=[...new Set([context.trackName,catalogTitle,...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))])];
+ // An explicit studio/original qualifier belongs to the requested recording,
+ // but Japanese/English catalogues can spell its brackets and "ver." differently.
+ // Expand only the structured studio suffix and only in this isolated path.
+ const studioSuffix=catalogTitle.match(/^(.*?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u);
+ const studioBase=studioSuffix&&labels[0][1].test(norm(studioSuffix[2]||studioSuffix[3]))?norm(studioSuffix[1]):'';
+ const titles=[...new Set([context.trackName,catalogTitle,...(studioBase?[studioBase]:[]),...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))])];
  const bracketedArtist=artist.match(/^\[([^\[\]]+)\]$/u)?.[1];
  const artists=[...new Set([context.artistName,...(bracketedArtist?[bracketedArtist]:[]),...aliasRows.map(a=>a.artistAlias).filter(a=>norm(a))])];
  const titleOnly= titles.flatMap(t=>artists.map(a=>titleSignals(sn.title,t,a,true,true))).find(t=>t.match)||titleSignals(sn.title,context.trackName,context.artistName,true,true);
@@ -245,13 +250,23 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const knownKinds=[...new Set([...title.variants,...reviewedKinds,...(declaredKind?[declaredKind]:[])])];
  if(video.recordingDeclarations?.conflict===true||artistConflict||knownKinds.length>1||title.formats.length>1||(kinds.has(expectedKind)&&knownKinds.some(k=>k!==expectedKind)))return {...empty('excluded','CONFLICTING_VIDEO_EVIDENCE'),identityDiagnostics,identityReason:artistConflict?'ARTIST_DECLARATION_CONFLICT':'RECORDING_OR_METADATA_CONFLICT'};
  // Canonical catalog suffix is independent of video duration or presentation.
- const requestedSuffix=norm(context.trackName).match(/(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u);
+ const requestedSuffix=catalogTitle.match(/(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u);
  const requestedKind=requestedSuffix?labels.find(([,re])=>re.test(norm(requestedSuffix[1]||requestedSuffix[2])))?.[0]:null;
  if(requestedKind&&knownKinds.some(k=>k!==requestedKind))return {...empty('excluded','CONFLICTING_VIDEO_EVIDENCE'),identityDiagnostics,identityReason:'REQUESTED_RECORDING_VERSION_CONFLICT'};
  const kind=knownKinds[0]||null;
  // Existing selector owns matching, duration bands, schema validation and version hints.
  const reviewedAliases=aliasRows.map(a=>({...a,aliasTitle:a.titleAlias,aliasArtist:a.artistAlias}));
  if(catalogTitle!==norm(context.trackName))reviewedAliases.push({trackName:context.trackName,artistName:context.artistName,aliasTitle:catalogTitle,reviewed:true,source:'structured catalog presentation suffix'});
+ if(studioBase){
+  // Preserve the requested recording restriction below. Unmarked titles are
+  // comparison leads only; explicit movie/live/remix labels still conflict.
+  const bases=[studioBase,...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))];
+  for(const base of bases){
+   for(const aliasTitle of [base,...['original ver.','original ver','original version','studio ver.','studio ver','studio version'].flatMap(tag=>[base+' ('+tag+')',base+' ['+tag+']'])]){
+    reviewedAliases.push({trackName:context.trackName,artistName:context.artistName,aliasTitle,reviewed:true,source:'structured studio qualifier or reviewed catalog alias'});
+   }
+  }
+ }
  if(bracketedArtist)reviewedAliases.push({trackName:context.trackName,artistName:context.artistName,aliasArtist:bracketedArtist,reviewed:true,source:'balanced outer artist brackets'});
  const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items,releaseHints,reviewedAliases});
  if(['INVALID_SEARCH','INVALID_CONTEXT'].includes(base.reason))return empty('hold',base.reason);
@@ -282,4 +297,5 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  });
  return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,searchCapReached,candidates,excluded,identityDiagnostics};
 }
+
 

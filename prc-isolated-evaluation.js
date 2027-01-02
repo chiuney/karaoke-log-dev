@@ -12,7 +12,8 @@ const reviewedCatalogAliases=[
  {trackName:'スパークル [original ver.]',artistName:'RADWIMPS',titleAlias:'Sparkle',reviewed:true,source:'https://radwimps.jp/en/music/12795/'},
  {trackName:'ネタンデルタール人',artistName:'back number',titleAlias:'Netanderthal Jin',reviewed:true,source:'https://record-day.jp/item/umjk-9179-80/'}
 ];
-const catalogAliasesFor=song=>reviewedCatalogAliases.filter(a=>a.trackName===song.title&&a.artistName===song.artist).map(a=>({...a,songId:song.id}));
+const catalogNorm=v=>v.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+const catalogAliasesFor=song=>reviewedCatalogAliases.filter(a=>catalogNorm(a.trackName)===catalogNorm(song.title)&&catalogNorm(a.artistName)===catalogNorm(song.artist)).map(a=>({...a,trackName:song.title,artistName:song.artist,songId:song.id}));
 
 const hold=(reason,extra={})=>({state:'hold',reason,selectedId:null,productSelectionAllowed:false,...extra});
 export function isIsolatedEvaluationRoute(pathname,hash){
@@ -126,3 +127,4 @@ export function mountIsolatedEvaluation({host,recordId,signal,allowed,...options
  signal.addEventListener('abort',()=>{request.abort();output.textContent='';section.remove();},{once:true});
  return section;
 }
+

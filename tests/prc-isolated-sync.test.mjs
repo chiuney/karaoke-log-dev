@@ -169,3 +169,31 @@ test('A23 observed bilingual title is comparison evidence only',()=>{
  assert.equal(out.identityDiagnostics.titleMatched,i===0);assert.equal(out.identityDiagnostics.recordingIdentityVerified,false);assert.equal(out.productSelectionAllowed,false);assert.equal(out.selectedId,null);
  }
 });
+
+
+test('TEST-02 single eligible lead stays comparison-only at the active adapter',async()=>{
+ const adapter=createRegistrationEvaluation({trackName:'Example',artistName:'Artist',provider:{search:async()=>[item()]},allowed:()=>true,rightsApproved:()=>true,isolatedTrialAllowed:()=>true});
+ const [r]=await adapter.evaluateIsolatedCandidates([video()],{quotaAvailable:true,newRegistration:true,playerDurations:{[id]:342},usableSyncedIdsByVideo:{[id]:[1]}});
+ assert.equal(r.candidates.length,1);assert.equal(r.candidates[0].mode,'comparison_only');assert.equal(r.candidates[0].canMeasure,false);
+ assert.equal(r.productSelectionAllowed,false);assert.equal(r.selectedId,null);
+});
+
+test('TEST-02 original ver. catalog title accepts structured aliases for comparison but excludes alternate versions',()=>{
+ const trackName='架空曲 [original ver.]',songId='synthetic-original';
+ const alias={songId,trackName,artistName:'Artist',titleAlias:'Example',reviewed:true,source:'synthetic reviewed listing'};
+ const run=(title,items)=>evalWith({context:{...context,trackName},songId,reviewedSongAliases:[alias],response:{state:'ok',generation:1,videoId:id,video:video({snippet:{...video().snippet,title}})},expectedKind:'studio',items});
+ const rows=[item(1,{trackName:'Example (original ver.)'}),item(2,{trackName:'架空曲 (original ver.)'}),item(3,{trackName:'Example (movie ver.)'}),item(4,{trackName:'Example',albumName:'Example Remix'}),item(5,{trackName:'Other'}),item(6,{trackName:'Example',artistName:'Other'}),item(7,{trackName:'Example',hasSyncedLyrics:false})];
+ const r=run('Example',rows);
+ assert.deepEqual(r.candidates.map(c=>c.id).sort((a,b)=>a-b),[1,2]);assert.ok(r.candidates.every(c=>c.mode==='comparison_only'&&!c.canMeasure));assert.equal(r.productSelectionAllowed,false);
+ assert.equal(run('Example (movie ver.)',rows).state,'excluded');
+ assert.equal(run('Other',rows).state,'excluded');
+});
+
+test('TEST-02 observed Run Away video metadata with synthetic duration leads never selects a recording',()=>{
+ const f=a22Observed.find(x=>x.trackName==='Run Away');
+ const rows=[item(1,{trackName:'Run Away',artistName:'Alexandros',duration:263}),item(2,{trackName:'Other',artistName:'Alexandros',duration:327})];
+ const result=f.results.map(x=>evalWith({context:{...context,videoId:x.video.id,trackName:f.trackName,artistName:f.artistName},response:{state:'ok',generation:1,videoId:x.video.id,video:x.video},items:rows,expectedKind:'studio'}));
+ assert.equal(result[0].candidates.length,0);assert.equal(result[1].candidates.length,1);
+ assert.ok(result.every(r=>r.selectedId===null&&r.productSelectionAllowed===false));
+ assert.equal(result[1].candidates[0].mode,'comparison_only');
+});

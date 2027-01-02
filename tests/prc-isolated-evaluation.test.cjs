@@ -31,7 +31,8 @@ async function fixture(t,changes={}){
   }
   assert.equal(u.origin,'https://lrclib.net');assert.equal(u.pathname,'/api/v2/search');assert.equal(options.method,'GET');
   assert.equal(headers.has('authorization'),false);assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
-  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:state.title??'Example',artist_name:state.artist??'Artist'});
+  const canonical=v=>v.normalize('NFKC').trim().replace(/\s+/gu,' ');
+  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:canonical(state.title??'Example'),artist_name:canonical(state.artist??'Artist')});
   state.afterSearch?.(state,controller);return Response.json(state.items??[item]);
  };
  const opts={client,projectOrigin:origin,pathname,hash,recordId:rid,sessionUserId:'synthetic-user',signal:controller.signal,allowed:()=>state.allowed,rightsApproved:()=>state.rights,quotaAvailable:()=>state.quota};
@@ -130,4 +131,13 @@ test('validated Topic provenance reaches the matching review result, never selec
  assert.equal(result.results[1].evaluation.reason,'CONFLICTING_VIDEO_EVIDENCE');
  assert.deepEqual(result.results[1].evaluation.candidates,[]);
  assert.equal(result.results[1].evaluation.productSelectionAllowed,false);
+});
+
+
+test('TEST-02 reviewed catalog alias stays scoped despite artist case/width differences',async t=>{
+ const artist='ＢＡＣＫ NUMBER',title='ネタンデルタール人';
+ // All lyrics metadata here is synthetic, not fetched from the provider.
+ const v={...video(first),snippet:{...video(first).snippet,title:'Netanderthal Jin',channelTitle:'back number - Topic'},recordingDeclarations:{artist:'back number',album:'Example Album',conflict:false}};
+ const f=await fixture(t,{title,artist,lookup:{kind:'candidate',videoId:first,candidateIds:[first],candidateMetadata:[v]},items:[{...item,trackName:'Netanderthal Jin',artistName:'back number'}]});
+ const r=await f.run();assert.equal(r.state,'advisory');assert.equal(r.results[0].evaluation.candidates[0].mode,'comparison_only');assert.equal(r.productSelectionAllowed,false);
 });
