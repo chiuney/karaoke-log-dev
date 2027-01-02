@@ -9,7 +9,8 @@ const sameSong=(a,b)=>a.id===b.id&&a.title===b.title&&a.artist===b.artist;
 // Reviewed A-18/A-19 official bilingual track listings. Scope to the authorized
 // canonical record; title aliases do not establish recording identity.
 const reviewedCatalogAliases=[
- {trackName:'スパークル [original ver.]',artistName:'RADWIMPS',titleAlias:'Sparkle',reviewed:true,source:'https://radwimps.jp/en/music/12795/'}
+ {trackName:'スパークル [original ver.]',artistName:'RADWIMPS',titleAlias:'Sparkle',reviewed:true,source:'https://radwimps.jp/en/music/12795/'},
+ {trackName:'ネタンデルタール人',artistName:'back number',titleAlias:'Netanderthal Jin',reviewed:true,source:'https://record-day.jp/item/umjk-9179-80/'}
 ];
 const catalogAliasesFor=song=>reviewedCatalogAliases.filter(a=>a.trackName===song.title&&a.artistName===song.artist).map(a=>({...a,songId:song.id}));
 
