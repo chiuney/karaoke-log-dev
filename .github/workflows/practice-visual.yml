@@ -42,6 +42,9 @@ jobs:
       - run: node tests/prc-uni34-trial-browser.cjs
         env:
           PRC_BROWSER_ENGINE: ${{ matrix.engine }}
+      - run: node tests/prc-uni35-comparison-browser.cjs
+        env:
+          PRC_BROWSER_ENGINE: ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
