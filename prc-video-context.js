@@ -219,8 +219,13 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const alias=compact(e?.alias);
  const seedLabel=norm(e?.seed?.channelTitle);
  const topicComparison=Boolean(e&&e.source==='bilingual_topic_search'&&e.mode==='comparison_only'&&e.identityVerified===false&&songId&&e.song?.id===songId&&norm(e.song.title)===norm(context.trackName)&&norm(e.song.artist)===artist&&e.channelId===sn.channelId&&/^UC[A-Za-z0-9_-]{22}$/.test(e.channelId)&&alias&&alias!==compact(artist)&&compact(channel)===alias+'topic'&&norm(sn.title)===norm(context.trackName)&&['first_page_review','review_only'].includes(e.searchStatus)&&validId(e.seed?.videoId)&&e.seed.videoId!==context.videoId&&/^UC[A-Za-z0-9_-]{22}$/.test(e.seed.channelId)&&e.seed.channelId!==e.channelId&&seedLabel.startsWith(artist+' ')&&compact(seedLabel.slice(artist.length))===alias&&titleSignals(e.seed.title,context.trackName,context.artistName,false).match&&validId(e.witness?.videoId)&&e.witness.channelId===e.channelId&&compact(e.witness.channelTitle)===alias+'topic');
- const title=titleSignals(sn.title,context.trackName,context.artistName,trusted||declaredArtist===artist||channelNameMatches||topicComparison);
- if(!title.match)return empty('excluded','SONG_IDENTITY_UNESTABLISHED');
+ // A-21: distinguish title evidence from artist evidence; metadata remains advisory.
+ const titleOnly=titleSignals(sn.title,context.trackName,context.artistName,true);
+ const artistSupported=trusted||declaredArtist===artist||channelNameMatches||topicComparison;
+ const title=titleSignals(sn.title,context.trackName,context.artistName,artistSupported);
+ const identityDiagnostics={titleMatched:titleOnly.match,artistSupported,artistConflict:Boolean(declaredArtist&&declaredArtist!==artist),recordingIdentityVerified:false};
+ if(!title.match)return {...empty('excluded','SONG_IDENTITY_UNESTABLISHED'),identityDiagnostics,identityReason:!titleOnly.match?'TRACK_TITLE_UNESTABLISHED':'ARTIST_IDENTITY_UNESTABLISHED'};
+
  const declaredKind=labels.find(([,re])=>re.test(norm(video.recordingDeclarations?.version)))?.[0];
  const reviewedKinds=reviewedVideoEvidence.filter(e=>e.reviewed===true&&e.videoId===context.videoId&&norm(e.trackName)===norm(context.trackName)&&norm(e.artistName)===artist&&kinds.has(e.kind)&&typeof e.source==='string'&&e.source.trim()).map(e=>e.kind);
  const knownKinds=[...new Set([...title.variants,...reviewedKinds,...(declaredKind?[declaredKind]:[])])];
@@ -254,6 +259,6 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
    evidenceSource:topicComparison?'bilingual_topic_search':'uploader_metadata',mode:comparableOnly?'comparison_only':'isolated_measurement',
    canMeasure,requiresPlayerVerification:playerDurationVerified!==true,requiresUsableRowsVerification:!usableRowsVerified};
  });
- return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,searchCapReached,candidates,excluded};
+ return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,searchCapReached,candidates,excluded,identityDiagnostics};
 }
 
