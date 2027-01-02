@@ -6,6 +6,13 @@ import {createRegistrationEvaluation} from './prc-registration-evaluation.js?v=p
 const RECORD=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validName=v=>typeof v==='string'&&v.trim()&&v.length<=300&&!/[\x00-\x1f\x7f]/.test(v);
 const sameSong=(a,b)=>a.id===b.id&&a.title===b.title&&a.artist===b.artist;
+// Reviewed A-18/A-19 official bilingual track listings. Scope to the authorized
+// canonical record; title aliases do not establish recording identity.
+const reviewedCatalogAliases=[
+ {trackName:'スパークル [original ver.]',artistName:'RADWIMPS',titleAlias:'Sparkle',reviewed:true,source:'https://radwimps.jp/en/music/12795/'}
+];
+const catalogAliasesFor=song=>reviewedCatalogAliases.filter(a=>a.trackName===song.title&&a.artistName===song.artist).map(a=>({...a,songId:song.id}));
+
 const hold=(reason,extra={})=>({state:'hold',reason,selectedId:null,productSelectionAllowed:false,...extra});
 export function isIsolatedEvaluationRoute(pathname,hash){
  if(typeof pathname!=='string'||!pathname.endsWith('/practice-isolated.html')||typeof hash!=='string'||!hash.startsWith('#'))return false;
@@ -67,7 +74,7 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  const provider=createLyricsClient({rightsApproved:active});
  const evaluation=createRegistrationEvaluation({...context,provider:{search:provider.search},
    allowed:active,rightsApproved:active,isolatedTrialAllowed:active,signal});
- const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,reviewedSongAliases,topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
+ const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,reviewedSongAliases:[...catalogAliasesFor(song),...reviewedSongAliases],topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
  requireActive();
  if(!sameSong(song,await authorize()))throw Error('RECORD_CHANGED');
  // Keep the server search classification separate: review leads never become exact
