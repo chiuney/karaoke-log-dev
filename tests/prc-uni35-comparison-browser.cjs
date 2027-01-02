@@ -16,6 +16,7 @@ const result=await page.evaluate(async()=>{
  const check=(ok,msg)=>{if(!ok)throw Error(msg)},current=()=>host.querySelector('[aria-current=true]')?.textContent;
  for(const bad of [{...m,lrc:''},{...m,lrc:'invalid'},{...m,sourceVerified:false},{...m,id:0},{...m,canMeasure:true},{...m,productSelectionAllowed:true},{...m,selectedId:1}]){let rejected=false;try{t.select(bad)}catch{rejected=true}check(rejected,'bad material accepted');}
  t.select(m);check(current()==='架空行A','initial');t.playPause();check(state===1,'play');t.seek(2.5);clock+=100;t.tick();check(current()==='架空行B','seek');t.rate(2);check(rate===2,'rate');t.playPause();check(state===2,'pause');
+ t.rate(1);t.seek(3.8);t.configure({start:2,end:4});t.loop(true);t.playPause();clock+=100;t.tick();time=4.05;clock+=250;t.tick();check(time===2,'loop crossing');clock+=100;t.tick();t.loop(false);t.playPause();
  t.select({...m,id:CANDIDATE_IDS[1]});check(t.getState().comparisonCandidateId===CANDIDATE_IDS[1]&&t.getState().selectedId===null&&!t.getState().canMeasure&&!t.getState().productSelectionAllowed,'selection isolation');
  duration=324;check(t.tick()===null,'duration stop');duration=323;t.select(m);visible=false;check(t.tick()===null,'hidden stop');visible=true;t.select(m);id='aaaaaaaaaaa';check(t.tick()===null,'identity stop');id=VIDEO_ID;t.select(m);check(t.getState().comparisonCandidateId===m.id,'recovery');t.destroy();return true;
 });assert.equal(result,true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('UNI-37 comparison mock PASS');
