@@ -5,9 +5,9 @@ import {createLimitedMaterialLoader} from './prc-uni39-limited-loader.js';
 import {createComparisonAuth} from './prc-uni35-auth.js';
 const materials=[];
 const $=id=>document.getElementById(id),controls=['seek','rate','loop','unloop'];
-let bridge=null,trial=null,policy=null,active=false,chosen=null,dragging=false,seeking=false;
+let bridge=null,trial=null,policy=null,active=false,chosen=null,dragging=false,seeking=null;
 function status(s){$('status').textContent=s;}
-function stop(reason='終了しました'){dragging=false;seeking=false;active=false;trial?.destroy();trial=null;bridge?.destroy();bridge=null;policy?.stop();policy=null;$('player').replaceChildren();$('lyrics').replaceChildren();for(const id of controls)$(id).disabled=true;$('transport').disabled=$('stop').disabled=true;$('start').disabled=!chosen;status(reason);}
+function stop(reason='終了しました'){dragging=false;seeking=null;active=false;trial?.destroy();trial=null;bridge?.destroy();bridge=null;policy?.stop();policy=null;$('player').replaceChildren();$('lyrics').replaceChildren();for(const id of controls)$(id).disabled=true;$('transport').disabled=$('stop').disabled=true;$('start').disabled=!chosen;status(reason);}
 for(const id of CANDIDATE_IDS){const option=new Option(String(id),String(id));option.disabled=!materials.some(m=>m.id===id);$('candidate').append(option);}
 const consent=$('private-use');
 let acquiring=false,finished=false,acquisitionController=null;
@@ -25,12 +25,25 @@ $('start').onclick=()=>safe(()=>{
  if(!chosen||document.hidden||!consent.checked||!auth.allowed())return;stop();active=true;policy=createPracticeControlPolicy({videoId:VIDEO_ID});
  const frame=createPracticeBridgeFrame(document),allowed=()=>active&&!document.hidden&&auth.allowed();
  bridge=createPracticeBridge({frame,videoId:VIDEO_ID,allowed,transportAllowed:allowed,commandAllowed:()=>policy?.allows(bridge?.read())===true,onCommand:(op,value)=>policy.command(op,value),onReady:()=>{$('transport').disabled=false;},
- onSnapshot:s=>{const enabled=seeking?policy.allows(s):policy.observe(s);$('transport').disabled=!bridge.canTransport();
- if(!trial&&enabled){trial=createComparisonTrial({host:$('lyrics'),player:bridge.player,allowed,visible:()=>!document.hidden,contentControlAllowed:()=>policy.allows(bridge.read()),onStop:reason=>{if(!['candidate-change','disposed'].includes(reason))queueMicrotask(()=>stop('安全停止：'+reason));}});trial.select(chosen);}
+ onSnapshot:s=>{const recovering=seeking!==null;
+ // Suppress sync ticks only for the bounded, explicitly requested seek.
  if(seeking){
-  if(enabled&&[1,2].includes(s.state)){seeking=false;}
-  else{status('位置変更中・再生時計の復帰待ち');return;}
+  const elapsed=performance.now()-seeking.at;
+  if(elapsed<0||elapsed>2000||!policy.allows(s)||![seeking.state,3].includes(s.state)){
+   stop('安全停止：clock-or-control-unavailable');return;
+  }
+  // A sampled pre-command clock is not evidence that the seek completed.
+  const slack=.35+(seeking.state===1?s.rate*elapsed/1000:0);
+  if(s.state===3||s.time<seeking.target-.35||s.time>seeking.target+slack){
+   if(s.state===3&&!policy.observe(s)){stop('安全停止：clock-or-control-unavailable');return;}
+   status('位置変更中・再生時計の復帰待ち');return;
+  }
+  seeking=null;
  }
+ const enabled=policy.observe(s);
+ if(recovering&&!enabled){stop('安全停止：clock-or-control-unavailable');return;}
+ $('transport').disabled=!bridge.canTransport();
+ if(!trial&&enabled){trial=createComparisonTrial({host:$('lyrics'),player:bridge.player,allowed,visible:()=>!document.hidden,contentControlAllowed:()=>policy.allows(bridge.read()),onStop:reason=>{if(!['candidate-change','disposed'].includes(reason))queueMicrotask(()=>stop('安全停止：'+reason));}});trial.select(chosen);}
  if(trial&&!trial.tick())return;
  $('time').textContent=s.time.toFixed(1)+' / '+s.duration.toFixed(1)+' 秒';$('seek').max=String(s.duration);if(!dragging)$('seek').value=String(s.time);
  if([...$('rate').options].map(o=>Number(o.value)).join(',')!==s.rates.join(','))$('rate').replaceChildren(...s.rates.map(r=>new Option(String(r),String(r))));
@@ -43,7 +56,15 @@ $('seek').addEventListener('pointerdown',()=>{dragging=true;});
 $('seek').addEventListener('input',()=>{dragging=true;});
 $('seek').addEventListener('pointercancel',()=>{dragging=false;});
 $('seek').addEventListener('blur',()=>{dragging=false;});
-$('seek').onchange=()=>{const target=Number($('seek').value);dragging=false;if(!trial||!policy?.allows(bridge?.read())||![1,2].includes(bridge?.read()?.state)){status('再生時計の復帰後に位置を変更してください');return;}seeking=true;try{trial.seek(target);status('位置変更中・再生時計の復帰待ち');}catch{seeking=false;status('位置変更を受け付けられませんでした。再生時計の復帰後に再試行してください');}};
+$('seek').onchange=()=>{
+ const target=Number($('seek').value),s=bridge?.read();dragging=false;
+ if(seeking||!trial||!policy?.allows(s)||![1,2].includes(s?.state)){status('再生時計の復帰後に位置を変更してください');return;}
+ if(!Number.isFinite(target)||target<0||target>s.duration){status('再生位置が無効です');return;}
+ seeking={target,state:s.state,at:performance.now()};
+ for(const id of controls)$(id).disabled=true;
+ $('transport').disabled=true;
+ safe(()=>{trial.seek(target);status('位置変更中・再生時計の復帰待ち');});
+};
 $('rate').onchange=()=>safe(()=>trial.rate(Number($('rate').value)));
 $('loop').onclick=()=>safe(()=>{trial.configure({start:Number($('a').value),end:Number($('b').value)});trial.loop(true);});
 $('unloop').onclick=()=>safe(()=>trial.loop(false));
