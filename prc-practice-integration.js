@@ -1,10 +1,10 @@
 import {diag} from "./prc-diagnostic.js?v=diag3";
 import {createPracticeBridgeFrame,createPracticeBridge} from "./prc-practice-bridge.js?v=prc-functionfix1";
 import {createYoutubePracticeSession} from "./prc-youtube-session.js?v=prc-resumefix1";
-import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-ui19";
+import {mountPracticePanel} from "./prc-practice-panel.js?v=prc-uiux02";
 import {mountPracticeStorage} from "./prc-practice-storage-view.js";
 import {createPracticeControlPolicy} from "./prc-practice-control-policy.js";
-import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-unified-v5";
+import {mountPracticeLyricsFlow} from "./prc-practice-lyrics-flow.js?v=prc-uiux02";
 
 // Isolated candidate or server-confirmed production owner trial.
 // Lyrics access is limited by the caller’s owner-trial policy; no claim of third-party rights. Transport is a direct user action.
@@ -74,8 +74,8 @@ export function mountRegisteredPractice({card,preview,videoId,trackName,artistNa
    seeking={target,state:s.state,at:now()};
    return action;
   }}):session;
-  panel=mountPracticePanel({host,session:panelSession,allowed:active,controlAllowed:()=>!seeking&&control(),isSeekRecovering:()=>seeking!==null,onRangeEdit:()=>lyrics?.clearSelection(),uiActions:trial?{playbackReady:()=>!seeking&&bridge.canTransport(),togglePlayback:()=>{try{bridge.transport();session.noteResume();diag('transport',{result:'allowed'});}catch(e){diag('transport',{result:'error'});throw e;}}}:{togglePlayback:()=>session.togglePlayback()}});
-  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,settingsHost:panel.lyricsSettingsHost,trackName,artistName,videoId,getVideoMetadata,releaseHints,reviewedVideoEvidence,verifiedChannels,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.setSection(interval,{fromLyrics:true}),canSeekPhrase:()=>panel.canSeek(),onSeekPhrase:({timeMs})=>panel.seekPhrase(timeMs/1000),onReference:id=>{selectedLyricId=id;}});
+  panel=mountPracticePanel({host,session:panelSession,allowed:active,controlAllowed:()=>!seeking&&control(),isSeekRecovering:()=>seeking!==null,onRangeEdit:()=>lyrics?.clearSelection(),canSelectLyrics:()=>lyrics?.canSelectSection()===true,onSelectLyrics:()=>lyrics?.beginSelection()===true,onCancelLyrics:()=>lyrics?.cancelSelection(),uiActions:trial?{playbackReady:()=>!seeking&&bridge.canTransport(),togglePlayback:()=>{try{bridge.transport();session.noteResume();diag('transport',{result:'allowed'});}catch(e){diag('transport',{result:'error'});throw e;}}}:{togglePlayback:()=>session.togglePlayback()}});
+  lyrics=mountPracticeLyricsFlow({automatic:true,host:panel.lyricsHost,settingsHost:panel.lyricsSettingsHost,trackName,artistName,videoId,getVideoMetadata,releaseHints,reviewedVideoEvidence,verifiedChannels,allowed:active,rightsApproved,provider:lyricsProvider,onSection:interval=>panel.acceptLyricSection(interval),onUiChange:()=>panel?.refresh(),onSelectionCancel:()=>panel?.cancelLyricsSelection(),canSeekPhrase:()=>panel.canSeek(),onSeekPhrase:({timeMs})=>panel.seekPhrase(timeMs/1000),onReference:id=>{selectedLyricId=id;}});
   // v1.5 does not expose saved practice settings or ranges. Existing stored data is retained.
   // Automatic error fallback remains in close(true, reason); no normal manual switch.
   host.append(connectionNote);
