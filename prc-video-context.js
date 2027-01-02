@@ -222,8 +222,11 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  // A-21: distinguish title evidence from artist evidence; metadata remains advisory.
  // Reviewed aliases are scoped to the canonical song and artist, not inferred translations.
  const aliasRows=Array.isArray(reviewedSongAliases)?reviewedSongAliases.filter(a=>a?.reviewed===true&&a.songId===songId&&songId&&norm(a.trackName)===norm(context.trackName)&&norm(a.artistName)===artist&&typeof a.source==='string'&&a.source.trim()):[];
- const titles=[...new Set([context.trackName,...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))])];
- const artists=[...new Set([context.artistName,...aliasRows.map(a=>a.artistAlias).filter(a=>norm(a))])];
+ // Only remove an explicit catalog presentation suffix; never remove recording qualifiers.
+ const catalogTitle=norm(context.trackName).replace(/\s*《本人映像》$/u,'');
+ const titles=[...new Set([context.trackName,catalogTitle,...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))])];
+ const bracketedArtist=artist.match(/^\[([^\[\]]+)\]$/u)?.[1];
+ const artists=[...new Set([context.artistName,...(bracketedArtist?[bracketedArtist]:[]),...aliasRows.map(a=>a.artistAlias).filter(a=>norm(a))])];
  const titleOnly= titles.flatMap(t=>artists.map(a=>titleSignals(sn.title,t,a,true))).find(t=>t.match)||titleSignals(sn.title,context.trackName,context.artistName,true);
  const artistAliasNames=artists.map(norm).filter(a=>a&&a!==artist);
  const aliasArtistSupported=artistAliasNames.some(a=>declaredArtist===a||[a,a+' - topic',a+' official',a+' official channel',a+'公式',a+'公式チャンネル'].includes(channel));
@@ -247,6 +250,8 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const kind=knownKinds[0]||null;
  // Existing selector owns matching, duration bands, schema validation and version hints.
  const reviewedAliases=aliasRows.map(a=>({...a,aliasTitle:a.titleAlias,aliasArtist:a.artistAlias}));
+ if(catalogTitle!==norm(context.trackName))reviewedAliases.push({trackName:context.trackName,artistName:context.artistName,aliasTitle:catalogTitle,reviewed:true,source:'structured catalog presentation suffix'});
+ if(bracketedArtist)reviewedAliases.push({trackName:context.trackName,artistName:context.artistName,aliasArtist:bracketedArtist,reviewed:true,source:'balanced outer artist brackets'});
  const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items,releaseHints,reviewedAliases});
  if(['INVALID_SEARCH','INVALID_CONTEXT'].includes(base.reason))return empty('hold',base.reason);
  // A complete search is required for product selection, not for comparing returned leads.
