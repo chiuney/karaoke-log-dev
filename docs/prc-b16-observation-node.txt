@@ -1,0 +1,12 @@
+{"samples":7,"gaps":[null,10,10,0,20,80,20],"duplicateMedia":true,"formalMeasurement":false}
+{"samples":30000,"firstMs":0,"lastMs":299990,"bytes":3244465,"reason":"sample_limit"}
+✔ unthrottled receive path retains duplicates, gaps and interruption without formal inference (1.698754ms)
+✔ 30,000 samples preserve first and last saved observation; overflow stops without replacement (51.999758ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 149.450006
