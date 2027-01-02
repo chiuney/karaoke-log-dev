@@ -229,8 +229,9 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const searchCapReached=Array.isArray(items)&&items.length===20;
  const excluded=[...base.excluded];
  const leads=base.candidates.filter(c=>{
-  if(c.band!=='near'||Math.abs(c.duration-apiDuration)>2||!c.hasSyncedLyrics)return false;
-  if(norm(c.artistName)!==artist)return false;
+  if(c.band!=='near'||Math.abs(c.duration-apiDuration)>2){excluded.push({id:c.id,reason:'DURATION_OUTSIDE_ISOLATED_NEAR'});return false;}
+  if(!c.hasSyncedLyrics){excluded.push({id:c.id,reason:'SYNCED_LYRICS_REQUIRED'});return false;}
+  if(norm(c.artistName)!==artist){excluded.push({id:c.id,reason:'ARTIST_MISMATCH'});return false;}
   if(kinds.has(c.versionHint)&&((kind&&c.versionHint!==kind)||(kinds.has(expectedKind)&&c.versionHint!==expectedKind))){
    excluded.push({id:c.id,reason:'VERSION_LABEL_CONFLICT'});return false;
   }
