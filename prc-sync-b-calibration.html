@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隔離校正イベント B</title>
+<style>body{font:18px system-ui;margin:24px}button{padding:12px;margin:6px}#flash{height:120px;background:#111;color:white;display:grid;place-items:center;font-size:32px}#flash.on{background:#fff;color:#111;border:2px solid #111}pre{white-space:pre-wrap}</style>
+<h1>隔離校正イベント B</h1><p>診断専用。音声・映像の独立基準による校正が別途必要です。正式測定には使用できません。</p>
+<button id="start">開始（短い音が鳴ります）</button><button id="stop" disabled>停止</button><button id="save" disabled>ログ保存</button><div id="flash">待機</div><pre id="status"></pre>
+<script type="module">
+const $=id=>document.getElementById(id);
+let ctx=null,run=null,raf=0,nodes=[],generation=0;
+function finish(reason){
+ generation++;cancelAnimationFrame(raf);
+ for(const n of nodes){try{n.stop()}catch{}}
+ nodes=[];if(ctx){ctx.close().catch(()=>{});ctx=null}
+ if(run){run.reason=reason;run.stopped=true;run.endPerformanceMs=performance.now()}
+ $('flash').className='';$('flash').textContent='終了';
+ $('start').disabled=false;$('stop').disabled=true;$('save').disabled=!run;
+ $('status').textContent=reason;
+}
+$('start').onclick=async()=>{
+ if(ctx||$('start').disabled)return;
+ $('start').disabled=true;$('save').disabled=true;$('stop').disabled=false;
+ const g=++generation;
+ run={schema:'prc-b-calibration-diagnostic-v1',tag:crypto.randomUUID(),formalMeasurement:false,avSkewVerified:false,events:[],stopped:false};
+ try{
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ ctx=new Audio();await ctx.resume();if(g!==generation)return;
+ if(ctx.state!=='running'||document.hidden)throw Error('unavailable');
+ const p0=performance.now(),a0=ctx.currentTime;
+ run.performanceOriginMs=p0;run.audioOriginSec=a0;run.sampleRate=ctx.sampleRate;
+ const events=Array.from({length:5},(_,i)=>({id:i+1,plannedPerformanceMs:p0+1000+i*1000,scheduledAudioSec:a0+1+i,visualCallbackMs:null,visualOffCallbackMs:null}));
+ run.events=events;
+ for(const e of events){
+ const o=ctx.createOscillator(),v=ctx.createGain();o.frequency.value=800+e.id*100;
+ v.gain.setValueAtTime(0,e.scheduledAudioSec);v.gain.linearRampToValueAtTime(.08,e.scheduledAudioSec+.005);v.gain.setValueAtTime(.08,e.scheduledAudioSec+.075);v.gain.linearRampToValueAtTime(0,e.scheduledAudioSec+.08);
+ o.connect(v);v.connect(ctx.destination);o.start(e.scheduledAudioSec);o.stop(e.scheduledAudioSec+.085);nodes.push(o);
+ }
+ function frame(){
+ if(g!==generation)return;
+ if(document.hidden||ctx.state!=='running'){finish('interrupted');return}
+ const t=performance.now();
+ for(const e of events){
+ if(e.visualCallbackMs===null&&t>=e.plannedPerformanceMs){
+ e.visualCallbackMs=t;e.audioClockAtVisualCallbackSec=ctx.currentTime;
+ $('flash').className='on';$('flash').textContent=run.tag.slice(0,8)+' / '+e.id;
+ }else if(e.visualCallbackMs!==null&&e.visualOffCallbackMs===null&&t>=e.visualCallbackMs+150){
+ e.visualOffCallbackMs=t;$('flash').className='';$('flash').textContent=run.tag.slice(0,8);
+ }}
+ if(t>=p0+6000){finish('completed');return}raf=requestAnimationFrame(frame);
+ }
+ $('status').textContent=run.tag;raf=requestAnimationFrame(frame);
+ }catch(e){if(g===generation)finish('unavailable')}
+};
+$('stop').onclick=()=>finish('user_stopped');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ctx)finish('hidden')});
+$('save').onclick=()=>{if(!run?.stopped)return;const u=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='prc-b-calibration.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+</script></html>
