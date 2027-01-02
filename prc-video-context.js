@@ -240,6 +240,10 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const reviewedKinds=reviewedVideoEvidence.filter(e=>e.reviewed===true&&e.videoId===context.videoId&&norm(e.trackName)===norm(context.trackName)&&norm(e.artistName)===artist&&kinds.has(e.kind)&&typeof e.source==='string'&&e.source.trim()).map(e=>e.kind);
  const knownKinds=[...new Set([...title.variants,...reviewedKinds,...(declaredKind?[declaredKind]:[])])];
  if(video.recordingDeclarations?.conflict===true||artistConflict||knownKinds.length>1||title.formats.length>1||(kinds.has(expectedKind)&&knownKinds.some(k=>k!==expectedKind)))return {...empty('excluded','CONFLICTING_VIDEO_EVIDENCE'),identityDiagnostics,identityReason:artistConflict?'ARTIST_DECLARATION_CONFLICT':'RECORDING_OR_METADATA_CONFLICT'};
+ // Canonical catalog suffix is independent of video duration or presentation.
+ const requestedSuffix=norm(context.trackName).match(/(?:\(([^()]+)\)|\[([^\[\]]+)\])$/u);
+ const requestedKind=requestedSuffix?labels.find(([,re])=>re.test(norm(requestedSuffix[1]||requestedSuffix[2])))?.[0]:null;
+ if(requestedKind&&knownKinds.some(k=>k!==requestedKind))return {...empty('excluded','CONFLICTING_VIDEO_EVIDENCE'),identityDiagnostics,identityReason:'REQUESTED_RECORDING_VERSION_CONFLICT'};
  const kind=knownKinds[0]||null;
  // Existing selector owns matching, duration bands, schema validation and version hints.
  const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items,releaseHints});
