@@ -6,7 +6,20 @@ page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',async route=>{const u=new URL(route.request().url()),name=u.pathname.slice(1);if(u.origin!=='https://trial.invalid'||!/^prc-[a-z0-9-]+\.(js|html)$/.test(name)){external.push(u.href);return route.abort();}return route.fulfill({contentType:name.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync(path.join(__dirname,'..',name))});});
 await page.goto('https://trial.invalid/prc-uni35-comparison.html');
 assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('iframe').count(),0);
+assert.equal(await page.locator('#acquire').isDisabled(),true);
+assert.equal(await page.locator('#private-use').isDisabled(),true);
 const result=await page.evaluate(async()=>{
+ const {createComparisonAuth}=await import('./prc-uni35-auth.js');
+ const {FIXTURE_ID,FIXTURE_EMAIL}=await import('./prc-isolated-email/auth.js');
+ let now=1000000,revoked=0;
+ const user={id:FIXTURE_ID,email:FIXTURE_EMAIL,is_anonymous:false};
+ const make=(u=user,features=['singing_practice'])=>createComparisonAuth({now:()=>now,onRevoke:()=>revoked++,createClient:()=>({auth:{signInWithPassword:async()=>({data:{user:u,session:{user:u,access_token:'mock',expires_at:1002}}}),getUser:async()=>({data:{user:u}}),signOut:async()=>({})},rpc:async name=>({data:name==='get_my_features'?features:[{feature_key:'singing_practice',release_status:'on'}]})})});
+ const a=make();if(a.allowed())throw Error('unauthenticated');
+ await a.login('mock');if(!a.allowed())throw Error('fixture denied');
+ await a.logout();if(a.allowed())throw Error('logout');
+ await a.login('mock');now=1003000;if(a.allowed())throw Error('expiry');a.revoke();now=1000000;
+ for(const bad of [make({...user,id:'other'}),make(user,[])]){let denied=false;try{await bad.login('mock')}catch{denied=true}if(!denied||bad.allowed())throw Error('unauthorized');bad.revoke();}
+
  const {createLimitedMaterialLoader}=await import('./prc-uni39-limited-loader.js');
  const ids=[1883831,11373028];
  const fixture={id:ids[0],trackName:'ミュージック',artistName:'サカナクション',duration:323,instrumental:false,syncedLyrics:'[00:00.00]架空行A\n[00:02.00]架空行B'};
