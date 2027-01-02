@@ -6,3 +6,8 @@ GitHub Pages静的フロント、Supabase Auth/PostgreSQL/Edge Functions。Googl
 SQL履歴はsql/・database-drafts/を参照するが、実環境と完全一致する移行台帳とはみなさない。Edge同梱コードとmainの差異はU02。デプロイ・キャッシュはoperations参照。
 
 変更案: 公開ゲストと本人プレビューは guest-analysis.js（配備済みguest v2の曲別計算を保存）と guest-projection.js を共用。本人プレビューは既に認証済みの本人レコードから可視履歴のみ計算し、外部公開状態を変えない。
+
+
+## 起動画面改善 v1.2（REV-223・候補）
+
+初期HTMLの独立監視が最大30秒の期限・終端・失敗時の無効化を担当する。entry は起動経路選択、auth/guest は各経路の確定と完了通知を担当する。初期失敗後は新しい文書による再試行とし、旧世代の結果を破棄する。詳細は [起動画面改善 v1.2](startup-splash-v12.md)。

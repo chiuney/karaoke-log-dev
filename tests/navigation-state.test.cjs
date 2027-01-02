@@ -35,6 +35,8 @@ function harness({prepare=()=>Promise.resolve(new Map([['Station',['ステーシ
  };
  const storage=new Map();
  const context=vm.createContext({localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},document:{querySelector:()=>app,addEventListener:(name,fn)=>{listeners[name]=fn}},window:scroll,KaraokeAnalysis:A,KaraokeAnalysisSearch:{...S,prepare},fixture});
+ // Freeze only the VM clock so the fixture’s recent-history shortcut stays eligible.
+ vm.runInContext('Date.now=()=>Date.parse("2026-12-11T03:00:00Z")',context);
  for(const file of ['dashboard-core.js','owner-projection.js','app.js'])vm.runInContext(fs.readFileSync(require.resolve('../'+file),'utf8'),context);
  const run=source=>vm.runInContext(source,context),value=source=>JSON.parse(JSON.stringify(run(source)));
  run('setRecords(fixture)');

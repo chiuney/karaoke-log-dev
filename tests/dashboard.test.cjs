@@ -3,6 +3,8 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const A=require('../analysis.js');
 const context=vm.createContext({document:{querySelector:()=>({})},window:{},KaraokeAnalysis:A});
+// Keep the December fixtures within the recent-activity window regardless of run date.
+vm.runInContext('Date.now=()=>Date.parse("2026-12-11T03:00:00Z")',context);
 vm.runInContext(fs.readFileSync(require.resolve('../dashboard-core.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
 const run=(source)=>JSON.parse(JSON.stringify(vm.runInContext(source,context)));

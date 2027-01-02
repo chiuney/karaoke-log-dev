@@ -1,7 +1,7 @@
 import {mountAnalysisSongPicker} from "./analysis-song-picker.js?v=prc-ui19";
 import {diag,mountDiagnostics} from "./prc-diagnostic.js?v=diag3";
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=prc-ui19';
+import {connectPracticeVideo,installPracticeVideoStyles} from './practice-video-integration.js?v=prc-unified-v5';
 import {getPracticeVideoEndpoint} from './prc-video-client.js';
 const isolated=location.pathname.endsWith('/practice-isolated.html');
 const publishableKey=isolated?'sb_publishable_6RS2uJrk9yi5CL-dT1Ddgw_TxKoONtt':'sb_publishable_3TXJr2jilfQ_5-Sj-p3TDQ_zHUXozSu';
@@ -56,7 +56,7 @@ function clearPractice(){
 }
 function deny(){
  clearPractice();header.querySelector('[data-prc-song-picker]')?.remove();header.querySelector('[data-prc-catalog-status]')?.remove();host.hidden=true;header.hidden=true;
- if(fallbackBack)fallbackBack.hidden=false;
+ if(fallbackBack)fallbackBack.hidden=isolated&&new URLSearchParams(location.hash.slice(1)).has('isolatedEvaluation');
  gate.hidden=false;gate.textContent='この機能は現在利用できません。';
 }
 function showSimpleHeader(options=[],catalogFailed=false){
@@ -114,6 +114,20 @@ async function check(){
   const params=new URLSearchParams(location.hash.slice(1));
   const recordId=params.get('recordId');
   const projectOrigin=new URL(client.supabaseUrl).origin;
+  // Explicit evaluation mode must return before the ordinary (write-capable)
+  // isolated practice route. Any denial or missing context stays in this mode.
+  if(isolated&&params.has('isolatedEvaluation')){
+   const {mountIsolatedEvaluation}=await import('./prc-isolated-evaluation.js?v=prc-isolated-eval-v1');
+   if(id!==revision||document.hidden)return;
+   gate.hidden=true;host.hidden=false;header.hidden=true;if(fallbackBack)fallbackBack.hidden=true;
+   if(opener)opener.hidden=true;
+   header.querySelector('#practice-song-context')?.setAttribute('hidden','');
+   header.querySelector('#practice-youtube-search')?.setAttribute('hidden','');
+   videoController=new AbortController();
+   mountIsolatedEvaluation({client,projectOrigin,pathname:location.pathname,hash:location.hash,host,recordId,
+    sessionUserId:data.session.user?.id,allowed:()=>id===revision&&!host.hidden&&!document.hidden,signal:videoController.signal});
+   return;
+  }
   let options=[],catalogFailed=false;
   if(!isolated||recordId){
    try{options=await ownSongOptions(data.session,recordId,id);diag('catalog',{result:'allowed',count:options.length});}catch{catalogFailed=true;diag('catalog',{result:'error'});}
@@ -151,3 +165,4 @@ window.addEventListener('pagehide',()=>{catalog=null;revision++;clearPractice();
 window.addEventListener('pageshow',e=>{if(e.persisted)check();});
 window.addEventListener('hashchange',check);
 check();
+

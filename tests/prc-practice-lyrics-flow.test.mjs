@@ -20,11 +20,11 @@ const btn=(h,label)=>flatten(h).find(x=>x.tag==='button'&&(x.textContent?.includ
 const idle=()=>new Promise(r=>setImmediate(r));
 const videoId="abcdefghijk",verifiedChannels=[{channelId:"synthetic",artistName:"Example",reviewed:true}];
 const video={id:videoId,status:{privacyStatus:"public",embeddable:true},snippet:{title:"Example - Synthetic (Original Version) (Official Audio)",channelId:"synthetic",liveBroadcastContent:"none"}};
-function fixture(items,{permitted=true,fail=new Set(),metadata=video}={}){
+function fixture(items,{permitted=true,fail=new Set(),metadata=video,recordOverride={}}={}){
  const host=doc.createElement('main'),calls=[],refs=[];let auth=permitted;
  const flow=mountPracticeLyricsFlow({host,videoId,getVideoMetadata:async()=>metadata,verifiedChannels,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>auth,automatic:true,onSection:()=>true,onReference:x=>refs.push(x),provider:{
   search:async()=>{calls.push('search');return items},
-  getById:async id=>{calls.push(id);if(fail.has(id))throw Error('LYRIC_HTTP_ERROR');const m=items.find(x=>x.id===id);return {...m,plain:'架空テスト行 '+id,rows:m.hasSyncedLyrics?[{timeMs:1000,lines:['架空行 A']},{timeMs:2000,lines:['架空行 B']}]:null}}
+  getById:async id=>{calls.push(id);if(fail.has(id))throw Error('LYRIC_HTTP_ERROR');const m=items.find(x=>x.id===id);return {...m,plain:'架空テスト行 '+id,rows:m.hasSyncedLyrics?[{timeMs:1000,lines:['架空行 A']},{timeMs:2000,lines:['架空行 B']}]:null,...recordOverride}}
  }});
  return {host,flow,calls,refs,revoke(){auth=false}};
 }
@@ -83,4 +83,109 @@ test('obsolete metadata after destroy never triggers search or lyric fetch',asyn
  const flow=mountPracticeLyricsFlow({host,videoId,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>true,automatic:true,onSection:()=>true,
  getVideoMetadata:()=>new Promise(r=>release=r),provider:{search:()=>calls.push("search"),getById:()=>assert.fail()}});
  flow.update({duration:200,time:1});flow.destroy();release(video);await idle();assert.deepEqual(calls,[]);assert.equal(flow.getDecision().selectedId,null);
+});
+
+
+test('validated auto candidate fetches once; invalid fetched rows retain plain lyrics without retry',async()=>{
+ const metadata={...video,contentDetails:{duration:'PT3M20S'}};
+ const f=fixture([meta(1,200)],{metadata});f.flow.update({time:1.2,duration:200,videoId});await idle();
+ assert.deepEqual(f.calls,['search',1]);assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
+ btn(f.host,'歌詞を変更').click();assert.deepEqual(f.calls,['search',1]);assert.equal(btn(f.host,'Album 1').attrs['aria-pressed'],'true');
+ f.flow.update({time:2,duration:203,videoId});assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1]);
+ const bad=fixture([meta(1,200)],{metadata,recordOverride:{rows:[{timeMs:1000,lines:['架空行 A']}]}});
+ bad.flow.update({time:1,duration:200,videoId});await idle();
+ assert.deepEqual(bad.calls,['search',1]);assert.equal(bad.flow.getDecision().selectedId,1);assert.equal(bad.flow.getDecision().syncState,'none');assert.ok(flatten(bad.host).some(x=>x.textContent==='架空テスト行 1'));assert.ok(!flatten(bad.host).some(x=>x.attrs['aria-current']==='true'));assert.equal(bad.flow.getDecision().selectionState,'needs_review');assert.equal(bad.flow.getDecision().decision.selectedId,null);assert.equal(bad.flow.getDecision().decision.candidates[0].reviewReason,'INVALID_FETCHED_SYNC');
+ bad.flow.update({time:2,duration:200,videoId});await idle();assert.deepEqual(bad.calls,['search',1]);
+});
+test('similar candidates remain individual choices until selected records establish same rows',async()=>{
+ const f=fixture([meta(1,200),meta(2,200,{albumName:'Album 1'})]);f.flow.update({time:1,duration:200});await idle();
+ const selectButtons=()=>flatten(f.host).filter(x=>x.tag==='button'&&x.textContent?.includes('Album 1'));
+ assert.ok(flatten(f.host).some(x=>x.tag==='details'));assert.equal(selectButtons().length,2);
+ selectButtons()[0].click();await idle();btn(f.host,'歌詞を変更').click();selectButtons()[1].click();await idle();
+ btn(f.host,'歌詞を変更').click();assert.equal(selectButtons().length,1);assert.equal(selectButtons()[0].attrs['aria-pressed'],'true');
+ assert.deepEqual(f.calls,['search',1,2]);assert.deepEqual(f.flow.getDecision().decision.candidates[0].duplicateIds,[1,2]);
+ f.flow.update({time:3,duration:200,videoId:'zzzzzzzzzzz'});assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1,2]);
+});
+
+// When the bridge is temporarily unqualified, the chosen response must wait
+// for the same clock rather than losing initial auto selection or re-fetching.
+function deferredChoiceFixture(){
+ const host=doc.createElement('main'),calls=[],refs=[];let release,requestSignal,allowed=true;
+ const m=meta(1,200),value={...m,plain:'synthetic only',rows:[{timeMs:1000,lines:['A']},{timeMs:2000,lines:['B']}]};
+ const flow=mountPracticeLyricsFlow({host,videoId,trackName:'Synthetic',artistName:'Example',allowed:()=>true,rightsApproved:()=>allowed,automatic:true,onSection:()=>true,onReference:id=>refs.push(id),verifiedChannels,
+  getVideoMetadata:async()=>({...video,contentDetails:{duration:'PT3M20S'}}),provider:{search:async()=>{calls.push('search');return [m];},getById:(id,{signal})=>{calls.push(id);requestSignal=signal;return new Promise(r=>release=r);}}});
+ return {host,flow,calls,refs,revoke(){allowed=false},release:()=>release(value),aborted:()=>requestSignal.aborted};
+}
+const clock=(time,duration=200,id=videoId)=>({videoId:id,time,duration,state:1,rate:1,allowed:true});
+test('selected auto body waits for recovered identical clock with no repeat GET or manual input',async()=>{
+ const f=deferredChoiceFixture();f.flow.update(clock(0));await idle();
+ assert.deepEqual(f.calls,['search',1]);f.flow.update(null);f.release();await idle();
+ assert.equal(f.flow.getDecision().selectionState,'waiting_clock');assert.equal(f.flow.getDecision().selectedId,null);assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ f.flow.update(clock(2.2));assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
+ assert.equal(flatten(f.host).find(x=>x.attrs['aria-current']==='true')?.textContent,'B');
+ f.flow.update(null);assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ f.flow.update(clock(1.2));assert.equal(flatten(f.host).find(x=>x.attrs['aria-current']==='true')?.textContent,'A');
+ assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+});
+test('a changed duration invalidates in-flight auto selection even if original duration returns',async()=>{
+ const f=deferredChoiceFixture();f.flow.update(clock(0));await idle();f.flow.update(clock(0,203));
+ assert.equal(f.aborted(),true);f.flow.update(clock(1));f.release();await idle();
+ assert.equal(f.flow.getDecision().selectedId,null);assert.equal(f.flow.getDecision().selectionState,'needs_review');assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+});
+test('a deferred selected body is discarded on changed duration, wrong video, revoked access or destroy',async()=>{
+ for(const invalidate of [f=>f.flow.update(clock(2,203)),f=>f.flow.update(clock(2,200,'zzzzzzzzzzz')),f=>{f.revoke();f.flow.update(clock(2));},f=>f.flow.destroy()]){
+  const f=deferredChoiceFixture();f.flow.update(clock(0));await idle();f.flow.update(null);f.release();await idle();
+  assert.equal(f.flow.getDecision().selectionState,'waiting_clock');invalidate(f);
+  f.flow.update(clock(2));await idle();assert.equal(f.flow.getDecision().selectedId,null);assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+  assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+ }
+});
+test('out-of-range, denied and oversized clocks never start selection or apply a waiting body',async()=>{
+ const f=deferredChoiceFixture();for(const s of [clock(-1),clock(201),clock(0,3601),{...clock(0),allowed:false}])f.flow.update(s);
+ await idle();assert.deepEqual(f.calls,[]);
+ f.flow.update(clock(0));await idle();f.flow.update(clock(-1));f.release();await idle();
+ assert.equal(f.flow.getDecision().selectedId,null);assert.equal(f.flow.getDecision().selectionState,'waiting_clock');
+ f.flow.update(clock(1.1));assert.equal(f.flow.getDecision().selectedId,1);assert.deepEqual(f.calls,['search',1]);f.flow.destroy();
+});
+test('failed manual change from automatic selection preserves origin and duration invalidation',async()=>{
+ const f=fixture([meta(1,200),meta(2,220)],{metadata:{...video,contentDetails:{duration:'PT3M20S'}},fail:new Set([2])});
+ f.flow.update(clock(1.2));await idle();assert.equal(f.flow.getDecision().selectionState,'auto_provisional');
+ btn(f.host,'歌詞を変更').click();btn(f.host,'Album 2').click();await idle();
+ assert.equal(f.flow.getDecision().selectionState,'auto_provisional');assert.equal(f.flow.getDecision().selectedId,1);
+ f.flow.update(clock(1.2,203));assert.equal(f.flow.getDecision().selectedId,null);assert.deepEqual(f.calls,['search',1,2]);
+ f.flow.destroy();
+});
+
+test('automatic plain fallback is invalidated when original video duration changes',async()=>{
+ const f=fixture([meta(1,200)],{metadata:{...video,contentDetails:{duration:'PT3M20S'}},recordOverride:{rows:[{timeMs:1000,lines:['A']}]}});
+ f.flow.update(clock(1));await idle();
+ assert.equal(f.flow.getDecision().selectedId,1);
+ assert.equal(f.flow.getDecision().syncState,'none');
+ f.flow.update(clock(2,203));
+ assert.equal(f.flow.getDecision().selectedId,null);
+ assert.equal(f.refs.at(-1),null);
+ assert.deepEqual(f.calls,['search',1]);
+ f.flow.destroy();
+});
+
+test('B-2 synthetic clock inputs select exact lyric boundaries, seek and repeat without stale highlighting',async()=>{
+ const f=fixture([meta(1,200)],{metadata:{...video,contentDetails:{duration:'PT3M20S'}}});
+ f.flow.update(clock(0));await idle();
+ const cases=[
+ ['before first',.999,1,1,null],['first boundary',1,1,1,'架空行 A'],
+ ['before second',1.999,1,1,'架空行 A'],['second boundary',2,1,1,'架空行 B'],
+ ['backward seek',1.2,1,1,'架空行 A'],['paused',1.2,2,1,'架空行 A'],
+ ['resume',1.2,1,1,'架空行 A'],['half speed',1.999,1,.5,'架空行 A'],
+ ['half speed boundary',2,1,.5,'架空行 B'],['repeat return',1,1,1,'架空行 A'],
+ ['seek before lyrics',.5,1,1,null]];
+ for(const [label,time,state,rate,expected] of cases){
+  f.flow.update({...clock(time),state,rate});
+  const actual=flatten(f.host).filter(x=>x.attrs['aria-current']==='true').map(x=>x.textContent);
+  assert.deepEqual(actual,expected===null?[]:[expected],label);
+  console.log(JSON.stringify({scope:'B-2 synthetic input',label,time,state,rate,expected,actual}));
+ }
+ f.flow.update(clock(2,200,'zzzzzzzzzzz'));
+ assert.equal(f.flow.getDecision().selectedId,null);
+ assert.ok(!flatten(f.host).some(x=>x.attrs['aria-current']==='true'));
+ f.flow.destroy();
 });

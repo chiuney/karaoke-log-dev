@@ -64,7 +64,12 @@ export function createLyricsClient({
   // Beta metadata-only endpoint: no falling back to bulk lyric downloads.
   async search({trackName,artistName,signal}={}){
    if(!bounded(trackName)||!trackName.trim()||!bounded(artistName)||!artistName.trim())throw Error("INVALID_LYRIC_QUERY");
-   const params=new URLSearchParams({track_name:trackName,artist_name:artistName});
+   // Query once using bounded canonical width/whitespace; do not strip
+   // punctuation, transliterate, broaden the search or retry.
+   const canonical=v=>v.normalize('NFKC').trim().replace(/\s+/gu,' ');
+   const track=canonical(trackName),artist=canonical(artistName);
+   if(!bounded(track)||!track||!bounded(artist)||!artist)throw Error("INVALID_LYRIC_QUERY");
+   const params=new URLSearchParams({track_name:track,artist_name:artist});
    const data=await read("/api/v2/search?"+params,signal);
    if(!Array.isArray(data)||data.length>20)throw Error("INVALID_LYRIC_SEARCH");
    return Object.freeze(data.map(d=>{
@@ -89,3 +94,4 @@ export function createLyricsClient({
   }
  });
 }
+

@@ -18,11 +18,18 @@ jobs:
       - run: node --input-type=module --check < auth.js
       - run: for f in entry.js target-menu.js guest-entry.js; do node --input-type=module --check < "$f" || exit 1; done
       - run: node --test tests/*.test.cjs
+      - run: node --test tests/prc-recording-declarations.cjs
+      - run: node --test tests/prc-pre-registration.test.mjs tests/prc-isolated-sync.test.mjs tests/prc-sync-measurement.test.mjs tests/prc-sync-comparison.test.mjs tests/prc-sync-observation.test.mjs
       - run: node --test tests/prc-practice-functionfix.test.mjs tests/prc-practice-lyrics-flow.test.mjs
+      - run: node --test tests/prc-unified-selection.test.mjs
+      - run: node --test tests/prc-sync-evidence.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - run: deno check server/guest-edge.ts server/owner-edge.ts
+      - run: node scripts/build-prc-isolated-edge.mjs
+      - run: deno check .prc-isolated-build/index.ts
+      - run: deno test tests/prc-isolated-edge-runtime.test.ts
       - run: deno test tests/edge-runtime.test.ts
       - name: Test share migrations in isolated PostgreSQL
         run: |
@@ -57,6 +64,14 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium
+      - name: Verify startup splash with synthetic data
+        run: node tests/startup-splash-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-splash-screenshots
+          path: artifacts/startup
+          if-no-files-found: ignore
       - name: Verify PRC shared video picker with synthetic data
         run: node tests/prc-video-picker-browser.cjs
       - uses: actions/upload-artifact@v4
@@ -83,3 +98,4 @@ jobs:
           name: history-import-screenshots
           path: artifacts/history-import
           if-no-files-found: ignore
+

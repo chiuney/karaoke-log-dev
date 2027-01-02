@@ -466,6 +466,12 @@ export function installPracticeVideoStyles(doc=document){
  .prc-settings-body .prc-lyrics-choices{margin:0;padding:0;background:transparent;gap:0}
  .prc-settings-body .prc-lyrics-choices>button,.prc-settings-body .prc-v15-display-controls>button{min-height:44px;padding:6px 8px;font-size:var(--font-body);font-weight:400}
  .prc-settings-body .prc-lyrics-choices>button:first-child{border-top:0}
+ .prc-settings-body .prc-lyrics-choice-group{display:grid;gap:0}
+ .prc-settings-body .prc-lyrics-choice-group>strong{font-size:var(--font-caption);color:var(--muted);padding:8px}
+ .prc-settings-body .prc-lyrics-choice-group .prc-lyric-choice{display:grid;gap:3px;min-height:44px;padding:6px 8px;text-align:left;border:0;border-radius:0;border-top:1px solid var(--line);background:none;color:var(--accent);font-size:var(--font-body);font-weight:400;overflow-wrap:anywhere}
+ .prc-settings-body .prc-lyric-choice small{color:var(--muted);font-size:var(--font-caption)}
+ .prc-settings-body .prc-lyrics-choice-group summary{display:flex;align-items:center;cursor:pointer;color:var(--accent);padding:6px 8px;overflow-wrap:anywhere}
+ .prc-settings-body .prc-lyrics-choice-group details .prc-lyric-choice{padding-left:20px}
  .prc-settings-body .prc-v15-display-controls{margin:0}
  .prc-offset-title{padding:6px 8px 0;font-size:var(--font-caption)}
  .prc-offset-stepper{grid-template-columns:62px minmax(72px,1fr) 62px;gap:2px;padding:2px 0 4px}
@@ -518,7 +524,7 @@ export function createPracticeVideoFrame(doc,id,pitch=null){
  return frame;
 }
 
-export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false,lyricsTrial=false}){
+export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed,signal,pitchLookup,practiceCandidate=false,trackName,artistName,storageCandidate=false,ownerV2=false,lyricsTrial=false,releaseHints=[],reviewedVideoEvidence=[],verifiedChannels=[]}){
  const endpoint=getPracticeVideoEndpoint(projectOrigin);
  if(!endpoint||!allowed()||signal.aborted||!recordId)return;
  const api=createPracticeVideoClient(client,endpoint,projectOrigin);
@@ -537,6 +543,19 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  diagnostic.append(diagnosticText,retryPractice);card.append(preview,diagnostic);section.append(card);host.append(section);
  let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null,mounting=false,nativeTimeout=null;
  const active=()=>allowed()&&!signal.aborted&&card.isConnected;
+ const advisoryAllowed=()=>projectOrigin==="https://mpewcakridmkfwefcilm.supabase.co"&&practiceCandidate===true&&ownerV2===true&&lyricsTrial===true&&active();
+ let registrationEvaluation=null,sharedLyricsProvider=null;
+ async function evaluateCandidates(videos){
+  if(!advisoryAllowed())return null;
+  if(!registrationEvaluation){
+   const [{createRegistrationEvaluation},{createLyricsClient}]=await Promise.all([import("./prc-registration-evaluation.js?v=prc-unified-v5"),import("./prc-lyrics-client.js?v=prc-unified-v5")]);
+   if(!advisoryAllowed())return null;
+   const provider=createLyricsClient({rightsApproved:advisoryAllowed});
+   registrationEvaluation=createRegistrationEvaluation({trackName,artistName,provider,allowed:active,rightsApproved:advisoryAllowed,signal,releaseHints,reviewedVideoEvidence,verifiedChannels});
+   sharedLyricsProvider={search:()=>registrationEvaluation.search(),getById:(...args)=>provider.getById(...args)};
+  }
+  return registrationEvaluation.evaluateCandidates(videos);
+ }
  const canConfirm=id=>{
   if(!id||!active()||preview.hidden||selected!==id)return false;
   const frame=preview.querySelector("iframe");
@@ -586,7 +605,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(mounting||disposePractice)return;
   mounting=true;clearTimeout(nativeTimeout);clearDiagnostic();let setupStage="MODULE_LOAD";
   try{
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-ui19");
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-unified-v5");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
@@ -596,8 +615,9 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    if(!active()||selected!==id||disposePractice)return;
    setupStage="STORAGE_INIT";storage=createPracticeStorage({client,projectOrigin,recordId,videoId:id,allowed:()=>active()&&selected===id,signal,ownerV2});
   }
-  setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,ownerTrial:ownerV2===true,
+  setupStage="PRACTICE_MOUNT";disposePractice=mountRegisteredPractice({card,preview,videoId:id,trackName,artistName,signal,storage,releaseHints,reviewedVideoEvidence,verifiedChannels,ownerTrial:ownerV2===true,
    getVideoMetadata:()=>active()&&selected===id?api.metadata(recordId,id):null,
+   ...(sharedLyricsProvider&&advisoryAllowed()?{lyricsProvider:sharedLyricsProvider}:{}),
    rightsApproved:()=>ownerV2===true&&lyricsTrial===true&&active()&&selected===id,
    allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。",true);}}});
   }catch{if(active()&&selected===id)showNative(id,{reason:"PRACTICE_INIT",stage:setupStage});}
@@ -606,5 +626,6 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  retryPractice.addEventListener("click",()=>{if(active()&&selected&&practiceCandidate&&!disposePractice)void onRegistered(selected);},{signal});
  return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showVideo,
    uiActions:{reloadVideo:(_id)=>{if(active()&&selected===_id){if(practiceCandidate){disposePractice?.();disposePractice=null;void onRegistered(_id);}else showNative(_id);}}},
-   ...(practiceCandidate?{onRegistered}:{})});
+   ...(practiceCandidate?{onRegistered}:{}),...(advisoryAllowed()?{evaluateCandidates}:{})});
 }
+

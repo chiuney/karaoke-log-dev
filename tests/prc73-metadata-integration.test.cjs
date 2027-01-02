@@ -6,7 +6,7 @@ const id="abcdefghijk",other="zyxwvutsrqp",recordId="12345678-1234-1234-1234-123
 const iso="https://mpewcakridmkfwefcilm.supabase.co",prod="https://hwvjkzxjxkxuyhhetbfl.supabase.co";
 const origin="https://chiuney.github.io",now=Date.now(),context={videoId:id,generation:1,duration:342,trackName:"架空曲",artistName:"架空作者"};
 const item=(id,albumName="架空盤",duration=342,extra={})=>({id,trackName:context.trackName,artistName:context.artistName,albumName,duration,instrumental:false,hasSyncedLyrics:true,hasPlainLyrics:true,...extra});
-const detail=(title="架空作者 - 架空曲 (Original Version) (Official Audio)")=>({id,status:{privacyStatus:"public",embeddable:true},snippet:{title,channelId:"synthetic-channel",liveBroadcastContent:"none",description:"not returned"}});
+const detail=(title="架空作者 - 架空曲 (Original Version) (Official Audio)")=>({id,contentDetails:{duration:"PT5M42S"},status:{privacyStatus:"public",embeddable:true},snippet:{title,channelId:"synthetic-channel",liveBroadcastContent:"none",description:"not returned"}});
 function setup({allowed=true,registered=id,verify=async()=>detail()}={}){
  let count=0;
  const service=createService({authorize:async()=>allowed,clock:()=>now,repository:{getSong:async()=>({title:context.trackName,artist:context.artistName}),isRetired:async()=>false,getMapping:async()=>({video_id:registered,youtube_checked_at:new Date(now).toISOString()}),insertFirst:()=>a.fail("write")},search:()=>a.fail("search"),verify:async(...args)=>{count++;return verify(...args)}});
@@ -58,4 +58,13 @@ test("metadata failure cached for mounted practice and distinguished from missin
  const api=createPracticeVideoClient({supabaseUrl:iso,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}})}},getPracticeVideoEndpoint(iso),iso);
  const result=await api.metadata(recordId,id);a.deepEqual(result,{id,metadataFailed:true});await api.metadata(recordId,id);a.equal(calls,1);
  const {selectWithContext}=await import("../prc-video-context.js");const r=selectWithContext({context,response:{state:"failed",generation:1,videoId:id},items:[item(1)]});a.equal(r.videoContext.metadataState,"unavailable");a.equal(r.candidates.length,1);a.equal(r.selectedId,null);
+});
+
+test("provider duration missing or inconsistent never auto-selects despite reviewed channel",async()=>{
+ const {selectWithContext}=await import("../prc-video-context.js");
+ for(const duration of [undefined,"PT5M45S","PT0S","invalid"]){
+ const video={...detail(),contentDetails:{duration}};
+ const out=selectWithContext({context,response:{state:"ok",generation:1,videoId:id,video},verifiedChannels:[{channelId:"synthetic-channel",artistName:context.artistName,reviewed:true}],items:[item(1)]});
+ a.equal(out.selectedId,null);a.notEqual(out.state,"auto_provisional");
+ }
 });
