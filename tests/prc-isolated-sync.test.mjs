@@ -91,3 +91,12 @@ test('reviewed release hints propagate through isolated adapter and reject incom
  const unreviewed=await createRegistrationEvaluation({...options,releaseHints:[{...hint,reviewed:false}]}).evaluateIsolatedCandidates([video()],args);
  assert.equal(unreviewed[0].candidates.length,1);
 });
+
+test('A15 bilingual exploration only enables comparison, never measurement or selection',()=>{
+ const artistName='架空歌手',channelId='UC'+'a'.repeat(22),songId='synthetic-song';
+ const v=video({snippet:{title:'Example',channelId,channelTitle:'Exampleartist - Topic',liveBroadcastContent:'none'},recordingDeclarations:{album:'Example Album',conflict:false}});
+ const evidence={source:'bilingual_topic_search',mode:'comparison_only',identityVerified:false,song:{id:songId,title:'Example',artist:artistName},videoId:id,channelId,alias:'exampleartist',searchStatus:'review_only',seed:{videoId:'bbbbbbbbbbb',channelId:'UC'+'b'.repeat(22),title:'架空歌手 / Example - Music Video -',channelTitle:'架空歌手 Exampleartist'},witness:{videoId:id,channelId,title:'Example',channelTitle:'Exampleartist - Topic'}};
+ const run=(es)=>evalWith({context:{...context,artistName},response:{state:'ok',generation:1,videoId:id,video:v},items:[item(1,{artistName})],songId,topicExplorationEvidence:es,playerDurationVerified:true,usableSyncedIds:[1]});
+ const r=run([evidence]);assert.equal(r.state,'advisory');assert.equal(r.candidates[0].mode,'comparison_only');assert.equal(r.candidates[0].canMeasure,false);assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
+ for(const es of [[],[evidence,evidence],[{...evidence,identityVerified:true}],[{...evidence,channelId:'wrong'}],[{...evidence,song:{...evidence.song,id:'other'}}],[{...evidence,alias:'wrong'}]])assert.equal(run(es).reason,'SONG_IDENTITY_UNESTABLISHED');
+});
