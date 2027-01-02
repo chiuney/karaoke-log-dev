@@ -160,3 +160,12 @@ test('A22 UNI33 observed Run Away titles parse without proving recording identit
 test('A22 UNI33 unrelated same artist titles stay excluded',()=>{
  const f=a22Observed.find(x=>x.artistName==='back number');for(const x of f.results.slice(1)){const out=evalWith({context:{...context,videoId:x.video.id,trackName:f.trackName,artistName:f.artistName},response:{state:'ok',generation:1,videoId:x.video.id,video:x.video},items:[]});assert.equal(out.identityReason,'TRACK_TITLE_UNESTABLISHED');assert.equal(out.productSelectionAllowed,false);}
 });
+
+test('A23 observed bilingual title is comparison evidence only',()=>{
+ const f=a22Observed.find(x=>x.artistName==='back number'),songId='a23-fixture';
+ const alias={songId,trackName:f.trackName,artistName:f.artistName,titleAlias:'Netanderthal Jin',reviewed:true,source:'fixture reviewed listing'};
+ for(const [i,x] of f.results.entries()){
+ const out=evalWith({songId,reviewedSongAliases:[alias],context:{...context,videoId:x.video.id,trackName:f.trackName,artistName:f.artistName},response:{state:'ok',generation:1,videoId:x.video.id,video:x.video},items:[]});
+ assert.equal(out.identityDiagnostics.titleMatched,i===0);assert.equal(out.identityDiagnostics.recordingIdentityVerified,false);assert.equal(out.productSelectionAllowed,false);assert.equal(out.selectedId,null);
+ }
+});
