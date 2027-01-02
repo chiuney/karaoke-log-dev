@@ -7,6 +7,25 @@ await page.route('**/*',async route=>{const u=new URL(route.request().url()),nam
 await page.goto('https://trial.invalid/prc-uni35-comparison.html');
 assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('iframe').count(),0);
 const result=await page.evaluate(async()=>{
+ const {createLimitedMaterialLoader}=await import('./prc-uni39-limited-loader.js');
+ const ids=[1883831,11373028];
+ const fixture={id:ids[0],trackName:'ミュージック',artistName:'サカナクション',duration:323,instrumental:false,syncedLyrics:'[00:00.00]架空行A\n[00:02.00]架空行B'};
+ const response=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json'}});
+ const reject=async(fn)=>{try{await fn()}catch{return}throw Error('expected rejection')};
+ let calls=0;
+ const make=(fetcher,authorized=()=>true)=>createLimitedMaterialLoader({fetcher,authorized});
+ const loader=make(async()=>{calls++;return response(fixture)});
+ const material=await loader.get(ids[0]);
+ if(material.rowCount!==2||material.selectedId!==null||material.canMeasure||material.productSelectionAllowed)throw Error('material gate');
+ await reject(()=>loader.get(ids[0]));await reject(()=>loader.get(ids[1]));if(calls!==1)throw Error('duplicate');
+ for(const bad of [{...fixture,id:ids[1]},{...fixture,artistName:'wrong'},{...fixture,duration:300},{...fixture,syncedLyrics:null},{...fixture,syncedLyrics:'invalid'}]){
+ const l=make(async()=>response(bad));await reject(()=>l.get(ids[0]));await reject(()=>l.get(ids[1]));
+ }
+ for(const status of [429,500]){const l=make(async()=>response({},status));await reject(()=>l.get(ids[0]));await reject(()=>l.get(ids[1]));}
+ const interrupted=make(async()=>{throw Error('network')});await reject(()=>interrupted.get(ids[0]));await reject(()=>interrupted.get(ids[1]));
+ const denied=make(async()=>{throw Error('unexpected fetch')},()=>false);await reject(()=>denied.get(ids[0]));
+ const fallback=make(async url=>url.endsWith(String(ids[0]))?response({},404):response({...fixture,id:ids[1]}));await reject(()=>fallback.get(ids[0]));if((await fallback.get(ids[1])).id!==ids[1])throw Error('fallback');
+
  const {createComparisonTrial,VIDEO_ID,CANDIDATE_IDS}=await import('./prc-uni35-comparison-trial.js');
  let time=1,state=2,rate=1,duration=323,visible=true,allowed=true,clock=0,id=VIDEO_ID;
  const host=document.getElementById('lyrics'),stops=[];
