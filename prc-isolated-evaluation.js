@@ -77,12 +77,16 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  const evaluation=createRegistrationEvaluation({...context,provider:{search:provider.search},
    allowed:active,rightsApproved:active,isolatedTrialAllowed:active,signal});
  const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,reviewedSongAliases:[...catalogAliasesFor(song),...reviewedSongAliases],topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
+ // TEST-03: retain only the metadata from the SAME in-memory search. This
+ // explains rejected IDs without a second request or acquiring lyric text.
+ const items=await evaluation.search();
+ const lyricsMetadata=items.map(({id,trackName,artistName,albumName,duration,instrumental,hasSyncedLyrics,hasPlainLyrics})=>({id,trackName,artistName,albumName,duration,instrumental,hasSyncedLyrics,hasPlainLyrics}));
  requireActive();
  if(!sameSong(song,await authorize()))throw Error('RECORD_CHANGED');
  // Keep the server search classification separate: review leads never become exact
  // or product candidates. API duration is not actual player-duration evidence.
  return {state:results.some(r=>r.candidates.length)?'advisory':'hold',reason:results.some(r=>r.candidates.length)?'METADATA_EVALUATION_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,
-   ...context,discovery,results:results.map((result,i)=>({videoId:videos[i].id,
+   ...context,discovery,lyricsMetadata,practicalSyncStatus:'unconfirmed',results:results.map((result,i)=>({videoId:videos[i].id,
     searchClass:i<exact.length?'exact':'review',video:videos[i],
     ...(i>=exact.length&&discovery.topicExplorationEvidence.some(e=>e.videoId===videos[i].id)?{topicExplorationEvidence:discovery.topicExplorationEvidence.find(e=>e.videoId===videos[i].id)}:{}),evaluation:result}))};
 }
