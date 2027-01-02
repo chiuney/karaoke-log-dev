@@ -100,3 +100,17 @@ test('A15 bilingual exploration only enables comparison, never measurement or se
  const r=run([evidence]);assert.equal(r.state,'advisory');assert.equal(r.candidates[0].mode,'comparison_only');assert.equal(r.candidates[0].canMeasure,false);assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
  for(const es of [[],[evidence,evidence],[{...evidence,identityVerified:true}],[{...evidence,channelId:'wrong'}],[{...evidence,song:{...evidence.song,id:'other'}}],[{...evidence,alias:'wrong'}]])assert.equal(run(es).reason,'SONG_IDENTITY_UNESTABLISHED');
 });
+
+test('A21 reviewed title alias is scoped and comparison only',()=>{
+ const songId='synthetic-song';
+ const alias={songId,trackName:'Example',artistName:'Artist',titleAlias:'別名',reviewed:true,source:'synthetic official listing'};
+ const response={state:'ok',generation:1,videoId:id,video:video({snippet:{...video().snippet,title:'別名'}})};
+ const run=(reviewedSongAliases)=>evalWith({response,songId,reviewedSongAliases,playerDurationVerified:true,usableSyncedIds:[1]});
+ const out=run([alias]);assert.equal(out.state,'advisory');assert.equal(out.candidates[0].mode,'comparison_only');assert.equal(out.candidates[0].canMeasure,false);assert.equal(out.selectedId,null);assert.equal(out.productSelectionAllowed,false);
+ for(const rows of [[],[{...alias,reviewed:false}],[{...alias,songId:'other'}],[{...alias,source:''}]])assert.equal(run(rows).reason,'SONG_IDENTITY_UNESTABLISHED');
+});
+test('A21 same artist different title and same title unknown artist remain excluded',()=>{
+ const run=(snippet)=>evalWith({response:{state:'ok',generation:1,videoId:id,video:video({snippet:{...video().snippet,...snippet},recordingDeclarations:null})}});
+ assert.equal(run({title:'Different Song'}).identityReason,'TRACK_TITLE_UNESTABLISHED');
+ assert.equal(run({channelTitle:'Other - Topic'}).identityReason,'ARTIST_IDENTITY_UNESTABLISHED');
+});
