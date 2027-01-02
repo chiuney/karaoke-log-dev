@@ -1,0 +1,26 @@
+B-16 binding + scoring evidence
+v24.24.0
+Python 3.12.16
+ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers
+
+Command: python3 scripts/prc-b-calibration-binding-fixture.py artifacts/prc-b-binding
+PASS valid tagged recording and exact five audio frequency IDs, PTS and hashes; no formal credit
+PASS reject wrong recording hash
+PASS reject wrong full tag
+PASS reject duplicated event ID
+PASS reject real frame outside event
+PASS reject wrong tag frame
+PASS reject repeated tone with correct event count and visual tags
+
+Command: node scripts/prc-b-score-fixture.mjs artifacts/prc-b-score artifacts/prc-b-binding
+{"test":"qualified synthetic 15 rows","state":"pass","formalMeasurement":false,"observedCount":15,"uncertainty":0.07200000000000314,"mae":0.10000000000000032,"max":0.10000000000000142}
+{"test":"missing independent reference approval","state":"not_measured","reason":"INDEPENDENT_AV_BOUND_REQUIRED","formalMeasurement":false}
+{"test":"external AV bound over budget","state":"not_measured","reason":"METHOD_UNVERIFIED","formalMeasurement":false}
+{"test":"frame PTS not present","state":"not_measured","reason":"ANCHOR_NOT_ACTUAL_FRAME_PTS","formalMeasurement":false}
+{"test":"mismatched visible tag","state":"not_measured","reason":"CAPTURE_ANCHOR_CORRESPONDENCE_FAILED","formalMeasurement":false}
+{"test":"wrong independent time mapping","state":"not_measured","reason":"ANCHOR_OUTSIDE_REVIEWED_MAPPING","formalMeasurement":false}
+{"test":"nonadjacent display frames","state":"not_measured","reason":"DISPLAY_BRACKET_NOT_ADJACENT_ACTUAL_FRAMES","formalMeasurement":false}
+{"test":"unrelated vocal PTS bracket","state":"not_measured","reason":"OBSERVATION_OUTSIDE_EVENT_BRACKET","formalMeasurement":false}
+{"test":"too-small display resolution","state":"not_measured","reason":"EVENT_RESOLUTION_BOUND_TOO_SMALL","formalMeasurement":false}
+{"test":"synthetic as authorized recording","state":"not_measured","reason":"INDEPENDENT_AV_BOUND_REQUIRED","formalMeasurement":false}
+PASS: 5/5 known +30 ms offsets within observed bounds; no formal credit
