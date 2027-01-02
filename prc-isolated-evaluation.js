@@ -14,7 +14,7 @@ export function isIsolatedEvaluationRoute(pathname,hash){
 }
 
 export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,recordId,sessionUserId,signal,
- allowed=()=>false,rightsApproved=()=>false,quotaAvailable=()=>false}={}){
+ allowed=()=>false,rightsApproved=()=>false,quotaAvailable=()=>false,reviewedSongAliases=[]}={}){
  const endpoint=getIsolatedCandidateEndpoint(projectOrigin);
  // Deliberately refuse production and ordinary isolated practice, including direct calls.
  if(!endpoint||client?.supabaseUrl!==projectOrigin||!isIsolatedEvaluationRoute(pathname,hash)||new URLSearchParams(hash.slice(1)).getAll('recordId').length!==1||new URLSearchParams(hash.slice(1)).get('recordId')!==recordId||
@@ -67,7 +67,7 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  const provider=createLyricsClient({rightsApproved:active});
  const evaluation=createRegistrationEvaluation({...context,provider:{search:provider.search},
    allowed:active,rightsApproved:active,isolatedTrialAllowed:active,signal});
- const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
+ const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,reviewedSongAliases,topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
  requireActive();
  if(!sameSong(song,await authorize()))throw Error('RECORD_CHANGED');
  // Keep the server search classification separate: review leads never become exact
