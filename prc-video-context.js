@@ -6,7 +6,7 @@ const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
 const kinds=new Set(['studio','live','remix','acoustic','karaoke','cover','edit','remaster','rerecording','alternate']);
 const hasDuration=v=>Number.isFinite(v)&&v>0&&v<=3600;
 const labels=[
- ['studio',/^(?:studio(?: version| recording)|original(?: version| recording)|スタジオ(?:版|音源)|オリジナル(?:版|音源))$/iu],
+ ['studio',/^(?:studio(?: ver\.?| version| recording)|original(?: ver\.?| version| recording)|スタジオ(?:版|音源)|オリジナル(?:版|音源))$/iu],
  ['live',/^(?:live(?: at .+| version| recording)?|ライブ(?:版|音源)?|.+公演)$/iu],
  ['remix',/^(?:(?:[\p{L}\p{N} ._-]+ )?remix(?: version)?|リミックス(?:版)?|リアレンジ(?:版)?)$/iu],
  ['acoustic',/^(?:acoustic(?: version)?|アコースティック(?:版)?)$/iu],
@@ -193,7 +193,7 @@ export function evaluate(rows){
  * retrieval. The trusted caller supplies actual player duration and usable-row
  * evidence separately; API duration alone is only an advisory lead.
  */
-export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],releaseHints=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[],topicExplorationEvidence=[],songId}={}){
+export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],releaseHints=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[],topicExplorationEvidence=[],songId,reviewedSongAliases=[]}={}){
  const empty=(state,reason)=>({state,reason,selectedId:null,productSelectionAllowed:false,candidates:[],excluded:[]});
  if([isolated,authorized,rightsApproved,quotaAvailable,newRegistration].some(v=>v!==true))return empty('blocked','ISOLATION_OR_AUTHORIZATION_UNCONFIRMED');
  if(!context||!validId(context.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1||!norm(context.trackName)||!norm(context.artistName))return empty('hold','INVALID_CONTEXT');
@@ -220,10 +220,14 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const seedLabel=norm(e?.seed?.channelTitle);
  const topicComparison=Boolean(e&&e.source==='bilingual_topic_search'&&e.mode==='comparison_only'&&e.identityVerified===false&&songId&&e.song?.id===songId&&norm(e.song.title)===norm(context.trackName)&&norm(e.song.artist)===artist&&e.channelId===sn.channelId&&/^UC[A-Za-z0-9_-]{22}$/.test(e.channelId)&&alias&&alias!==compact(artist)&&compact(channel)===alias+'topic'&&norm(sn.title)===norm(context.trackName)&&['first_page_review','review_only'].includes(e.searchStatus)&&validId(e.seed?.videoId)&&e.seed.videoId!==context.videoId&&/^UC[A-Za-z0-9_-]{22}$/.test(e.seed.channelId)&&e.seed.channelId!==e.channelId&&seedLabel.startsWith(artist+' ')&&compact(seedLabel.slice(artist.length))===alias&&titleSignals(e.seed.title,context.trackName,context.artistName,false).match&&validId(e.witness?.videoId)&&e.witness.channelId===e.channelId&&compact(e.witness.channelTitle)===alias+'topic');
  // A-21: distinguish title evidence from artist evidence; metadata remains advisory.
- const titleOnly=titleSignals(sn.title,context.trackName,context.artistName,true);
+ // Reviewed aliases are scoped to the canonical song and artist, not inferred translations.
+ const aliasRows=Array.isArray(reviewedSongAliases)?reviewedSongAliases.filter(a=>a?.reviewed===true&&a.songId===songId&&songId&&norm(a.trackName)===norm(context.trackName)&&norm(a.artistName)===artist&&typeof a.source==='string'&&a.source.trim()):[];
+ const titles=[...new Set([context.trackName,...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))])];
+ const artists=[...new Set([context.artistName,...aliasRows.map(a=>a.artistAlias).filter(a=>norm(a))])];
+ const titleOnly= titles.flatMap(t=>artists.map(a=>titleSignals(sn.title,t,a,true))).find(t=>t.match)||titleSignals(sn.title,context.trackName,context.artistName,true);
  const artistSupported=trusted||declaredArtist===artist||channelNameMatches||topicComparison;
  const title=titleSignals(sn.title,context.trackName,context.artistName,artistSupported);
- const identityDiagnostics={titleMatched:titleOnly.match,artistSupported,artistConflict:Boolean(declaredArtist&&declaredArtist!==artist),recordingIdentityVerified:false};
+ const identityDiagnostics={titleMatched:titleOnly.match,artistSupported,artistConflict:Boolean(declaredArtist&&declaredArtist!==artist),recordingIdentityVerified:false,reviewedAliasTitleMatched:titleOnly.match&&!titleSignals(sn.title,context.trackName,context.artistName,true).match};
  if(!title.match)return {...empty('excluded','SONG_IDENTITY_UNESTABLISHED'),identityDiagnostics,identityReason:!titleOnly.match?'TRACK_TITLE_UNESTABLISHED':'ARTIST_IDENTITY_UNESTABLISHED'};
 
  const declaredKind=labels.find(([,re])=>re.test(norm(video.recordingDeclarations?.version)))?.[0];
