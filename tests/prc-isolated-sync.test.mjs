@@ -91,3 +91,12 @@ test('reviewed release hints propagate through isolated adapter and reject incom
  const unreviewed=await createRegistrationEvaluation({...options,releaseHints:[{...hint,reviewed:false}]}).evaluateIsolatedCandidates([video()],args);
  assert.equal(unreviewed[0].candidates.length,1);
 });
+
+test('isolated rejection diagnostics preserve existing selection gates',()=>{
+ const r=evalWith({items:[item(1,{duration:345}),item(2,{hasSyncedLyrics:false}),item(3,{artistName:'Other'}),item(4)]});
+ assert.deepEqual(r.candidates.map(c=>c.id),[4]);
+ assert.ok(r.excluded.some(c=>c.id===1&&c.reason==='DURATION_OUTSIDE_ISOLATED_NEAR'));
+ assert.ok(r.excluded.some(c=>c.id===2&&c.reason==='SYNCED_LYRICS_REQUIRED'));
+ assert.ok(r.excluded.some(c=>c.id===3&&c.reason==='SONG_MISMATCH'));
+ assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
+});
