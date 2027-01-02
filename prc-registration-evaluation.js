@@ -33,7 +33,7 @@ export function createRegistrationEvaluation({trackName,artistName,provider,allo
    isolated:true,authorized:true,rightsApproved:true,quotaAvailable,newRegistration,expectedKind,topicExplorationEvidence,songId,reviewedSongAliases,
    playerDurationVerified:Object.hasOwn(playerDurations,video.id),usableSyncedIds:usableSyncedIdsByVideo[video.id]??[]
   }));
-  if(results.reduce((n,r)=>n+r.candidates.length,0)>1)for(const result of results)for(const candidate of result.candidates)candidate.mode="comparison_only";
+  if(results.reduce((n,r)=>n+r.candidates.length,0)>1)for(const result of results)for(const candidate of result.candidates){candidate.mode="comparison_only";candidate.canMeasure=false;}
   return results;
  }
  return {evaluateCandidates,evaluateIsolatedCandidates,search};
