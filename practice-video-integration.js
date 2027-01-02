@@ -1,5 +1,5 @@
 import {createPracticeVideoClient,getPracticeVideoEndpoint} from "./prc-video-client.js";
-import {mountVideoPicker} from "./prc-video-picker.js?v=prc-ui19";
+import {mountVideoPicker} from "./prc-video-picker.js?v=prc-uiux02";
 import {preparePracticePitch,mountPracticePitch} from "./prc-practice-pitch.js?v=prc-pitch-v1";
 
 export function installPracticeVideoStyles(doc=document){
@@ -119,17 +119,12 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-adjust summary,.prc-v15-video-url summary{min-height:44px;display:flex;align-items:center;color:var(--accent)}
  .prc-v15-adjust-row{display:grid;grid-template-columns:1fr 64px 64px;gap:8px}
  .prc-v15-video-url input{width:100%;min-height:44px}
- .prc-v15-video-url button,.prc-v15-menu button,.prc-v15-menu a{min-height:44px}
+ .prc-v15-video-url button{min-height:44px}
  .prc-v15-lyric-nav{min-height:44px;width:44px}
  .prc-session-fallback{font-size:12px;min-height:44px}
  .prc-v15-picker{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}
  .prc-v15-picker>*{grid-column:1/-1}
  .prc-v15-picker>.prc-simple-status{grid-column:1;margin:0}
- .prc-v15-picker>.prc-v15-menu{grid-column:2;grid-row:1;justify-self:end}
- .prc-v15-menu summary{list-style:none;display:grid;place-items:center;min-width:44px;min-height:44px;font-size:24px;cursor:pointer}
- .prc-v15-menu summary::-webkit-details-marker{display:none}
- .prc-v15-menu a{display:block;color:var(--accent);padding:8px}
- .prc-v15-picker:has(.prc-v15-menu:not([hidden]))>.prc-v15-video-url:not([open]){display:none}
  .prc-session-host button,.prc-session-host select{box-sizing:border-box;min-width:44px;min-height:44px}
  @media(max-width:360px){.prc-v15-transport{grid-template-columns:64px minmax(44px,1fr) 54px minmax(44px,1fr) 0px}.prc-session-panel .prc-v15-transport button{min-width:44px}}
  /* v1.5 visual reconciliation: keep transport, permission and playback paths unchanged. */
@@ -389,8 +384,6 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-toolbar .prc-v15-transport button:last-child:before{content:"5 ↷"}
  .prc-v15-picker>.prc-v16-video-heading{grid-column:1;grid-row:1;align-self:start;display:flex;align-items:center;min-height:44px;color:var(--ink);font-size:14px;font-weight:500;margin:0}
  .prc-v15-picker>.prc-simple-status{grid-column:1/-1}
- .prc-v15-menu .prc-session-fallback{font-size:13px}
- .prc-v15-menu button{display:block}
  .prc-simple [hidden]{display:none!important}
  /* v1.7: final mock alignment; shared analysis picker overrides only its placement. */
  .prc-simple-header{padding:8px 12px 2px}
@@ -446,13 +439,6 @@ export function installPracticeVideoStyles(doc=document){
  .prc-v15-repeat-box .prc-session-range-status strong{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
  .prc-v15-picker{position:relative}
  .prc-v15-picker>.prc-v16-video-heading{min-height:44px;font-size:12px;color:var(--muted)}
- .prc-v15-picker>.prc-v15-menu{position:relative}
- .prc-v15-menu summary{color:var(--accent)}
- .prc-video-menu-items{position:absolute;right:0;top:100%;z-index:20;width:200px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px var(--shadow-color);border-radius:10px;padding:4px;display:grid}
- .prc-v15-menu:not([open]) .prc-video-menu-items{display:none}
- .prc-v15-menu .prc-video-menu-items>button,.prc-v15-menu .prc-video-menu-items>a{width:100%;min-height:44px;text-align:left;background:none;border:0;border-radius:6px;padding:10px;color:var(--ink);font:inherit;font-size:14px;text-decoration:none;display:flex;align-items:center}
- .prc-v15-menu .prc-video-menu-items>*+*{border-top:1px solid var(--line)}
- .prc-v15-menu .prc-video-menu-items>button:hover,.prc-v15-menu .prc-video-menu-items>a:hover{background:var(--surface-subtle)}
  /* Compact settings and shared control styling. */
  .prc-v16-lyrics-flow{isolation:isolate;z-index:2;overflow:visible}
  .prc-lyrics-settings-trigger{display:grid;place-items:center;width:44px;height:44px;margin-left:auto;border:0;background:transparent;color:var(--accent);border-radius:var(--radius-control);padding:0;cursor:pointer}
@@ -502,6 +488,73 @@ export function installPracticeVideoStyles(doc=document){
  @media(max-width:360px){.prc-v15-toolbar{grid-template-columns:minmax(60px,1fr) minmax(44px,1fr) 54px minmax(44px,1fr) minmax(60px,1fr);gap:2px}}
  .prc-simple [hidden]{display:none!important}
 
+ /* UIUX-02 — existing Modern Elegance tokens; lyrics, controls, repeat, video. */
+ .prc-simple{padding:var(--space-1) var(--page-padding) var(--space-2)}
+ .prc-simple-header{padding-inline:var(--page-padding)}
+ .prc-simple-card:has(.prc-session-host)>.prc-session-host{order:1;gap:var(--space-2)}
+ .prc-simple-card:has(.prc-session-host)>.prc-v15-picker{order:3;margin-top:var(--space-2)}
+ .prc-simple-card:has(.prc-session-host)>.prc-simple-player{order:4}
+ .prc-simple-card:has(.prc-session-host)>.prc-video-diagnostic{order:5}
+ .prc-v15-picker>.prc-uiux-youtube-link{grid-column:2;grid-row:1;display:flex;align-items:center;min-height:var(--control-height);color:var(--accent);font-size:var(--font-caption)}
+ .prc-session-panel.prc-uiux02{gap:var(--space-2)}
+ .prc-uiux02 .prc-v16-lyrics-flow{padding:var(--space-2);background:var(--card);border-radius:var(--radius-card);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left}
+ .prc-uiux02 .prc-v16-lyrics-flow>h3{display:block;border:0;padding:0;grid-column:1;grid-row:1;margin:0;font-size:var(--font-body)}
+ .prc-uiux02 .prc-v16-lyrics-flow>div:not(.prc-uiux-timing){grid-column:1/-1;grid-row:2;min-width:0}
+ .prc-uiux02 .prc-v16-lyrics-flow>.prc-simple-status{grid-column:1/-1;grid-row:3;text-align:center}
+ .prc-uiux02 .prc-lyrics-settings-trigger{position:static;grid-row:1;grid-column:2;justify-self:end}
+ .prc-uiux02 .prc-uiux-lyrics{display:block;padding:0;min-height:0}
+ .prc-uiux02 .prc-uiux-lyrics h3{display:none}
+ .prc-uiux02 .prc-v16-lyrics-flow:has(.prc-uiux-lyrics) .prc-lyrics-settings-trigger{position:static;z-index:2;grid-row:1}
+ .prc-uiux02 .prc-v16-lyrics-flow:has(.prc-uiux-lyrics)>.prc-lyrics-settings-trigger{margin:0}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-lines{position:relative;max-height:none!important;min-height:calc(var(--control-height)*4)!important;overflow-y:visible!important;touch-action:pan-y;overscroll-behavior:contain}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-lines[data-follow=false],.prc-uiux02 .prc-uiux-plain-lyrics{max-height:calc(var(--control-height)*4)!important;min-height:calc(var(--control-height)*4);overflow-y:auto!important;overscroll-behavior:contain}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-line{border-radius:var(--radius-control);font-size:var(--font-body)!important;padding:var(--space-1) var(--space-2);line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-line[data-previous=true]:not([aria-current=true]){color:var(--muted)}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-line[data-next=true]{font-size:var(--font-body)!important;color:var(--ink)}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-line[aria-current=true]{font-size:var(--font-heading)!important;font-weight:var(--font-bold)!important;background:var(--surface-accent);color:var(--accent)}
+ .prc-uiux02 .prc-uiux-lyrics [data-selecting=true] .prc-lyrics-line[aria-pressed=true]{border-color:var(--accent);background:var(--surface-accent)}
+ .prc-uiux02 .prc-uiux-lyrics .prc-lyrics-line[aria-disabled=true]{opacity:1;cursor:default}
+ .prc-uiux02 .prc-uiux-plain-lyrics{margin:0;text-align:center;line-height:1.7;padding:var(--space-2);overflow-wrap:anywhere}
+ .prc-uiux-lyrics-nav{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+ .prc-uiux-lyrics-nav .prc-v15-lyric-nav{margin:0;width:var(--control-height)}
+ .prc-uiux-lyrics-nav .prc-session-button{width:auto;flex:1}
+ .prc-uiux-lyric-actions,.prc-uiux-editor-actions,.prc-uiux-range-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+ .prc-uiux02 .prc-lyrics-settings-slot:has(dialog:not([hidden])){display:block;position:fixed;width:0;height:0;pointer-events:none}
+ .prc-uiux02 .prc-lyrics-settings-slot dialog{pointer-events:auto}
+ .prc-uiux02 .prc-settings-body{position:fixed;inset:auto 0 0;width:min(100%,var(--page-max));max-width:100%;max-height:80dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card) var(--radius-card) 0 0;margin:0 auto;padding:var(--space-3) var(--page-padding) calc(var(--space-3) + env(safe-area-inset-bottom,0px));text-align:left}
+ .prc-uiux02 .prc-settings-body::backdrop{background:var(--shadow-color)}
+ .prc-uiux02 .prc-uiux-timing{grid-column:1/-1;display:grid;gap:var(--space-1);background:var(--surface-subtle);border-radius:var(--radius-control);padding:var(--space-2)}
+ .prc-uiux02 .prc-uiux-timing .prc-session-button{color:var(--accent)}
+ .prc-uiux02 .prc-v15-controls{padding:var(--space-2) var(--space-3);gap:var(--space-1)}
+ .prc-uiux02 .prc-v15-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-2)}
+ .prc-uiux02 .prc-v15-toolbar .prc-v15-transport{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));align-items:center;justify-items:center;gap:var(--space-2)}
+ .prc-uiux02 .prc-v15-toolbar .prc-v15-transport button{grid-row:auto!important;grid-column:auto!important;min-width:var(--control-height);width:auto}
+ .prc-uiux02 .prc-v15-toolbar .prc-session-options{display:block;margin:0}
+ .prc-uiux-rates,.prc-uiux-methods{display:grid;gap:var(--space-2)}
+ .prc-uiux-rates{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .prc-uiux-rates button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+ .prc-uiux-rates button[data-pending=true]:not([aria-pressed=true]){border-color:var(--accent);border-style:dashed}
+ .prc-uiux02 .prc-v15-repeat-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin:var(--space-1) 0 0}
+ .prc-uiux02 .prc-v15-repeat-heading h3{margin:0;white-space:nowrap}
+ .prc-uiux02 .prc-v15-repeat-heading button{width:auto;color:var(--accent);background:none;border:0}
+ .prc-uiux02 .prc-uiux-range-actions .prc-session-button{border:0;background:transparent;color:var(--accent)}
+ .prc-uiux-range-editor{display:grid;gap:var(--space-2);min-width:0;padding:var(--space-2);background:var(--surface-subtle);border-radius:var(--radius-control)}
+ .prc-uiux-range-editor h4{font-size:var(--font-body);margin:0}
+ .prc-uiux-range-track{position:relative;height:var(--control-height);isolation:isolate}
+ .prc-uiux-range-track:before{content:"";position:absolute;inset:calc(50% - 2px) 22px auto;height:4px;background:linear-gradient(to right,var(--line-accent) 0 var(--range-start),var(--accent) var(--range-start) var(--range-end),var(--line-accent) var(--range-end) 100%);border-radius:var(--radius-control)}
+ .prc-uiux-range-track input{position:absolute;inset:0;width:100%;height:var(--control-height);padding:0;margin:0;appearance:none;-webkit-appearance:none;background:transparent;pointer-events:none}
+ .prc-uiux-range-track input::-webkit-slider-runnable-track{height:4px;background:transparent}
+ .prc-uiux-range-track input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;pointer-events:auto;width:44px;height:44px;margin-top:-20px;background:radial-gradient(circle,var(--accent) 0 9px,var(--card) 9px 11px,transparent 11px);border:0;border-radius:50%}
+ .prc-uiux-range-track input::-moz-range-track{height:4px;background:transparent}
+ .prc-uiux-range-track input::-moz-range-thumb{pointer-events:auto;width:44px;height:44px;background:radial-gradient(circle,var(--accent) 0 9px,var(--card) 9px 11px,transparent 11px);border:0;border-radius:50%}
+ .prc-uiux-range-track input:focus{z-index:2}
+ .prc-uiux-draft-times{margin:0;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
+ .prc-uiux-range-bounds{display:grid;gap:var(--space-1)}
+ .prc-uiux02 .prc-uiux-range-bounds .prc-v15-adjust-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(44px,1fr));align-items:center;gap:var(--space-2)}
+ .prc-uiux02 .prc-uiux-editor-actions button:last-child,.prc-uiux02 .prc-uiux-lyric-actions button:last-child{background:var(--accent);color:var(--on-accent)}
+ .prc-uiux02 .prc-simple-status:empty{display:none}
+ .prc-uiux02 [hidden]{display:none!important}
+
  `;
  doc.head.append(style);
 }
@@ -541,7 +594,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
  diagnosticText.className="prc-simple-status";diagnosticText.setAttribute("role","status");
  retryPractice.type="button";retryPractice.className="prc-session-button";retryPractice.textContent="練習プレーヤーを再試行";retryPractice.hidden=true;
  diagnostic.append(diagnosticText,retryPractice);card.append(preview,diagnostic);section.append(card);host.append(section);
- let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null,mounting=false,nativeTimeout=null;
+ let selected=null,loadedFrame=null,disposePitch=null,disposePractice=null,mounting=false,nativeTimeout=null,retryMode=null;
  const active=()=>allowed()&&!signal.aborted&&card.isConnected;
  const advisoryAllowed=()=>projectOrigin==="https://mpewcakridmkfwefcilm.supabase.co"&&practiceCandidate===true&&ownerV2===true&&lyricsTrial===true&&active();
  let registrationEvaluation=null,sharedLyricsProvider=null;
@@ -563,9 +616,9 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   try{const url=new URL(frame.src);return url.origin==="https://www.youtube.com"&&url.pathname==="/embed/"+id&&url.searchParams.get("autoplay")==="0";}catch{return false;}
  };
  signal.addEventListener("abort",()=>{clearTimeout(nativeTimeout);disposePractice?.();disposePractice=null;disposePitch?.();disposePitch=null;selected=loadedFrame=null;preview.replaceChildren();section.remove();},{once:true});
- function clearDiagnostic(){diagnostic.hidden=true;diagnosticText.textContent="";retryPractice.hidden=true;}
- function showDiagnostic(message,retry=false){
-  diagnostic.hidden=false;diagnosticText.textContent=message;retryPractice.hidden=!retry;
+ function clearDiagnostic(){retryMode=null;diagnostic.hidden=true;diagnosticText.textContent="";retryPractice.hidden=true;}
+ function showDiagnostic(message,mode=null){
+  retryMode=mode;diagnostic.hidden=false;diagnosticText.textContent=message;retryPractice.hidden=!mode;retryPractice.textContent=mode==="native"?"動画を再読み込み":"練習プレーヤーを再試行";
  }
  function showNative(id,{reason=null,stage=null,keepDiagnostic=false}={}){
   clearTimeout(nativeTimeout);
@@ -587,10 +640,10 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   preview.replaceChildren(frame);
   if(reason){
    const safe=x=>typeof x==="string"&&/^[A-Z0-9_]{1,80}$/.test(x)?x:"UNKNOWN";
-   showDiagnostic("練習プレーヤーに接続できませんでした（"+safe(reason)+" / "+safe(stage)+"）。標準プレーヤーに切り替えました。動画が表示されない場合は動画メニューから再読み込みできます。",true);
+   showDiagnostic("練習プレーヤーに接続できませんでした（"+safe(reason)+" / "+safe(stage)+"）。標準プレーヤーに切り替えました。", "practice");
   }
   // iframe load also fires when an embedded page fails. It is not proof of playback.
-  nativeTimeout=setTimeout(()=>{if(active()&&frame===preview.querySelector("iframe")&&loadedFrame!==frame&&!reason)showDiagnostic("動画の読み込みを確認できませんでした（NATIVE_LOAD_TIMEOUT）。動画メニューから再読み込みできます。");},10000);
+  nativeTimeout=setTimeout(()=>{if(active()&&frame===preview.querySelector("iframe")&&loadedFrame!==frame&&!reason)showDiagnostic("動画の読み込みを確認できませんでした（NATIVE_LOAD_TIMEOUT）。","native");},10000);
  }
  function showVideo(id,{registered=false}={}){
   if(registered&&practiceCandidate){
@@ -605,7 +658,7 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
   if(mounting||disposePractice)return;
   mounting=true;clearTimeout(nativeTimeout);clearDiagnostic();let setupStage="MODULE_LOAD";
   try{
-  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-unified-v5");
+  const {mountRegisteredPractice}=await import("./prc-practice-integration.js?v=prc-uiux02");
   if(!active()||selected!==id||disposePractice)return;
   disposePitch?.();disposePitch=null;
   let storage;
@@ -619,13 +672,12 @@ export function connectPracticeVideo({client,projectOrigin,host,recordId,allowed
    getVideoMetadata:()=>active()&&selected===id?api.metadata(recordId,id):null,
    ...(sharedLyricsProvider&&advisoryAllowed()?{lyricsProvider:sharedLyricsProvider}:{}),
    rightsApproved:()=>ownerV2===true&&lyricsTrial===true&&active()&&selected===id,
-   allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。",true);}}});
+   allowed:()=>active()&&selected===id,restoreNative:(reason,stage)=>{if(active()&&selected===id){showNative(id,{reason,stage});if(!reason)showDiagnostic("標準プレーヤーに切り替えました。","practice");}}});
   }catch{if(active()&&selected===id)showNative(id,{reason:"PRACTICE_INIT",stage:setupStage});}
   finally{mounting=false;}
  }
- retryPractice.addEventListener("click",()=>{if(active()&&selected&&practiceCandidate&&!disposePractice)void onRegistered(selected);},{signal});
+ retryPractice.addEventListener("click",()=>{if(!active()||!selected)return;if(retryMode==="native")showNative(selected);else if(retryMode==="practice"&&practiceCandidate&&!disposePractice)void onRegistered(selected);},{signal});
  return mountVideoPicker(card,{api,recordId,allowed:active,signal,preview,canConfirm,onVideo:showVideo,
-   uiActions:{reloadVideo:(_id)=>{if(active()&&selected===_id){if(practiceCandidate){disposePractice?.();disposePractice=null;void onRegistered(_id);}else showNative(_id);}}},
    ...(practiceCandidate?{onRegistered}:{}),...(advisoryAllowed()?{evaluateCandidates}:{})});
 }
 

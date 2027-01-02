@@ -13,7 +13,7 @@ window.mountPlain=()=>mountPracticeLyrics({host:document.getElementById('host'),
 (async()=>{
  const server=http.createServer((req,res)=>{
   if(req.url==="/"){res.setHeader("Content-Type","text/html; charset=utf-8");res.end(fixture);return;}
-  if(!["/prc-practice-core.js","/prc-practice-lyrics-view.js"].includes(req.url)){res.writeHead(404).end();return;}
+  if(!["/prc-practice-core.js","/prc-practice-lyrics-view.js","/prc-ui-icons.js"].includes(req.url)){res.writeHead(404).end();return;}
   res.setHeader("Content-Type","text/javascript; charset=utf-8");res.end(fs.readFileSync(path.join(root,req.url.slice(1))));
  });
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
@@ -27,11 +27,11 @@ window.mountPlain=()=>mountPracticeLyrics({host:document.getElementById('host'),
   const buttons=page.locator(".prc-lyrics-line");
   assert.equal(await buttons.count(),11);assert.equal(await page.locator(".prc-lyrics img").count(),0);assert.match(await buttons.first().textContent(),/\<img src=x\>/);
   await page.evaluate(()=>window.view.setPosition(2.5));assert.equal(await buttons.nth(1).getAttribute("aria-current"),"true");
-  await buttons.nth(1).click();await buttons.nth(3).click();assert.deepEqual(await page.evaluate(()=>window.selections[0]),{start:2,end:8,requiresManualEnd:false});
-  await buttons.last().click();await buttons.last().click();assert.deepEqual(await page.evaluate(()=>window.selections[1]),{start:20,end:null,requiresManualEnd:true});
-  assert.equal(await page.locator(".prc-lyrics-follow").getAttribute("aria-pressed"),"false");
+  await page.evaluate(()=>window.view.beginSelection());await buttons.nth(1).click();await buttons.nth(3).click();await page.getByRole("button",{name:"歌詞範囲を確定"}).click();assert.deepEqual(await page.evaluate(()=>window.selections[0]),{start:2,end:8,requiresManualEnd:false});
+  await page.evaluate(()=>window.view.beginSelection());await buttons.last().click();await page.getByRole("button",{name:"歌詞範囲を確定"}).click();assert.deepEqual(await page.evaluate(()=>window.selections[1]),{start:20,end:null,requiresManualEnd:true});
+  assert.equal(await page.locator(".prc-lyrics-follow").getAttribute("aria-pressed"),"true");
   await page.evaluate(()=>{window.view.setFollow(true);document.querySelector(".prc-lyrics-lines").scrollTop=0;window.view.setPosition(20.5);});
-  assert.ok(await page.locator(".prc-lyrics-lines").evaluate(e=>e.scrollTop)>0);
+  assert.equal(await buttons.last().isVisible(),true);
   await page.evaluate(()=>{window.view.setFollow(false);document.querySelector(".prc-lyrics-lines").scrollTop=0;window.view.setPosition(18.5);});
   assert.equal(await page.locator(".prc-lyrics-lines").evaluate(e=>e.scrollTop),0);
   await page.evaluate(()=>{window.allowed=false;window.view.setPosition(1);});

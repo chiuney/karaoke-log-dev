@@ -97,7 +97,7 @@ async function run(){
      return route.fulfill({contentType:"application/json",headers,body:JSON.stringify([{...metadata(song==="別の合成曲"),hasPlainLyrics:true,hasSyncedLyrics:true}])});
     }
     assert.ok(["/api/get/101","/api/get/102"].includes(p));assert.equal(u.search,"");
-    return route.fulfill({contentType:"application/json",headers,body:JSON.stringify({...metadata(p.endsWith("102")),plainLyrics:"合成行A\n合成行B\n合成行C",syncedLyrics:"[00:59.00]合成行A\n[01:04.00]合成行B\n[01:10.00]合成行C"})});
+    return route.fulfill({contentType:"application/json",headers,body:JSON.stringify({...metadata(p.endsWith("102")),plainLyrics:"直前の合成行\n合成行A\n合成行B\n合成行C（長いフレーズの折り返しを確認するための架空文字列）\n合成行D",syncedLyrics:"[00:54.00]直前の合成行\n[00:59.00]合成行A\n[01:04.00]合成行B\n[01:10.00]合成行C（長いフレーズの折り返しを確認するための架空文字列）\n[01:14.00]合成行D"})});
    }
    if(u.origin==="https://www.youtube.com"&&p==="/iframe_api"){apiLoads++;return route.fulfill({contentType:"text/javascript; charset=utf-8",body:syntheticApi});}
    if(!production&&req.url()===isolation+"/functions/v1/prc-sync-v3-candidates-test"){
@@ -161,8 +161,8 @@ async function run(){
    const select=page.locator("#songTrigger");assert.ok(await select.isVisible());assert.match(await select.textContent(),/合成曲/);await select.click();assert.equal(await page.locator("#songOptions [data-song]").count(),2);await page.getByRole("searchbox").fill("別の");assert.equal(await page.locator("#songOptions [data-song]").count(),1);await select.click();
   }
   await page.locator(".prc-session-clock span").first().filter({hasText:/^1:00$/}).waitFor();
-  const start=page.locator('[data-prc-boundary="start"]'),end=page.locator('[data-prc-boundary="end"]');
-  assert.equal(await end.isVisible(),false);
+  const start=page.getByLabel("練習範囲の開始位置"),end=page.getByLabel("練習範囲の終了位置"),rangeStatus=page.locator(".prc-session-range-status");
+  assert.equal(await end.isVisible(),false);assert.equal(await page.locator(".prc-v15-menu").count(),0);
   assert.equal(await page.locator(".prc-storage").count(),0);
   assert.equal(await page.getByLabel("助走",{exact:true}).isVisible(),false);
   assert.equal(await page.getByRole("button",{name:"歌詞を追加",exact:true}).count(),0);
@@ -174,9 +174,31 @@ async function run(){
    await page.locator(".prc-lyrics-line").first().waitFor();
    await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
    await page.locator('.prc-lyrics-line[aria-current="true"]').filter({hasText:"合成行A"}).waitFor();
-   assert.ok(await page.getByRole("button",{name:"合成行B",exact:true}).isVisible());
-   await page.getByRole("button",{name:"歌詞の設定"}).click();assert.ok(await page.getByRole("region",{name:"歌詞設定"}).isVisible());const layout=await page.evaluate(()=>{const lyrics=document.querySelector(".prc-v16-lyrics-flow").getBoundingClientRect(),settings=document.querySelector(".prc-settings-body").getBoundingClientRect();return settings.top>=lyrics.bottom;});assert.equal(layout,true);await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
-   assert.equal(await page.getByRole("button",{name:"合成行C",exact:true}).isVisible(),false);
+   assert.equal(await page.locator(".prc-lyrics-line:visible").count(),4);
+   assert.ok(await page.locator(".prc-lyrics-line").filter({hasText:"合成行B"}).isVisible());
+   assert.ok(await page.locator(".prc-lyrics-line").filter({hasText:"合成行C"}).isVisible());
+   assert.equal(await page.locator(".prc-lyrics-line").filter({hasText:"合成行D"}).isVisible(),false);
+   const commandsBefore=await frame.evaluate(()=>window.commands.slice());
+   await page.locator(".prc-lyrics-lines").dispatchEvent("wheel",{deltaY:40});
+   assert.equal(await page.locator(".prc-lyrics-lines").getAttribute("data-follow"),"false");
+   assert.equal(await page.locator(".prc-lyrics-line:visible").count(),5);
+   await page.getByRole("button",{name:"再生位置に戻る"}).click();
+   assert.equal(await page.locator(".prc-lyrics-lines").getAttribute("data-follow"),"true");
+   assert.deepEqual(await frame.evaluate(()=>window.commands),commandsBefore);
+   await page.getByRole("button",{name:"歌詞の設定"}).click();
+   const sheet=page.getByRole("dialog",{name:"歌詞設定"});assert.ok(await sheet.isVisible());
+   const layout=await sheet.evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.bottom-innerHeight)<2&&r.top>=0;});assert.equal(layout,true);
+   await page.getByRole("button",{name:"表示タイミング調整"}).click();
+   assert.equal(await sheet.isVisible(),false);assert.ok(await page.locator(".prc-uiux-timing").isVisible());
+   await page.getByRole("button",{name:"歌詞を0.5秒遅らせる"}).click();await page.getByRole("button",{name:"同期調整をリセット"}).click();await page.getByRole("button",{name:"完了",exact:true}).click();
+   await page.getByRole("button",{name:"歌詞の設定"}).click();await page.getByRole("button",{name:"歌詞から区間指定を有効にする"}).click();await page.getByRole("button",{name:"歌詞設定を閉じる"}).click();
+   // Rate state is driven by the actual bridge snapshot; no select/dropdown.
+   await page.waitForFunction(()=>!document.querySelector('button[data-rate="0.5"]').disabled);
+   for(const [value,caption] of [[.5,"0.5×"],[.75,"0.75×"],[1,"1.0×"]]){
+    await page.getByRole("button",{name:caption,exact:true}).click();await page.locator('button[data-rate="'+value+'"][aria-pressed="true"][data-pending="false"]').waitFor();
+   }
+   await page.getByRole("button",{name:"5秒戻す"}).click();await page.locator(".prc-session-clock span").first().filter({hasText:/^0:55$/}).waitFor();
+   await page.getByRole("button",{name:"5秒進む"}).click();await page.locator(".prc-session-clock span").first().filter({hasText:/^1:00$/}).waitFor();
    assert.deepEqual(lyricCalls,["/api/v2/search","/api/get/101"]);
    assert.equal(await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]).includes("合成行A")),false);
   }else{
@@ -193,17 +215,37 @@ async function run(){
    assert.deepEqual(layout,{fits:true,targets:true,undersized:[]},"viewport "+JSON.stringify(size)+" "+JSON.stringify(layout.undersized));
    await page.screenshot({path:"artifacts/prc-video-ui/practice-"+engine+"-"+production+"-"+size.width+".png",fullPage:true});
   }
-  await page.setViewportSize({width:375,height:812});await start.click();await page.screenshot({path:"artifacts/prc-video-ui/start-"+engine+"-"+production+".png",fullPage:true});await frame.evaluate(()=>window.setFixtureTime(65));
-  await page.locator(".prc-session-clock span").first().filter({hasText:/^1:05$/}).waitFor();
-  if(production)await page.locator('.prc-lyrics-line[aria-current="true"]').filter({hasText:"合成行B"}).waitFor();
-  await end.click();
-  assert.ok(await page.getByText(/設定済みの範囲/).isVisible());await page.screenshot({path:"artifacts/prc-video-ui/range-"+engine+"-"+production+".png",fullPage:true});
+  await page.setViewportSize({width:375,height:812});
+  const method=page.getByRole("button",{name:"練習範囲を選ぶ",exact:true}),change=page.getByRole("button",{name:"範囲を変更",exact:true});
+  const openTime=async(button)=>{await button.click();await page.getByRole("button",{name:"範囲を指定する"}).click();};
+  const moveThumb=async(el,value)=>el.evaluate((input,value)=>{input.value=String(value);input.dispatchEvent(new Event("input",{bubbles:true}));},value);
+  await openTime(method);
+  assert.ok(await start.isVisible()&&await end.isVisible());assert.ok(Number(await start.getAttribute("min"))>0);assert.ok(Number(await end.getAttribute("max"))<180);
+  await page.getByRole("button",{name:"曲全体を表示"}).click();assert.equal(await start.getAttribute("min"),"0");assert.equal(await end.getAttribute("max"),"180");
+  await page.getByRole("button",{name:"現在位置付近を表示"}).click();
+  await moveThumb(end,65);await moveThumb(start,60);await moveThumb(end,65);
+  await page.getByRole("button",{name:"範囲を確定"}).click();assert.match(await rangeStatus.textContent(),/1:00〜1:05/);
+  await openTime(change);await page.getByRole("button",{name:"開始位置 −1秒"}).click();await page.getByRole("button",{name:"終了位置 +1秒"}).click();await page.getByRole("button",{name:"キャンセル",exact:true}).click();assert.match(await rangeStatus.textContent(),/1:00〜1:05/);
+  await openTime(change);await page.getByRole("button",{name:"開始位置 −1秒"}).click();await page.getByRole("button",{name:"終了位置 +1秒"}).click();await page.getByRole("button",{name:"範囲を確定"}).click();assert.match(await rangeStatus.textContent(),/0:59〜1:06/);
+  await page.screenshot({path:"artifacts/prc-video-ui/range-"+engine+"-"+production+".png",fullPage:true});
+  await frame.evaluate(()=>window.setFixtureTime(65));await page.locator(".prc-session-clock span").first().filter({hasText:/^1:05$/}).waitFor();
   if(production){
-   await page.getByText("範囲を調整",{exact:true}).click();await page.getByRole("button",{name:"開始位置 −1秒"}).click();await page.getByRole("button",{name:"終了位置 +1秒"}).click();
-   assert.match(await start.textContent(),/0:59/);assert.match(await end.textContent(),/1:06/);
+   await page.locator('.prc-lyrics-line[aria-current="true"]').filter({hasText:"合成行B"}).waitFor();
+   await change.click();await page.getByRole("button",{name:"歌詞から選ぶ"}).click();
+   const lines=page.locator(".prc-lyrics-line");await lines.filter({hasText:"合成行B"}).click();await page.getByRole("button",{name:"歌詞範囲を確定"}).click();
+   assert.match(await rangeStatus.textContent(),/1:04〜1:10/);
+   await change.click();await page.getByRole("button",{name:"歌詞から選ぶ"}).click();await lines.filter({hasText:"合成行D"}).click();await page.getByRole("button",{name:"歌詞範囲を確定"}).click();
+   assert.ok(await page.getByText("終了位置を手動で指定してください。").isVisible());assert.ok(await page.getByRole("button",{name:"範囲を確定"}).isDisabled());
+   await page.getByRole("button",{name:"キャンセル",exact:true}).click();assert.match(await rangeStatus.textContent(),/1:04〜1:10/);
+   await page.waitForFunction(()=>!document.querySelector('input[aria-label="再生位置"]').disabled);
+   await change.click();await page.getByRole("button",{name:/今のところをもう一度/}).click();
+   await page.getByRole("button",{name:"繰り返し解除"}).waitFor();await page.waitForFunction(()=>!document.querySelector('[data-prc-repeat]').disabled);
+   assert.match(await rangeStatus.textContent(),/0:55〜1:05/);
+   await page.getByRole("button",{name:"繰り返し解除"}).click();assert.match(await rangeStatus.textContent(),/0:55〜1:05/);
+  }else{
+   await change.click();assert.ok(await page.getByRole("button",{name:"歌詞から選ぶ"}).isDisabled());await page.getByRole("button",{name:"閉じる",exact:true}).click();
   }
-  await page.getByRole("button",{name:"範囲をリセット"}).click();
-  assert.equal(await end.isVisible(),false);
+  await page.getByRole("button",{name:"範囲をリセット"}).click();assert.equal(await end.isVisible(),false);assert.equal(await rangeStatus.isVisible(),false);
   assert.deepEqual(await page.evaluate(()=>window.fixtureCalls),[]);
   assert.deepEqual(lookup,[record]);
   // The actual bridge reports a simulated official API error across the separate-origin boundary.
