@@ -1,0 +1,98 @@
+{
+  "schema": "prc-b-recording-diagnostic-v1",
+  "recordingSha256": "d609cfec1a5a82ed07bb2c4c0f4f4162ae17655acf8f910bbc9450c7d160c1b7",
+  "videoFrameCount": 600,
+  "audioSampleCount": 288000,
+  "audioSampleRate": 48000,
+  "roi": [
+    64,
+    64,
+    0,
+    0
+  ],
+  "audioThreshold": 0.03,
+  "videoThreshold": 180,
+  "events": [
+    {
+      "ordinal": 1,
+      "audioOnsetSec": [
+        0.999,
+        1.001
+      ],
+      "videoOnsetSec": [
+        1.02,
+        1.03
+      ],
+      "observedVideoMinusAudioSec": [
+        0.019000000000000128,
+        0.031000000000000028
+      ]
+    },
+    {
+      "ordinal": 2,
+      "audioOnsetSec": [
+        1.999,
+        2.001
+      ],
+      "videoOnsetSec": [
+        2.02,
+        2.03
+      ],
+      "observedVideoMinusAudioSec": [
+        0.019000000000000128,
+        0.030999999999999694
+      ]
+    },
+    {
+      "ordinal": 3,
+      "audioOnsetSec": [
+        2.999,
+        3.001
+      ],
+      "videoOnsetSec": [
+        3.02,
+        3.03
+      ],
+      "observedVideoMinusAudioSec": [
+        0.019000000000000128,
+        0.030999999999999694
+      ]
+    },
+    {
+      "ordinal": 4,
+      "audioOnsetSec": [
+        3.999,
+        4.001
+      ],
+      "videoOnsetSec": [
+        4.02,
+        4.03
+      ],
+      "observedVideoMinusAudioSec": [
+        0.01899999999999924,
+        0.03100000000000014
+      ]
+    },
+    {
+      "ordinal": 5,
+      "audioOnsetSec": [
+        4.999,
+        5.001
+      ],
+      "videoOnsetSec": [
+        5.02,
+        5.03
+      ],
+      "observedVideoMinusAudioSec": [
+        0.01899999999999924,
+        0.031000000000000583
+      ]
+    }
+  ],
+  "maxVideoBracketSec": 0.010000000000000675,
+  "maxAudioBracketSec": 0.002000000000000668,
+  "captureIdentityVerified": false,
+  "avSkewVerified": false,
+  "formalMeasurement": false,
+  "note": "Ordinal diagnostic only; verify visible trial marker, event IDs, thresholds and independent AV bounds before any formal use."
+}
