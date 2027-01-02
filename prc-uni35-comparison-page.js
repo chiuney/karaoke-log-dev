@@ -2,6 +2,7 @@ import {createComparisonTrial,VIDEO_ID,CANDIDATE_IDS} from './prc-uni35-comparis
 import {createPracticeBridge,createPracticeBridgeFrame} from './prc-practice-bridge.js';
 import {createPracticeControlPolicy} from './prc-practice-control-policy.js';
 import {createLimitedMaterialLoader} from './prc-uni39-limited-loader.js';
+import {createComparisonAuth} from './prc-uni35-auth.js';
 const materials=[];
 const $=id=>document.getElementById(id),controls=['seek','rate','loop','unloop'];
 let bridge=null,trial=null,policy=null,active=false,chosen=null;
@@ -10,15 +11,19 @@ function stop(reason='終了しました'){active=false;trial?.destroy();trial=n
 for(const id of CANDIDATE_IDS){const option=new Option(String(id),String(id));option.disabled=!materials.some(m=>m.id===id);$('candidate').append(option);}
 const consent=$('private-use');
 let acquiring=false,finished=false;
-const loader=createLimitedMaterialLoader({fetcher:(...args)=>fetch(...args),authorized:()=>consent.checked&&!document.hidden});
+const auth=createComparisonAuth({createClient:(...args)=>clientFactory(...args),onRevoke:()=>{materials.length=0;chosen=null;consent.checked=false;consent.disabled=true;$('acquire').disabled=true;$('logout').disabled=true;stop('認証が必要です');}});
+let clientFactory;
+$('auth-form').onsubmit=async e=>{e.preventDefault();const p=$('password').value;$('password').value='';const b=$('auth-form').querySelector('button');b.disabled=true;try{clientFactory=(await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm')).createClient;await auth.login(p);if(document.hidden){auth.revoke();return;}consent.disabled=false;$('logout').disabled=false;status('本人認証済み');}catch{auth.revoke();status('認証または利用権限確認に失敗');}finally{b.disabled=false;}};
+$('logout').onclick=()=>{auth.logout().catch(()=>{});};
+const loader=createLimitedMaterialLoader({fetcher:(...args)=>fetch(...args),authorized:()=>auth.allowed()&&consent.checked&&!document.hidden});
 consent.onchange=()=>{ $('acquire').disabled=!consent.checked||acquiring||finished;if(!consent.checked){materials.length=0;chosen=null;stop('利用終了');} };
-$('acquire').onclick=async()=>{if(acquiring||finished||!consent.checked)return;acquiring=true;$('acquire').disabled=true;try{for(const id of CANDIDATE_IDS){try{const m=await loader.get(id);if(!consent.checked||document.hidden)break;materials.push(m);const option=[...$('candidate').options].find(o=>Number(o.value)===id);option.disabled=false;$('candidate').value=String(id);choose();status('歌詞取得済み・試作開始可能');break;}catch(e){if(e.message!=='NOT_FOUND')throw e;await new Promise(r=>setTimeout(r,300));}}if(!chosen)status('利用可能な素材なし');}catch{status('取得停止：通信または素材異常');}finally{acquiring=false;finished=true;}};
+$('acquire').onclick=async()=>{if(acquiring||finished||!consent.checked||!auth.allowed())return;acquiring=true;$('acquire').disabled=true;try{for(const id of CANDIDATE_IDS){try{const m=await loader.get(id);if(!consent.checked||document.hidden||!auth.allowed())break;materials.push(m);const option=[...$('candidate').options].find(o=>Number(o.value)===id);option.disabled=false;$('candidate').value=String(id);choose();status('歌詞取得済み・試作開始可能');break;}catch(e){if(e.message!=='NOT_FOUND')throw e;await new Promise(r=>setTimeout(r,300));}}if(!chosen)status('利用可能な素材なし');}catch{status('取得停止：通信または素材異常');}finally{acquiring=false;finished=true;}};
 function choose(){chosen=materials.find(m=>m.id===Number($('candidate').value))||null;$('start').disabled=!chosen;}
 $('candidate').onchange=()=>{stop();choose();};choose();
 function safe(fn){try{fn();}catch{stop('安全停止：操作または時計異常');}}
 $('start').onclick=()=>safe(()=>{
- if(!chosen||document.hidden||!consent.checked)return;stop();active=true;policy=createPracticeControlPolicy({videoId:VIDEO_ID});
- const frame=createPracticeBridgeFrame(document),allowed=()=>active&&!document.hidden;
+ if(!chosen||document.hidden||!consent.checked||!auth.allowed())return;stop();active=true;policy=createPracticeControlPolicy({videoId:VIDEO_ID});
+ const frame=createPracticeBridgeFrame(document),allowed=()=>active&&!document.hidden&&auth.allowed();
  bridge=createPracticeBridge({frame,videoId:VIDEO_ID,allowed,transportAllowed:allowed,commandAllowed:()=>policy?.allows(bridge?.read())===true,onCommand:(op,value)=>policy.command(op,value),onReady:()=>{$('transport').disabled=false;},
  onSnapshot:s=>{const enabled=policy.observe(s);$('transport').disabled=!bridge.canTransport();
  if(!trial&&enabled){trial=createComparisonTrial({host:$('lyrics'),player:bridge.player,allowed,visible:()=>!document.hidden,contentControlAllowed:()=>policy.allows(bridge.read()),onStop:reason=>{if(!['candidate-change','disposed'].includes(reason))queueMicrotask(()=>stop('安全停止：'+reason));}});trial.select(chosen);}
@@ -34,4 +39,4 @@ $('seek').onchange=()=>safe(()=>trial.seek(Number($('seek').value)));
 $('rate').onchange=()=>safe(()=>trial.rate(Number($('rate').value)));
 $('loop').onclick=()=>safe(()=>{trial.configure({start:Number($('a').value),end:Number($('b').value)});trial.loop(true);});
 $('unloop').onclick=()=>safe(()=>trial.loop(false));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){materials.length=0;chosen=null;consent.checked=false;$('acquire').disabled=true;finished=true;stop('安全停止：画面非表示');}});window.addEventListener('pagehide',()=>stop());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){materials.length=0;chosen=null;consent.checked=false;$('acquire').disabled=true;finished=true;stop('安全停止：画面非表示');}});window.addEventListener('pagehide',()=>auth.revoke());
