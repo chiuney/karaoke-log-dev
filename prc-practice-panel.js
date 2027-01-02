@@ -7,7 +7,7 @@ const put=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 function create(doc,tag,txt,className){const e=doc.createElement(tag);if(txt!==undefined)e.textContent=txt;if(className)e.className=className;return e;}
 function button(doc,label){const e=create(doc,"button",label,"prc-session-button");e.type="button";return e;}
 
-export function mountPracticePanel({host,session,allowed,controlAllowed,onPosition=()=>{},onRangeEdit=()=>{},now=()=>performance.now(),leadOptions=[0,1,2],uiActions={}}={}){
+export function mountPracticePanel({host,session,allowed,controlAllowed,onPosition=()=>{},onRangeEdit=()=>{},isSeekRecovering=()=>false,now=()=>performance.now(),leadOptions=[0,1,2],uiActions={}}={}){
  if(!host?.ownerDocument||!session||typeof allowed!=="function"||typeof controlAllowed!=="function"||!Array.isArray(leadOptions)||!leadOptions.includes(0)||leadOptions.some(n=>!time(n)))throw Error("INVALID_PANEL");
  const doc=host.ownerDocument,ctrl=new AbortController();
  const panel=create(doc,"section",undefined,"prc-session-panel");panel.dataset.prcSessionPanel="";panel.setAttribute("aria-label","繰り返し練習");
@@ -48,7 +48,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  function validRange(){return last&&time(start)&&time(end)&&start<end&&end<=last.duration;}
  function update(){
   if(!active()){destroy();return;}
-  const snapshot=last;
+  const snapshot=last,recovering=isSeekRecovering()===true;
   const usable=!!snapshot&&time(snapshot.time)&&time(snapshot.duration)&&snapshot.duration>0;
   const enabled=session.getState().enabled||pending!==null;
   put(elapsed,usable?fmt(snapshot.time):"--:--");put(total,usable?fmt(snapshot.duration):"--:--");
@@ -62,10 +62,10 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   if(rangeStatus.dataset.label!==stateText||rangeStatus.dataset.range!==fmt(start)+"〜"+fmt(end)){rangeStatus.dataset.label=stateText;rangeStatus.dataset.range=fmt(start)+"〜"+fmt(end);rangeStatus.replaceChildren(create(doc,"small",stateText),create(doc,"strong",rangeStatus.dataset.range));}
   repeatBox.dataset.enabled=String(enabled);
   put(hint,start!==null&&end===null&&usable&&snapshot.time<=start?"練習したい部分の終わりまで進めてください。":"");hint.hidden=!hint.textContent;
-  a.disabled=!usable||snapshot.time>=snapshot.duration;b.disabled=!usable||start===null||snapshot.time<=start;lead.disabled=!usable;
-  clear.disabled=start===null&&end===null;
+  a.disabled=recovering||!usable||snapshot.time>=snapshot.duration;b.disabled=recovering||!usable||start===null||snapshot.time<=start;lead.disabled=recovering||!usable;
+  clear.disabled=recovering||start===null&&end===null;
   const commandReady=usable&&canControl()&&[1,2,5].includes(snapshot.state);
-  repeat.disabled=!enabled&&(!commandReady||!validRange());
+  repeat.disabled=recovering||!enabled&&(!commandReady||!validRange());
   seek.disabled=back.disabled=forward.disabled=!commandReady;
   play.disabled=typeof uiActions.togglePlayback!=="function"||(typeof uiActions.playbackReady==="function"?!uiActions.playbackReady():!commandReady||![1,2].includes(snapshot?.state));
    const playing=snapshot?.state===1;if(displayPlaying!==playing){displayPlaying=playing;play.setAttribute("aria-label",playing?"一時停止":"再生");play.replaceChildren(icon(doc,playing?"pause":"play"));play.dataset.playing=String(playing);}adjust.hidden=!validRange();
@@ -89,8 +89,8 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   }
   if(rateSentAt!==null&&now()-rateSentAt>3000){requestedRate=null;rateSentAt=null;manualStatus="再生速度を変更できませんでした。";}
   rate.value=String(requestedRate??(practiceRates.includes(observedRate)?observedRate:1));
-  rate.disabled=!active();rate.dataset.pending=String(requestedRate!==null);
-  put(status,manualStatus||(!usable?"動画の再生位置を確認しています。":requestedRate!==null?"再生速度の適用待ち":""));
+  rate.disabled=recovering||!active();rate.dataset.pending=String(requestedRate!==null);
+  put(status,recovering?"位置変更中・再生時計の復帰待ち":manualStatus||(!usable?"動画の再生位置を確認しています。":requestedRate!==null?"再生速度の適用待ち":""));
   status.hidden=!status.textContent;
   const keyState=JSON.stringify([usable,validRange(),start,end,usable?snapshot.duration:null,usable?snapshot.rate:null,getLead(),commandReady]);
   if(keyState!==selectionKey){selectionKey=keyState;for(const listener of listeners)listener();}
@@ -108,11 +108,12 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   if(next)setSection(next);
  }
  function setSection(interval,{fromLyrics=false}={}){
-  if(!active()||!last||!interval||!time(interval.start)||interval.start>=last.duration||interval.end!==null&&(!time(interval.end)||interval.end<=interval.start||interval.end>last.duration))return false;
+  if(!active()||isSeekRecovering()||!last||!interval||!time(interval.start)||interval.start>=last.duration||interval.end!==null&&(!time(interval.end)||interval.end<=interval.start||interval.end>last.duration))return false;
   stop();start=interval.start;end=interval.end;if(!fromLyrics)onRangeEdit();manualStatus=end===null?"終了位置を設定してください。":"";
   update();return true;
  }
  function begin(){
+  if(isSeekRecovering())return;
   if(session.getState().enabled||pending!==null){stop();manualStatus="";update();return;}
   if(!canControl()||!validRange()||![1,2,5].includes(last.state))return;
   try{
@@ -152,8 +153,8 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  seek.addEventListener("change",()=>moveTo(Number(seek.value)),{signal:ctrl.signal});
  back.addEventListener("click",()=>moveTo(last?.time-5),{signal:ctrl.signal});forward.addEventListener("click",()=>moveTo(last?.time+5),{signal:ctrl.signal});
  repeat.addEventListener("click",begin,{signal:ctrl.signal});
- clear.addEventListener("click",()=>{if(!active())return;stop();start=end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
- lead.addEventListener("change",()=>{if(!active())return;stop();manualStatus="";update();},{signal:ctrl.signal});
+ clear.addEventListener("click",()=>{if(!active()||isSeekRecovering())return;stop();start=end=null;onRangeEdit();manualStatus="";update();},{signal:ctrl.signal});
+ lead.addEventListener("change",()=>{if(!active()||isSeekRecovering())return;stop();manualStatus="";update();},{signal:ctrl.signal});
  rate.addEventListener("change",()=>{if(!active()||rate.disabled||![.5,.75,1].includes(Number(rate.value)))return;requestedRate=Number(rate.value);rateSentAt=null;manualStatus="";update();},{signal:ctrl.signal});
  function getSaveableSection(){
   if(!active()||!validRange())return null;
@@ -164,7 +165,7 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
   return Object.freeze({rate:last.rate,leadSeconds:getLead()});
  }
  function applySavedSettings(settings){
-  if(!active()||!settings||!leadOptions.includes(settings.leadSeconds))return false;
+  if(!active()||isSeekRecovering()||!settings||!leadOptions.includes(settings.leadSeconds))return false;
   stop();lead.value=String(settings.leadSeconds);manualStatus="";
   // Restore the lead independently. Rate is an explicit user action,
   // only if the actual current player supports it and controls are authorized.
@@ -178,3 +179,4 @@ export function mountPracticePanel({host,session,allowed,controlAllowed,onPositi
  update();
  return Object.freeze({feed,setSection,canSeek,seekPhrase:seconds=>canSeek()&&Number.isFinite(seconds)&&seconds>=0&&seconds<last.duration&&moveTo(seconds),lyricsHost,lyricsSettingsHost,destroy,getSaveableSection,getObservedSettings,applySavedSettings,subscribe(listener){if(typeof listener!=="function"||disposed)throw Error("INVALID_LISTENER");listeners.add(listener);return()=>listeners.delete(listener);},getSelection:()=>Object.freeze({start,end,lead:getLead()})});
 }
+

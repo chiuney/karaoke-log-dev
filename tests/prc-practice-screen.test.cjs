@@ -255,3 +255,47 @@ test("existing trial selection ranks near candidates; manual alternatives remain
  const flow=mountPracticeLyricsFlow({host,videoId:id,trackName:meta.trackName,artistName:meta.artistName,allowed:()=>true,rightsApproved:()=>true,provider,automatic:true,onSection(){}});
  flow.update({time:1.2,duration:10});await flush();await flush();a.deepEqual(requests,["search"]);const choices=host.children[0].children[4].children[1];const alternatives=choices.children[0].children.filter(x=>x.tag==="button");a.equal(alternatives.length,2);a.equal(choices.children.length,2);alternatives[0].click();await flush();a.deepEqual(requests,["search",7]);a.ok(choices.children.some(b=>b.textContent==="歌詞を変更"));flow.destroy();
 });
+
+
+async function int02Harness(){
+ const {mountRegisteredPractice}=await integrationMod,m=mock(),card=m.doc.createElement("div"),preview=m.doc.createElement("div"),signal=new AbortController(),restored=[];
+ card.append(preview);
+ mountRegisteredPractice({card,preview,videoId:id,trackName:"合成",artistName:"合成",allowed:()=>true,signal:signal.signal,restoreNative:(...v)=>restored.push(v),ownerTrial:true});
+ preview.children[0].events.load();m.receive({op:"ready"});
+ const sample=(ms,time,state=1,duration=10)=>{m.setTime(ms);m.receive({...m.snap(time),state,duration});};
+ sample(0,1);sample(400,1.4);sample(800,1.8);
+ const controls=card.children[1].children[0].children[1],seek=controls.children[0].children[0],toolbar=controls.children[2],play=toolbar.children[1].children[1],rate=toolbar.children[0].children[0].children[0];
+ const move=value=>{seek.value=String(value);seek.events.change();},commands=()=>m.sent.map(x=>x[0]).filter(x=>["seek","rate","play","pause","transport_play","transport_pause"].includes(x.op));
+ a.equal(seek.disabled,false);
+ return {m,signal,sample,move,seek,play,rate,controls,commands,preview,restored};
+}
+test("INT-02 manual seek waits for fresh target, locks transport and rate, then allows another seek",async()=>{
+ const h=await int02Harness();
+ h.move(5);a.equal(h.seek.disabled,true);a.equal(h.play.disabled,true);a.equal(h.rate.disabled,true);
+ h.sample(900,1.9);h.sample(1000,1.9,3);a.equal(h.seek.disabled,true);
+ h.move(8);a.deepEqual(h.commands().map(x=>[x.op,x.value]),[["seek",5]]);
+ h.sample(1150,5.1);a.equal(h.seek.disabled,false);a.equal(h.seek.value,"5.1");
+ h.move(3);h.sample(1250,3);a.equal(h.seek.value,"3");
+ a.deepEqual(h.commands().map(x=>[x.op,x.value]),[["seek",5],["seek",3]]);
+ h.signal.abort();a.equal(h.preview.children.length,0);
+});
+test("INT-02 paused manual seek preserves paused state and never starts playback",async()=>{
+ const h=await int02Harness();h.sample(900,1.9,2);h.move(5);h.sample(1000,1.9,2);a.equal(h.seek.disabled,true);
+ h.sample(1100,5,2);a.equal(h.seek.disabled,false);a.equal(h.seek.value,"5");a.deepEqual(h.commands().map(x=>x.op),["seek"]);h.signal.abort();
+});
+test("INT-02 failed recovery or lifecycle abort clears practice and cannot send further commands",async()=>{
+ for(const fail of [h=>h.sample(2901,1.9,3),h=>h.sample(1000,5,2),h=>h.sample(1000,5,1,11),h=>{h.m.setTime(1500);[...h.m.timers.values()].at(-1)();}]){
+  const h=await int02Harness();h.move(5);fail(h);a.equal(h.restored[0][0],"SEEK_CLOCK_UNAVAILABLE");a.equal(h.preview.children.length,0);a.equal(h.m.timers.size,0);h.move(6);a.deepEqual(h.commands().map(x=>x.op),["seek"]);
+ }
+ const h=await int02Harness();h.move(5);h.signal.abort();h.sample(1000,5);a.equal(h.preview.children.length,0);a.equal(h.restored.length,0);a.deepEqual(h.commands().map(x=>x.op),["seek"]);
+});
+test("INT-02 range start seek arms only after recovery; paused playback remains paused and range survives release",async()=>{
+ const h=await int02Harness(),[start,end]=h.controls.children[5].children,repeat=h.controls.children[6].children[1];
+ h.sample(900,2,2);start.click();h.sample(1000,6,2);end.click();
+ repeat.click();a.equal(h.seek.disabled,true);a.equal(repeat.disabled,true);
+ h.sample(1100,6,2);a.equal(repeat.disabled,true);h.sample(1200,2,2);
+ a.equal(repeat.getAttribute("aria-pressed"),"true");a.equal(repeat.disabled,false);
+ repeat.click();a.equal(repeat.getAttribute("aria-pressed"),"false");a.match(start.textContent,/0:02/);a.match(end.textContent,/0:06/);
+ a.deepEqual(h.commands().map(x=>[x.op,x.value]),[["seek",2]]);
+ h.signal.abort();
+});
