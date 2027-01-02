@@ -128,3 +128,11 @@ test('A21 cap and competing leads cannot measure even with player and rows verif
   assert.ok(out.candidates.length>0);assert.ok(out.candidates.every(c=>c.mode==='comparison_only'&&!c.canMeasure));assert.equal(out.productSelectionAllowed,false);
  }
 });
+
+test('A21 canonical original version rejects explicit movie version even without expectedKind',()=>{
+ const trackName='Example [original ver.]',songId='synthetic-version';
+ const alias={songId,trackName,artistName:'Artist',titleAlias:'Example',reviewed:true,source:'synthetic official listing'};
+ const v=video({snippet:{...video().snippet,title:'Example (movie ver.)'}});
+ const out=evalWith({context:{...context,trackName},songId,reviewedSongAliases:[alias],response:{state:'ok',generation:1,videoId:id,video:v},items:[item(1,{trackName})]});
+ assert.equal(out.reason,'CONFLICTING_VIDEO_EVIDENCE');assert.equal(out.identityReason,'REQUESTED_RECORDING_VERSION_CONFLICT');assert.equal(out.productSelectionAllowed,false);
+});
