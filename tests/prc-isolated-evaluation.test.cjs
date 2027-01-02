@@ -141,3 +141,14 @@ test('TEST-02 reviewed catalog alias stays scoped despite artist case/width diff
  const f=await fixture(t,{title,artist,lookup:{kind:'candidate',videoId:first,candidateIds:[first],candidateMetadata:[v]},items:[{...item,trackName:'Netanderthal Jin',artistName:'back number'}]});
  const r=await f.run();assert.equal(r.state,'advisory');assert.equal(r.results[0].evaluation.candidates[0].mode,'comparison_only');assert.equal(r.productSelectionAllowed,false);
 });
+
+test('TEST-03 rejected lyric candidate metadata is visible without extra requests or lyric text',async t=>{
+ const f=await fixture(t,{items:[{...item,id:9,trackName:'Unrelated',syncedLyrics:'fixture-not-returned',plainLyrics:'fixture-not-returned'}]});
+ const r=await f.run();
+ assert.equal(r.state,'hold');assert.equal(r.practicalSyncStatus,'unconfirmed');
+ assert.deepEqual(r.lyricsMetadata,[{...item,id:9,trackName:'Unrelated'}]);
+ assert.equal(r.results[0].evaluation.excluded.find(x=>x.id===9).reason,'SONG_MISMATCH');
+ assert.equal(f.requests().length,2);
+ assert.equal(JSON.stringify(r).includes('fixture-not-returned'),false);
+ assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
+});
