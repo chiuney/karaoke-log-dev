@@ -9,7 +9,7 @@ const sameSong=(a,b)=>a.id===b.id&&a.title===b.title&&a.artist===b.artist;
 // Reviewed A-18/A-19 official bilingual track listings. Scope to the authorized
 // canonical record; title aliases do not establish recording identity.
 const reviewedCatalogAliases=[
- {trackName:'スパークル [original ver.]',artistName:'RADWIMPS',titleAlias:'Sparkle',reviewed:true,source:'https://radwimps.jp/en/music/12795/'},
+ {trackName:'スパークル [original ver.]',artistName:'RADWIMPS',titleAlias:'Sparkle',preferredMetadataQuery:true,reviewed:true,source:'https://radwimps.jp/en/music/12795/'},
  {trackName:'ネタンデルタール人',artistName:'back number',titleAlias:'Netanderthal Jin',reviewed:true,source:'https://record-day.jp/item/umjk-9179-80/'}
 ];
 const catalogNorm=v=>v.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
@@ -74,15 +74,25 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  if(videos.length>10||new Set(videos.map(v=>v.id)).size!==videos.length)return hold('INVALID_VIDEO_METADATA',{...context,discovery});
  // Only metadata search is enabled. No lyric text/timing download or playback.
  const provider=createLyricsClient({rightsApproved:active});
- const evaluation=createRegistrationEvaluation({...context,provider:{search:provider.search},
+ // TEST-03 actual Sparkle search returned only a one-second trailer with no
+ // synced lyrics. Use the audited catalog alias as a single alternate query,
+ // never as the canonical requested version, and never add an automatic retry.
+ const catalogAliases=catalogAliasesFor(song);
+ const queryAlias=catalogAliases.find(a=>a.preferredMetadataQuery===true);
+ const lyricsQuery={trackName:queryAlias?.titleAlias??song.title,artistName:song.artist,basis:queryAlias?'reviewed_catalog_alias':'canonical'};
+ const evaluation=createRegistrationEvaluation({...context,provider:{search:({signal})=>provider.search({trackName:lyricsQuery.trackName,artistName:lyricsQuery.artistName,signal})},
    allowed:active,rightsApproved:active,isolatedTrialAllowed:active,signal});
- const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,reviewedSongAliases:[...catalogAliasesFor(song),...reviewedSongAliases],topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
+ const results=await evaluation.evaluateIsolatedCandidates(videos,{quotaAvailable:true,newRegistration:true,expectedKind:'studio',songId:song.id,reviewedSongAliases:[...catalogAliases,...reviewedSongAliases],topicExplorationEvidence:discovery.topicExplorationEvidence.filter(e=>review.some(v=>v.id===e.videoId))});
+ // TEST-03: retain only the metadata from the SAME in-memory search. This
+ // explains rejected IDs without a second request or acquiring lyric text.
+ const items=await evaluation.search();
+ const lyricsMetadata=items.map(({id,trackName,artistName,albumName,duration,instrumental,hasSyncedLyrics,hasPlainLyrics})=>({id,trackName,artistName,albumName,duration,instrumental,hasSyncedLyrics,hasPlainLyrics}));
  requireActive();
  if(!sameSong(song,await authorize()))throw Error('RECORD_CHANGED');
  // Keep the server search classification separate: review leads never become exact
  // or product candidates. API duration is not actual player-duration evidence.
  return {state:results.some(r=>r.candidates.length)?'advisory':'hold',reason:results.some(r=>r.candidates.length)?'METADATA_EVALUATION_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,
-   ...context,discovery,results:results.map((result,i)=>({videoId:videos[i].id,
+   ...context,discovery,lyricsQuery,lyricsMetadata,practicalSyncStatus:'unconfirmed',results:results.map((result,i)=>({videoId:videos[i].id,
     searchClass:i<exact.length?'exact':'review',video:videos[i],
     ...(i>=exact.length&&discovery.topicExplorationEvidence.some(e=>e.videoId===videos[i].id)?{topicExplorationEvidence:discovery.topicExplorationEvidence.find(e=>e.videoId===videos[i].id)}:{}),evaluation:result}))};
 }
