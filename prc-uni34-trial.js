@@ -11,7 +11,7 @@ function configure(){repeat.configure({videoId,start:4,end:12,duration});if($('l
 function tick(now){frame=null;if(!playing||!alive)return;try{if(document.hidden||!Number.isFinite(now)||last!==null&&(now<last||now-last>250)){stop('安全停止：時計中断');return;}if(last!==null)time=Math.min(duration,time+(now-last)*rate/1000);last=now;const action=repeat.observe({videoId,time,duration,rate,state:1,allowed:true},now);if(action.type==='seek')time=action.time;if(action.type==='disabled'){stop('反復停止：'+action.reason);return;}draw();if(time>=duration){stop();return;}frame=requestAnimationFrame(tick);}catch{stop('安全停止：表示エラー');}}
 $('play').onclick=()=>{if(playing){stop();return;}if(!alive||document.hidden)return;if(time>=duration)time=0;if($('loop').checked)configure();playing=true;last=null;draw();frame=requestAnimationFrame(tick);};
 $('reset').onclick=()=>{stop();time=0;repeat.disable();$('loop').checked=false;draw();};
-$('seek').oninput=()=>{stop();time=Number($('seek').value);const action=repeat.manualSeek(time);if(action.type==='disabled')$('loop').checked=false;draw();};
+$('seek').oninput=()=>{const target=Number($('seek').value);stop();time=target;const action=repeat.manualSeek(time);if(action.type==='disabled')$('loop').checked=false;draw();};
 $('rate').onchange=()=>{rate=Number($('rate').value);last=null;};
 $('loop').onchange=()=>{stop();configure();};
 $('plain').onchange=()=>{stop();mount();};
