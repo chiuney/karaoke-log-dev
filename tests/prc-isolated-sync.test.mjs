@@ -65,8 +65,8 @@ test('registration adapter default blocks; allowed isolated advisory reuses meta
 
 test('multiple video leads remain comparison only; no product selection',async()=>{
  const adapter=createRegistrationEvaluation({trackName:'Example',artistName:'Artist',provider:{search:async()=>[item()]},allowed:()=>true,rightsApproved:()=>true,isolatedTrialAllowed:()=>true});
- const results=await adapter.evaluateIsolatedCandidates([video(),video({id:'zyxwvutsrqp'})],{quotaAvailable:true,newRegistration:true});
- assert.equal(results.length,2);assert.ok(results.every(r=>r.productSelectionAllowed===false&&r.candidates.every(c=>c.mode==='comparison_only')));
+ const results=await adapter.evaluateIsolatedCandidates([video(),video({id:'zyxwvutsrqp'})],{quotaAvailable:true,newRegistration:true,playerDurations:{[id]:342,zyxwvutsrqp:342},usableSyncedIdsByVideo:{[id]:[1],zyxwvutsrqp:[1]}});
+ assert.equal(results.length,2);assert.ok(results.every(r=>r.productSelectionAllowed===false&&r.candidates.length===1&&r.candidates.every(c=>c.mode==='comparison_only'&&c.canMeasure===false)));
 });
 
 test('paired-hyphen presentation suffix fixes identity without asserting studio/trust',()=>{
