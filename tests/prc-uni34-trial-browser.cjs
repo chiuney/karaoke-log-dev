@@ -1,0 +1,20 @@
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+(async()=>{const browser=await ({chromium,webkit}[process.env.PRC_BROWSER_ENGINE||'chromium']).launch();try{
+const page=await browser.newPage({viewport:{width:375,height:812}}),errors=[],external=[];
+page.on('pageerror',e=>errors.push(e.message));
+const files=new Set(['prc-uni34-trial.html','prc-uni34-trial.js','prc-practice-core.js','prc-practice-lyrics-view.js','prc-ui-icons.js']);
+await page.route('**/*',async route=>{const u=new URL(route.request().url()),name=u.pathname.slice(1);if(u.origin!=='https://trial.invalid'||!files.has(name)){external.push(u.href);return route.abort();}return route.fulfill({contentType:name.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync(path.join(__dirname,'..',name))});});
+await page.goto('https://trial.invalid/prc-uni34-trial.html');
+const current=()=>page.locator('.prc-lyrics-line[aria-current=true]').textContent();
+await page.locator('.prc-lyrics-line[aria-current=true]').waitFor();assert.equal(await current(),'架空行 1');
+const seek=async n=>page.locator('#seek').evaluate((e,n)=>{e.value=String(n);e.dispatchEvent(new Event('input'));},n);
+await seek(5);assert.equal(await current(),'架空行 3');
+await page.locator('#play').click();await page.waitForTimeout(350);await page.locator('#play').click();const paused=await page.locator('#time').textContent();await page.waitForTimeout(300);assert.equal(await page.locator('#time').textContent(),paused);
+await page.locator('#rate').selectOption('2');await seek(5.5);await page.locator('#play').click();await page.waitForFunction(()=>document.querySelector('.prc-lyrics-line[aria-current=true]')?.textContent==='架空行 4');await page.locator('#play').click();
+await page.locator('#loop').check();await seek(11.5);await page.locator('#play').click();await page.waitForFunction(()=>document.querySelector('.prc-lyrics-line[aria-current=true]')?.textContent==='架空行 3');await page.locator('#play').click();
+await page.locator('#reset').click();assert.equal(await current(),'架空行 1');
+await page.locator('#plain').check();assert.equal(await page.locator('.prc-lyrics-line').count(),0);assert.ok(await page.getByText('架空歌詞（同期なし）',{exact:true}).isVisible());
+await page.locator('#plain').uncheck();await page.locator('#play').click();await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});assert.match(await page.locator('#status').textContent(),/安全停止/);assert.equal(await page.locator('#play').textContent(),'再生');
+assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('UNI-34 synthetic browser PASS');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
