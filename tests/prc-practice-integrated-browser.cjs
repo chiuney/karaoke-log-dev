@@ -167,7 +167,9 @@ async function run(){
   assert.equal(await page.getByLabel("助走",{exact:true}).isVisible(),false);
   assert.equal(await page.getByRole("button",{name:"歌詞を追加",exact:true}).count(),0);
   if(production){
-   await page.locator(".prc-lyric-choice").first().waitFor();
+   await page.locator(".prc-lyric-choice").first().waitFor({state:"attached"});
+   assert.equal(await page.getByRole("dialog",{name:"歌詞設定"}).isVisible(),false);
+   await page.getByRole("button",{name:"歌詞の設定"}).click();
    assert.equal(await page.locator(".prc-lyrics-line").count(),0);
    assert.deepEqual(lyricCalls,["/api/v2/search"]); // no auto GET without approved recording evidence
    await page.locator(".prc-lyric-choice").first().click();
@@ -255,7 +257,9 @@ async function run(){
   await page.locator(".prc-session-clock span").first().filter({hasText:/^1:00$/}).waitFor();
   assert.deepEqual(lookup,[record]); // Retry must not issue a new Data API lookup.
   if(production){
-   await page.locator(".prc-lyric-choice").first().waitFor();
+   await page.locator(".prc-lyric-choice").first().waitFor({state:"attached"});
+   assert.equal(await page.getByRole("dialog",{name:"歌詞設定"}).isVisible(),false);
+   await page.getByRole("button",{name:"歌詞の設定"}).click();
    assert.equal(await page.locator(".prc-lyrics-line").count(),0);
    await page.locator(".prc-lyric-choice").first().click();
    await page.locator(".prc-lyrics-line").first().waitFor();
@@ -265,7 +269,9 @@ async function run(){
    await page.waitForFunction(id=>new URLSearchParams(location.hash.slice(1)).get("recordId")===id,secondRecord);
    await page.locator(".prc-session-clock span").first().filter({hasText:/^1:00$/}).waitFor();
    assert.deepEqual(lookup,[record,secondRecord]);assert.deepEqual(catalogCalls,["POST"]);
-   await page.locator(".prc-lyric-choice").first().waitFor();
+   await page.locator(".prc-lyric-choice").first().waitFor({state:"attached"});
+   assert.equal(await page.getByRole("dialog",{name:"歌詞設定"}).isVisible(),false);
+   await page.getByRole("button",{name:"歌詞の設定"}).click();
    assert.equal(await page.locator(".prc-lyrics-line").count(),0);
    await page.locator(".prc-lyric-choice").first().click();
    await page.locator(".prc-lyrics-line").first().waitFor();

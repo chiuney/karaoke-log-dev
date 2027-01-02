@@ -150,10 +150,10 @@ export function mountPracticeLyricsFlow({host,settingsHost=null,trackName,artist
   applyChoice();
  }
  function renderChoices(){
-  choices.replaceChildren();settings.hidden=false;setSettingsOpen(true);
+  choices.replaceChildren();settings.hidden=false;setSettingsOpen(settingsOpen);
   if(!last){deferredReview=true;return;}
   deferredReview=false;
-  status.textContent=decisionResult?.state==="needs_review"?"音源との一致を確認できない候補があります。":"表示する歌詞を変更";
+  status.textContent=decisionResult?.state==="needs_review"?"音源との一致を確認できない候補があります。歌詞の設定から選択できます。":"歌詞の設定から候補を選択できます。";
   const versionLabels={studio:"通常版",unmarked:"版未確認",live:"ライブ",remix:"リミックス",acoustic:"アコースティック",karaoke:"カラオケ",cover:"カバー",edit:"編集版",rerecording:"再録",alternate:"別バージョン",remaster:"リマスター"};
   const reviewLabels={INVALID_FETCHED_SYNC:"取得後に有効な同期行を確認できませんでした",COMPETING_CANDIDATES:"同期候補が複数あり、同一性未確認",SEARCH_INCOMPLETE:"検索結果に上限または不確実な情報あり",DECLARED_VERSION_CONFLICT:"参考動画の版との相違の可能性",DURATION_UNCERTAIN:"再生時間に差があります",PLAIN_ONLY:"同期なし",RECORDING_UNCONFIRMED:"音源の一致を確認できていません"};
   const selected=m=>m.id===record?.id||m.duplicateIds?.includes(record?.id);
