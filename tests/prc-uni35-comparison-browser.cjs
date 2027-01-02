@@ -11,14 +11,14 @@ assert.equal(await page.locator('#private-use').isDisabled(),true);
 const result=await page.evaluate(async()=>{
  const {createComparisonAuth}=await import('./prc-uni35-auth.js');
  const {FIXTURE_ID,FIXTURE_EMAIL}=await import('./prc-isolated-email/auth.js');
- let now=1000000,revoked=0;
+ let authNow=1000000,revoked=0;
  const user={id:FIXTURE_ID,email:FIXTURE_EMAIL,is_anonymous:false};
- const make=(u=user,features=['singing_practice'])=>createComparisonAuth({now:()=>now,onRevoke:()=>revoked++,createClient:()=>({auth:{signInWithPassword:async()=>({data:{user:u,session:{user:u,access_token:'mock',expires_at:1002}}}),getUser:async()=>({data:{user:u}}),signOut:async()=>({})},rpc:async name=>({data:name==='get_my_features'?features:[{feature_key:'singing_practice',release_status:'on'}]})})});
- const a=make();if(a.allowed())throw Error('unauthenticated');
+ const makeAuth=(u=user,features=['singing_practice'])=>createComparisonAuth({now:()=>authNow,onRevoke:()=>revoked++,createClient:()=>({auth:{signInWithPassword:async()=>({data:{user:u,session:{user:u,access_token:'mock',expires_at:1002}}}),getUser:async()=>({data:{user:u}}),signOut:async()=>({})},rpc:async name=>({data:name==='get_my_features'?features:[{feature_key:'singing_practice',release_status:'on'}]})})});
+ const a=makeAuth();if(a.allowed())throw Error('unauthenticated');
  await a.login('mock');if(!a.allowed())throw Error('fixture denied');
  await a.logout();if(a.allowed())throw Error('logout');
- await a.login('mock');now=1003000;if(a.allowed())throw Error('expiry');a.revoke();now=1000000;
- for(const bad of [make({...user,id:'other'}),make(user,[])]){let denied=false;try{await bad.login('mock')}catch{denied=true}if(!denied||bad.allowed())throw Error('unauthorized');bad.revoke();}
+ await a.login('mock');authNow=1003000;if(a.allowed())throw Error('expiry');a.revoke();authNow=1000000;
+ for(const bad of [makeAuth({...user,id:'other'}),makeAuth(user,[])]){let denied=false;try{await bad.login('mock')}catch{denied=true}if(!denied||bad.allowed())throw Error('unauthorized');bad.revoke();}
 
  const {createLimitedMaterialLoader}=await import('./prc-uni39-limited-loader.js');
  const ids=[1883831,11373028];
