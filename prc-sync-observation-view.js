@@ -39,7 +39,8 @@ export function mountSyncObservationView({doc,fixture,record,reauthorize,allowed
    candidates=inspected;
    if(candidates.state!=='complete'){setStatus('候補確認を停止しました（'+(candidates.reason??'不明')+'）。再試行は行いません。');close('candidate_stop');return;}}
    capture=newCaptureMarker();
-   trace=createSyncClockTrace({now:()=>doc.defaultView.performance.now()});
+   // Calibration branch: retain actual received snapshots without artificial interpolation.
+   trace=createSyncClockTrace({now:()=>doc.defaultView.performance.now(),minGapMs:0,maxSamples:30000});
    clock.textContent='観測 '+capture.tag+'\n楽曲時刻の確認待ち';
    frame=createFrame(doc);let started=false,ended=false,duration=null,waiting=false,lastVerified=null;
    const wait=reason=>{
