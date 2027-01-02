@@ -32,7 +32,7 @@ async function fixture(t,changes={}){
   assert.equal(u.origin,'https://lrclib.net');assert.equal(u.pathname,'/api/v2/search');assert.equal(options.method,'GET');
   assert.equal(headers.has('authorization'),false);assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
   const canonical=v=>v.normalize('NFKC').trim().replace(/\s+/gu,' ');
-  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:canonical(state.title??'Example'),artist_name:canonical(state.artist??'Artist')});
+  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:canonical(state.expectedQuery??state.title??'Example'),artist_name:canonical(state.artist??'Artist')});
   state.afterSearch?.(state,controller);return Response.json(state.items??[item]);
  };
  const opts={client,projectOrigin:origin,pathname,hash,recordId:rid,sessionUserId:'synthetic-user',signal:controller.signal,allowed:()=>state.allowed,rightsApproved:()=>state.rights,quotaAvailable:()=>state.quota};
@@ -151,4 +151,24 @@ test('TEST-03 rejected lyric candidate metadata is visible without extra request
  assert.equal(f.requests().length,2);
  assert.equal(JSON.stringify(r).includes('fixture-not-returned'),false);
  assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);
+});
+
+test('TEST-03 Sparkle alternate metadata query preserves requested original version and one-search limit',async t=>{
+ const title='スパークル [original ver.]',artist='RADWIMPS';
+ const v={...video(first),snippet:{...video(first).snippet,title:'Sparkle',channelTitle:'Radwimps - Topic'},recordingDeclarations:{artist:'RADWIMPS',album:'Human Bloom',conflict:false},contentDetails:{duration:'PT6M51S'}};
+ const lookup={kind:'candidate',videoId:first,candidateIds:[first],candidateMetadata:[v]};
+ // Synthetic lyric metadata; no lyric body or provider request.
+ const rows=[{...item,id:1,trackName:'Sparkle [original ver.]',artistName:artist,albumName:'Human Bloom',duration:411},{...item,id:2,trackName:'Sparkle (movie ver.)',artistName:artist,duration:411},{...item,id:3,trackName:'Sparkle',artistName:'Other',duration:411},{...item,id:4,trackName:'Sparkle',artistName:artist,duration:1,hasSyncedLyrics:false}];
+ const f=await fixture(t,{title,artist,lookup,items:rows,expectedQuery:'Sparkle'});
+ const r=await f.run();
+ assert.equal(r.trackName,title);assert.deepEqual(r.lyricsQuery,{trackName:'Sparkle',artistName:artist,basis:'reviewed_catalog_alias'});
+ assert.equal(r.state,'advisory');assert.deepEqual(r.results[0].evaluation.candidates.map(c=>c.id),[1]);
+ assert.equal(r.results[0].evaluation.candidates[0].mode,'comparison_only');assert.equal(r.results[0].evaluation.candidates[0].canMeasure,false);
+ assert.equal(r.selectedId,null);assert.equal(r.productSelectionAllowed,false);assert.equal(f.requests().length,2);
+});
+test('TEST-03 alias search no candidates does not perform more requests',async t=>{
+ const title='スパークル [original ver.]',artist='RADWIMPS';
+ const v={...video(first),snippet:{...video(first).snippet,title:'Sparkle',channelTitle:'Radwimps - Topic'},recordingDeclarations:{artist:'RADWIMPS',album:'Human Bloom',conflict:false},contentDetails:{duration:'PT6M51S'}};
+ const f=await fixture(t,{title,artist,lookup:{kind:'candidate',videoId:first,candidateIds:[first],candidateMetadata:[v]},items:[],expectedQuery:'Sparkle'});
+ const r=await f.run();assert.equal(r.state,'hold');assert.equal(r.productSelectionAllowed,false);assert.equal(f.requests().length,2);
 });
