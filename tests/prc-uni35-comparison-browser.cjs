@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 (async()=>{const browser=await ({chromium,webkit}[process.env.PRC_BROWSER_ENGINE||'chromium']).launch();try{
 const page=await browser.newPage(),external=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));
-await page.route('**/*',async route=>{const u=new URL(route.request().url()),name=u.pathname.slice(1);if(u.origin!=='https://trial.invalid'||!/^prc-[a-z0-9-]+\.(js|html)$/.test(name)){external.push(u.href);return route.abort();}return route.fulfill({contentType:name.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync(path.join(__dirname,'..',name))});});
+await page.route('**/*',async route=>{const u=new URL(route.request().url()),name=u.pathname.slice(1);if(u.origin!=='https://trial.invalid'||!(/^prc-[a-z0-9-]+\.(js|html)$/.test(name)||name==='prc-isolated-email/auth.js')){external.push(u.href);return route.abort();}return route.fulfill({contentType:name.endsWith('.html')?'text/html':'text/javascript',body:fs.readFileSync(path.join(__dirname,'..',name))});});
 await page.goto('https://trial.invalid/prc-uni35-comparison.html');
 assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('iframe').count(),0);
 assert.equal(await page.locator('#acquire').isDisabled(),true);
