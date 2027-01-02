@@ -114,3 +114,17 @@ test('A21 same artist different title and same title unknown artist remain exclu
  assert.equal(run({title:'Different Song'}).identityReason,'TRACK_TITLE_UNESTABLISHED');
  assert.equal(run({channelTitle:'Other - Topic'}).identityReason,'ARTIST_IDENTITY_UNESTABLISHED');
 });
+
+test('A21 reviewed artist alias cannot authorize measurement or override contradictory artist',()=>{
+ const songId='synthetic-song',alias={songId,trackName:'Example',artistName:'Artist',artistAlias:'別名歌手',reviewed:true,source:'synthetic official listing'};
+ const run=(declared,rows=[alias])=>evalWith({songId,reviewedSongAliases:rows,response:{state:'ok',generation:1,videoId:id,video:video({snippet:{...video().snippet,channelTitle:'別名歌手 - Topic'},recordingDeclarations:{artist:declared,album:'Example Album'}})},playerDurationVerified:true,usableSyncedIds:[1]});
+ const out=run('別名歌手');assert.equal(out.state,'advisory');assert.equal(out.candidates[0].mode,'comparison_only');assert.equal(out.candidates[0].canMeasure,false);
+ assert.equal(run('Other').reason,'CONFLICTING_VIDEO_EVIDENCE');
+ assert.equal(run('別名歌手',[]).reason,'SONG_IDENTITY_UNESTABLISHED');
+});
+test('A21 cap and competing leads cannot measure even with player and rows verified',()=>{
+ for(const items of [[item(),item(2)],Array.from({length:20},(_,i)=>item(i+1))]){
+  const out=evalWith({items,playerDurationVerified:true,usableSyncedIds:items.map(i=>i.id)});
+  assert.ok(out.candidates.length>0);assert.ok(out.candidates.every(c=>c.mode==='comparison_only'&&!c.canMeasure));assert.equal(out.productSelectionAllowed,false);
+ }
+});
