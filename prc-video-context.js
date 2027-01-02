@@ -193,7 +193,7 @@ export function evaluate(rows){
  * retrieval. The trusted caller supplies actual player duration and usable-row
  * evidence separately; API duration alone is only an advisory lead.
  */
-export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],releaseHints=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[]}={}){
+export function evaluateIsolatedSyncCandidates({context,response,items,verifiedChannels=[],reviewedVideoEvidence=[],releaseHints=[],expectedKind,isolated=false,authorized=false,rightsApproved=false,quotaAvailable=false,newRegistration=false,playerDurationVerified=false,usableSyncedIds=[],topicExplorationEvidence=[],songId}={}){
  const empty=(state,reason)=>({state,reason,selectedId:null,productSelectionAllowed:false,candidates:[],excluded:[]});
  if([isolated,authorized,rightsApproved,quotaAvailable,newRegistration].some(v=>v!==true))return empty('blocked','ISOLATION_OR_AUTHORIZATION_UNCONFIRMED');
  if(!context||!validId(context.videoId)||!Number.isSafeInteger(context.generation)||context.generation<1||!norm(context.trackName)||!norm(context.artistName))return empty('hold','INVALID_CONTEXT');
@@ -213,7 +213,13 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const trusted=verifiedChannels.some(c=>c.channelId===sn.channelId&&norm(c.artistName)===artist&&c.reviewed===true);
  // Exact artist declarations/channel-name relation may support isolation only.
  // They are from the same uploader source and do not establish provider trust.
- const title=titleSignals(sn.title,context.trackName,context.artistName,trusted||declaredArtist===artist||channelNameMatches);
+ const compact=v=>norm(v).replace(/[^\p{L}\p{N}]/gu,'');
+ const evidence=Array.isArray(topicExplorationEvidence)?topicExplorationEvidence.filter(e=>e?.videoId===context.videoId):[];
+ const e=evidence.length===1?evidence[0]:null;
+ const alias=compact(e?.alias);
+ const seedLabel=norm(e?.seed?.channelTitle);
+ const topicComparison=Boolean(e&&e.source==='bilingual_topic_search'&&e.mode==='comparison_only'&&e.identityVerified===false&&songId&&e.song?.id===songId&&norm(e.song.title)===norm(context.trackName)&&norm(e.song.artist)===artist&&e.channelId===sn.channelId&&/^UC[A-Za-z0-9_-]{22}$/.test(e.channelId)&&alias&&alias!==compact(artist)&&compact(channel)===alias+'topic'&&norm(sn.title)===norm(context.trackName)&&['first_page_review','review_only'].includes(e.searchStatus)&&validId(e.seed?.videoId)&&e.seed.videoId!==context.videoId&&/^UC[A-Za-z0-9_-]{22}$/.test(e.seed.channelId)&&e.seed.channelId!==e.channelId&&seedLabel.startsWith(artist+' ')&&compact(seedLabel.slice(artist.length))===alias&&titleSignals(e.seed.title,context.trackName,context.artistName,false).match&&validId(e.witness?.videoId)&&e.witness.channelId===e.channelId&&compact(e.witness.channelTitle)===alias+'topic');
+ const title=titleSignals(sn.title,context.trackName,context.artistName,trusted||declaredArtist===artist||channelNameMatches||topicComparison);
  if(!title.match)return empty('excluded','SONG_IDENTITY_UNESTABLISHED');
  const declaredKind=labels.find(([,re])=>re.test(norm(video.recordingDeclarations?.version)))?.[0];
  const reviewedKinds=reviewedVideoEvidence.filter(e=>e.reviewed===true&&e.videoId===context.videoId&&norm(e.trackName)===norm(context.trackName)&&norm(e.artistName)===artist&&kinds.has(e.kind)&&typeof e.source==='string'&&e.source.trim()).map(e=>e.kind);
@@ -240,12 +246,12 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const candidates=leads.map(c=>{
   const albumMatch=Boolean(album&&album===norm(c.albumName));
   const versionMatch=Boolean(kind&&kind===c.versionHint);
-  const comparableOnly=searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
+  const comparableOnly=topicComparison||searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
   const usableRowsVerified=Array.isArray(usableSyncedIds)&&usableSyncedIds.includes(c.id);
-  const canMeasure=playerDurationVerified===true&&usableRowsVerified;
+  const canMeasure=!topicComparison&&playerDurationVerified===true&&usableRowsVerified;
   return {id:c.id,videoId:context.videoId,band:c.band,apiDuration,playerDuration:playerDurationVerified===true?duration:null,
    lyricDuration:c.duration,versionHint:c.versionHint,albumMatch,versionMatch,providerTrust:trusted?'reviewed_channel':'unconfirmed',
-   evidenceSource:'uploader_metadata',mode:comparableOnly?'comparison_only':'isolated_measurement',
+   evidenceSource:topicComparison?'bilingual_topic_search':'uploader_metadata',mode:comparableOnly?'comparison_only':'isolated_measurement',
    canMeasure,requiresPlayerVerification:playerDurationVerified!==true,requiresUsableRowsVerification:!usableRowsVerified};
  });
  return {state:candidates.length?'advisory':'hold',reason:candidates.length?'ISOLATED_LEADS_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,searchCapReached,candidates,excluded};
