@@ -125,5 +125,9 @@ test('validated Topic provenance reaches the matching review result, never selec
  assert.equal(result.results[1].searchClass,'review');
  assert.equal(result.selectedId,null);assert.equal(result.productSelectionAllowed,false);
  const without=structuredClone(lookup);delete without.topicExplorationEvidence;f.state.lookup=without;
- const baseline=await f.run();assert.deepEqual(result.results.map(r=>r.evaluation),baseline.results.map(r=>r.evaluation));
+ const baseline=await f.run();assert.deepEqual(result.results[0].evaluation,baseline.results[0].evaluation);
+ assert.equal(baseline.results[1].evaluation.reason,'SONG_IDENTITY_UNESTABLISHED');
+ assert.equal(result.results[1].evaluation.reason,'CONFLICTING_VIDEO_EVIDENCE');
+ assert.deepEqual(result.results[1].evaluation.candidates,[]);
+ assert.equal(result.results[1].evaluation.productSelectionAllowed,false);
 });
