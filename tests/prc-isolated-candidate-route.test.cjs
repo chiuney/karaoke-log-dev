@@ -101,9 +101,13 @@ test("Topic exploration uses an unverified bilingual hint, scopes one extra sear
  let out=await(await handler(req("lookup",{recordingSearch:true}))).json();
  a.equal(out.topicSearchStatus,"review_only");a.deepEqual(out.candidateIds,[mv]);a.deepEqual(out.reviewMetadata.map(x=>x.id),[plain]);a.equal(out.searchDiagnostics.find(x=>x.videoId===plain).classification,"review");
  a.equal(calls.length,3);a.equal(calls[1].searchParams.get("channelId"),topic);a.equal("reviewCandidates" in out,false);
- changedDetail=true;out=await(await handler(req("lookup",{recordingSearch:true}))).json();a.equal(out.reviewMetadata.length,0);
- scopedAvailable=false;out=await(await handler(req("lookup",{recordingSearch:true}))).json();a.equal(out.topicSearchStatus,"unavailable");a.deepEqual(out.candidateIds,[mv]);
- const before=calls.length;out=await(await normal(req("lookup"))).json();a.deepEqual(out.candidateIds,[mv]);a.equal(calls.length,before+1);a.equal("topicSearchStatus" in out,false);
+ a.deepEqual(out.topicExplorationEvidence,[{source:"bilingual_topic_search",mode:"comparison_only",identityVerified:false,
+   song:{id:songId,title:"架空曲",artist:"架空作家"},videoId:plain,channelId:topic,alias:"exampleartist",searchStatus:"review_only",
+   seed:{videoId:mv,...items[0].snippet},witness:{videoId:remix,...items[1].snippet}}]);
+ a.equal(out.searchDiagnostics.find(d=>d.videoId===plain).channelId,topic);
+ changedDetail=true;out=await(await handler(req("lookup",{recordingSearch:true}))).json();a.equal(out.reviewMetadata.length,0);a.deepEqual(out.topicExplorationEvidence,[]);
+ scopedAvailable=false;out=await(await handler(req("lookup",{recordingSearch:true}))).json();a.equal(out.topicSearchStatus,"unavailable");a.deepEqual(out.candidateIds,[mv]);a.deepEqual(out.topicExplorationEvidence,[]);
+ const before=calls.length;out=await(await normal(req("lookup"))).json();a.deepEqual(out.candidateIds,[mv]);a.equal(calls.length,before+1);a.equal("topicSearchStatus" in out,false);a.equal("topicExplorationEvidence" in out,false);
 });
 test("Topic hint fails closed on absent or ambiguous bilingual/channel evidence and an already exact plain recording",()=>{
  const {recordingTopicHint,isRecordingTopicReview}=require("../lib/prc-video-candidate.cjs");
@@ -126,6 +130,7 @@ test("already observed Topic track avoids a duplicate channel search",async()=>{
  const svc=createService({authorize:async()=>true,repository:{getSong:async()=>({title:"架空曲",artist:"架空作家"}),getMapping:async()=>null,isRetired:async()=>false,insertFirst:()=>a.fail("write")},search:async()=>{searches++;return items},verify:()=>a.fail("per-video lookup"),verifyBatch:async ids=>new Map(ids.map(id=>[id,{id,status:{privacyStatus:"public",embeddable:true},snippet:{...items.find(item=>item.id.videoId===id).snippet,liveBroadcastContent:"none"},contentDetails:{duration:"PT3M"}}]))});
  const out=await svc.lookup("actor",recordId,{includeCandidateMetadata:true,diagnosticDiscovery:true,recordingSearch:true});
  a.equal(searches,1);a.equal(out.topicSearchStatus,"first_page_review");a.deepEqual(out.candidateIds,[mv]);a.deepEqual(out.reviewMetadata.map(x=>x.id),[plain]);
+ a.equal(out.topicExplorationEvidence[0].witness.videoId,plain);a.equal(out.topicExplorationEvidence[0].mode,"comparison_only");
 });
 test("Topic search state passes diagnostic client allowlist only",async t=>{
  const {createPracticeVideoClient,getIsolatedCandidateEndpoint,getPracticeVideoEndpoint}=await import("../prc-video-client.js"),c={supabaseUrl:iso,auth:{getSession:async()=>({data:{session:{access_token:"sample"}}})}};
@@ -134,4 +139,48 @@ test("Topic search state passes diagnostic client allowlist only",async t=>{
  const diagnostic=createPracticeVideoClient(c,getIsolatedCandidateEndpoint(iso),iso,{diagnosticOnly:true});
  a.equal((await diagnostic.lookup(recordId,{recordingSearch:true})).topicSearchStatus,status);
  status="invalid";a.equal((await diagnostic.lookup(recordId)).topicSearchStatus,undefined);
+});
+test("Topic provenance is bound to the caller's authorized song, review manifest and revalidated video; rejects mismatches",async t=>{
+ const {createPracticeVideoClient,getIsolatedCandidateEndpoint,getPracticeVideoEndpoint}=await import("../prc-video-client.js");
+ const topic="UC"+"a".repeat(22),seedChannel="UC"+"b".repeat(22),plain="abcdefghij2",remix="abcdefghij1";
+ const song={id:songId,title:"架空曲",artist:"架空作家"};
+ const seed={videoId:vid,title:"架空作家 / 架空曲 -Music Video-",channelTitle:"架空作家 Example Artist",channelId:seedChannel};
+ const witness={videoId:remix,title:"架空曲 (Remix)",channelTitle:"Example Artist - Topic",channelId:topic};
+ const lead={videoId:plain,title:song.title,channelTitle:witness.channelTitle,channelId:topic};
+ const evidence={source:"bilingual_topic_search",mode:"comparison_only",identityVerified:false,song,videoId:plain,channelId:topic,alias:"exampleartist",searchStatus:"review_only",seed,witness};
+ const response={kind:"candidate",videoId:vid,candidateIds:[vid],topicSearchStatus:"review_only",topicExplorationEvidence:[evidence],
+  searchDiagnostics:[{...seed,classification:"exact"},{...lead,classification:"review"},{...witness,classification:"excluded"}],
+  reviewMetadata:[{id:plain,status:{privacyStatus:"public",embeddable:true},snippet:{title:lead.title,channelTitle:lead.channelTitle,channelId:topic,liveBroadcastContent:"none"},contentDetails:{duration:"PT3M"}}]};
+ const c={supabaseUrl:iso,auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}})}};
+ const client=createPracticeVideoClient(c,getIsolatedCandidateEndpoint(iso),iso,{diagnosticOnly:true});
+ let payload=response;const old=global.fetch;t.after(()=>global.fetch=old);
+ global.fetch=async(_url,opts)=>{a.equal("expectedSong" in JSON.parse(opts.body),false);return Response.json(payload)};
+ const lookup=opts=>client.lookup(recordId,{recordingSearch:true,expectedSong:song,...opts});
+ const valid=await lookup();a.deepEqual(valid.topicExplorationEvidence,[evidence]);a.deepEqual(valid.candidateIds,[vid]);a.equal(valid.reviewMetadata[0].id,plain);
+ a.deepEqual((await lookup({expectedSong:undefined})).topicExplorationEvidence,[]);
+ a.deepEqual((await lookup({expectedSong:{...song,id:recordId}})).topicExplorationEvidence,[]);
+ for(const mutate of [
+  x=>x.topicExplorationEvidence[0].song.artist="別人",
+  x=>x.topicExplorationEvidence[0].song.title="別曲",
+  x=>x.topicExplorationEvidence[0].videoId=vid,
+  x=>x.topicExplorationEvidence[0].channelId=seedChannel,
+  x=>x.topicExplorationEvidence[0].alias="unrelated",
+  x=>x.topicExplorationEvidence[0].identityVerified=true,
+  x=>x.topicExplorationEvidence[0].mode="auto",
+  x=>x.topicExplorationEvidence[0].seed.channelId=topic,
+  x=>x.topicExplorationEvidence[0].witness.channelId=seedChannel,
+  x=>x.searchDiagnostics[0].classification="review",
+  x=>x.searchDiagnostics[1].classification="exact",
+  x=>x.searchDiagnostics[1].channelId=null,
+  x=>x.searchDiagnostics.push(x.searchDiagnostics[1]),
+  x=>x.reviewMetadata[0].snippet.channelId=seedChannel,
+  x=>x.reviewMetadata[0].snippet.title+=" (Remix)",
+  x=>x.reviewMetadata[0].snippet.liveBroadcastContent="live",
+  x=>x.topicExplorationEvidence.push(x.topicExplorationEvidence[0])
+ ]){
+  payload=structuredClone(response);mutate(payload);
+  a.deepEqual((await lookup()).topicExplorationEvidence,[]);
+ }
+ payload=response;
+ a.equal("topicExplorationEvidence" in await createPracticeVideoClient(c,getPracticeVideoEndpoint(iso),iso).lookup(recordId),false);
 });

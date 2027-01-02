@@ -52,11 +52,11 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  // The restricted client only has lookup; no confirm/metadata/storage methods.
  const api=createPracticeVideoClient({supabaseUrl:projectOrigin,auth:{getSession:async()=>({data:{session:await session()}})}},
    endpoint,projectOrigin,{diagnosticOnly:true,signal});
- const lookup=await api.lookup(recordId,{recordingSearch:true});
+ const lookup=await api.lookup(recordId,{recordingSearch:true,expectedSong:song});
  requireActive();
  // Revalidate owner/feature/admin/session even if the lookup succeeded.
  if(!sameSong(song,await authorize()))throw Error('RECORD_CHANGED');
- const discovery={kind:lookup.kind,topicSearchStatus:lookup.topicSearchStatus??null,searchDiagnostics:lookup.searchDiagnostics??[]};
+ const discovery={kind:lookup.kind,topicSearchStatus:lookup.topicSearchStatus??null,searchDiagnostics:lookup.searchDiagnostics??[],topicExplorationEvidence:lookup.topicExplorationEvidence??[]};
  if(lookup.kind==='registered')return hold('ALREADY_REGISTERED',{...context,discovery});
  if(!['candidate','not_found'].includes(lookup.kind))return hold('UNSUPPORTED_LOOKUP_RESULT',{...context,discovery});
  const exact=lookup.candidateMetadata??[],review=lookup.reviewMetadata??[];
@@ -74,7 +74,8 @@ export async function runIsolatedEvaluation({client,projectOrigin,pathname,hash,
  // or product candidates. API duration is not actual player-duration evidence.
  return {state:results.some(r=>r.candidates.length)?'advisory':'hold',reason:results.some(r=>r.candidates.length)?'METADATA_EVALUATION_ONLY':'NO_COMPATIBLE_CANDIDATE',selectedId:null,productSelectionAllowed:false,
    ...context,discovery,results:results.map((result,i)=>({videoId:videos[i].id,
-    searchClass:i<exact.length?'exact':'review',video:videos[i],evaluation:result}))};
+    searchClass:i<exact.length?'exact':'review',video:videos[i],
+    ...(i>=exact.length&&discovery.topicExplorationEvidence.some(e=>e.videoId===videos[i].id)?{topicExplorationEvidence:discovery.topicExplorationEvidence.find(e=>e.videoId===videos[i].id)}:{}),evaluation:result}))};
 }
 
 export function mountIsolatedEvaluation({host,recordId,signal,allowed,...options}){

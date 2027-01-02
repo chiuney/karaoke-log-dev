@@ -15,7 +15,7 @@ async function fixture(t,changes={}){
   logs.push({rpc:name,args});
   if(name==='get_my_features')return {data:state.feature?['singing_practice']:[]};
   if(name==='list_feature_flags')return state.admin?{data:[{feature_key:'singing_practice',release_status:'beta'}]}:{error:{}};
-  if(name==='prc_video_record_context')return state.owner?{data:{id:sid,title:'Example',artist:'Artist'}}:{error:{}};
+  if(name==='prc_video_record_context')return state.owner?{data:{id:sid,title:state.title??'Example',artist:state.artist??'Artist'}}:{error:{}};
   assert.fail('unexpected RPC '+name);
  }};
  const original=global.fetch;t.after(()=>{global.fetch=original;});
@@ -31,7 +31,7 @@ async function fixture(t,changes={}){
   }
   assert.equal(u.origin,'https://lrclib.net');assert.equal(u.pathname,'/api/v2/search');assert.equal(options.method,'GET');
   assert.equal(headers.has('authorization'),false);assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
-  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:'Example',artist_name:'Artist'});
+  assert.deepEqual(Object.fromEntries(u.searchParams),{track_name:state.title??'Example',artist_name:state.artist??'Artist'});
   state.afterSearch?.(state,controller);return Response.json(state.items??[item]);
  };
  const opts={client,projectOrigin:origin,pathname,hash,recordId:rid,sessionUserId:'synthetic-user',signal:controller.signal,allowed:()=>state.allowed,rightsApproved:()=>state.rights,quotaAvailable:()=>state.quota};
@@ -107,4 +107,23 @@ test('entry branches before registration; only isolated page CSP allows precise 
  assert.match(access,/lyricsTrial:!isolated&&ownerV2&&!!selected/);
  assert.match(read('practice-isolated.html'),/connect-src https:\/\/mpewcakridmkfwefcilm\.supabase\.co https:\/\/lrclib\.net\/api\/v2\/search;/);
  assert.doesNotMatch(read('practice-isolated.html').match(/connect-src[^;]+;/)[0],/hwvjkzxjxkxuyhhetbfl|api\/get/);
+});
+test('validated Topic provenance reaches the matching review result, never selection or recording identity',async t=>{
+ const title='架空曲',artist='架空作家',topic='UC'+'a'.repeat(22),seedChannel='UC'+'b'.repeat(22);
+ const seed={videoId:first,title:artist+' / '+title+' -Music Video-',channelTitle:artist+' Example Artist',channelId:seedChannel};
+ const witness={videoId:'abcdefghij1',title:title+' (Remix)',channelTitle:'Example Artist - Topic',channelId:topic};
+ const lead={videoId:second,title,channelTitle:witness.channelTitle,channelId:topic};
+ const evidence={source:'bilingual_topic_search',mode:'comparison_only',identityVerified:false,song:{id:sid,title,artist},videoId:second,channelId:topic,alias:'exampleartist',searchStatus:'review_only',seed,witness};
+ const metadata=(id,sn)=>({...video(id),snippet:{...video(id).snippet,title:sn.title,channelTitle:sn.channelTitle,channelId:sn.channelId}});
+ const lookup={kind:'candidate',videoId:first,candidateIds:[first],candidateMetadata:[metadata(first,seed)],reviewMetadata:[metadata(second,lead)],
+  topicSearchStatus:'review_only',searchDiagnostics:[{...seed,classification:'exact'},{...lead,classification:'review'},{...witness,classification:'excluded'}],topicExplorationEvidence:[evidence]};
+ const f=await fixture(t,{title,artist,lookup,items:[{...item,trackName:title,artistName:artist}]});
+ const result=await f.run();
+ assert.deepEqual(result.discovery.topicExplorationEvidence,[evidence]);
+ assert.equal(result.results[0].topicExplorationEvidence,undefined);
+ assert.deepEqual(result.results[1].topicExplorationEvidence,evidence);
+ assert.equal(result.results[1].searchClass,'review');
+ assert.equal(result.selectedId,null);assert.equal(result.productSelectionAllowed,false);
+ const without=structuredClone(lookup);delete without.topicExplorationEvidence;f.state.lookup=without;
+ const baseline=await f.run();assert.deepEqual(result.results.map(r=>r.evaluation),baseline.results.map(r=>r.evaluation));
 });
