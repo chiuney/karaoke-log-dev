@@ -246,7 +246,8 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  if(requestedKind&&knownKinds.some(k=>k!==requestedKind))return {...empty('excluded','CONFLICTING_VIDEO_EVIDENCE'),identityDiagnostics,identityReason:'REQUESTED_RECORDING_VERSION_CONFLICT'};
  const kind=knownKinds[0]||null;
  // Existing selector owns matching, duration bands, schema validation and version hints.
- const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items,releaseHints});
+ const reviewedAliases=aliasRows.map(a=>({...a,aliasTitle:a.titleAlias,aliasArtist:a.artistAlias}));
+ const base=decision({trackName:context.trackName,artistName:context.artistName,video:{id:context.videoId,duration,kind:'unknown'},items,releaseHints,reviewedAliases});
  if(['INVALID_SEARCH','INVALID_CONTEXT'].includes(base.reason))return empty('hold',base.reason);
  // A complete search is required for product selection, not for comparing returned leads.
  // Malformed or conflicting metadata remains blocked even in isolation.
@@ -255,8 +256,8 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const excluded=[...base.excluded];
  const leads=base.candidates.filter(c=>{
   if(c.band!=='near'||Math.abs(c.duration-apiDuration)>2||!c.hasSyncedLyrics)return false;
-  if(norm(c.artistName)!==artist)return false;
-  if(kinds.has(c.versionHint)&&((kind&&c.versionHint!==kind)||(kinds.has(expectedKind)&&c.versionHint!==expectedKind))){
+  if(norm(c.artistName)!==artist&&!artistAliasNames.includes(norm(c.artistName)))return false;
+  if(kinds.has(c.versionHint)&&((kind&&c.versionHint!==kind)||(kinds.has(expectedKind)&&c.versionHint!==expectedKind)||(requestedKind&&c.versionHint!==requestedKind))){
    excluded.push({id:c.id,reason:'VERSION_LABEL_CONFLICT'});return false;
   }
   return true;
@@ -265,7 +266,7 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const candidates=leads.map(c=>{
   const albumMatch=Boolean(album&&album===norm(c.albumName));
   const versionMatch=Boolean(kind&&kind===c.versionHint);
-  const comparableOnly=aliasComparison||topicComparison||searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
+  const comparableOnly=c.reasons.includes('REVIEWED_ALIAS_MANUAL_ONLY')||aliasComparison||topicComparison||searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
   const usableRowsVerified=Array.isArray(usableSyncedIds)&&usableSyncedIds.includes(c.id);
   const canMeasure=!comparableOnly&&playerDurationVerified===true&&usableRowsVerified;
   return {id:c.id,videoId:context.videoId,band:c.band,apiDuration,playerDuration:playerDurationVerified===true?duration:null,
