@@ -25,10 +25,11 @@ const formats=[
 ];
 // Exact canonical title match, optionally with a known artist separated by punctuation.
 // Only strip structured recognized suffixes. Never scan an entire description for variant words.
-function titleSignals(raw, track, artist, trustedChannel) {
+function titleSignals(raw, track, artist, trustedChannel, isolatedSyntax=false) {
  let t=norm(raw), s=norm(track), a=norm(artist), variants=[], visual=[];
  if(!t||!s||!a)return {match:false,variants:[],formats:[]};
- const direct=()=>t===s || [' - ',' / ',' : ',' – ',' — '].some(d=>t===a+d+s||t===s+d+a);
+ if(isolatedSyntax)t=t.replace(/\s+(?:\(mv\)|\(music video\))\s+@[a-z0-9_.-]+$/u,' (mv)');
+ const direct=()=>t===s || [' - ',' / ',' : ',' – ',' — '].some(d=>t===a+d+s||t===s+d+a)||Boolean(isolatedSyntax&&/^\[[^\[\]]+\]$/u.test(a)&&t===a+' '+s);
  const match=()=>direct()&&(t!==s||trustedChannel);
  for(let i=0;i<=4;i++){
   if(match())return {match:true,variants:[...new Set(variants)],formats:[...new Set(visual)]};
@@ -227,16 +228,16 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const titles=[...new Set([context.trackName,catalogTitle,...aliasRows.map(a=>a.titleAlias).filter(a=>norm(a))])];
  const bracketedArtist=artist.match(/^\[([^\[\]]+)\]$/u)?.[1];
  const artists=[...new Set([context.artistName,...(bracketedArtist?[bracketedArtist]:[]),...aliasRows.map(a=>a.artistAlias).filter(a=>norm(a))])];
- const titleOnly= titles.flatMap(t=>artists.map(a=>titleSignals(sn.title,t,a,true))).find(t=>t.match)||titleSignals(sn.title,context.trackName,context.artistName,true);
+ const titleOnly= titles.flatMap(t=>artists.map(a=>titleSignals(sn.title,t,a,true,true))).find(t=>t.match)||titleSignals(sn.title,context.trackName,context.artistName,true,true);
  const artistAliasNames=artists.map(norm).filter(a=>a&&a!==artist);
  const aliasArtistSupported=artistAliasNames.some(a=>declaredArtist===a||[a,a+' - topic',a+' official',a+' official channel',a+'公式',a+'公式チャンネル'].includes(channel));
  const artistSupported=trusted||declaredArtist===artist||channelNameMatches||topicComparison||aliasArtistSupported;
  const artistConflict=Boolean(declaredArtist&&declaredArtist!==artist&&!artistAliasNames.includes(declaredArtist));
- const canonicalTitle=titleSignals(sn.title,context.trackName,context.artistName,artistSupported);
+ const canonicalTitle=titleSignals(sn.title,context.trackName,context.artistName,artistSupported,true);
  const aliasTitle=artistSupported&&titleOnly.match&&!canonicalTitle.match?titleOnly:null;
  const title=aliasTitle||canonicalTitle;
  const aliasComparison=Boolean(aliasTitle)||aliasArtistSupported;
- const identityDiagnostics={titleMatched:titleOnly.match,artistSupported,artistConflict,aliasArtistSupported,recordingIdentityVerified:false,reviewedAliasTitleMatched:titleOnly.match&&!titleSignals(sn.title,context.trackName,context.artistName,true).match};
+ const identityDiagnostics={titleMatched:titleOnly.match,artistSupported,artistConflict,aliasArtistSupported,recordingIdentityVerified:false,reviewedAliasTitleMatched:titleOnly.match&&!titleSignals(sn.title,context.trackName,context.artistName,true,true).match};
  if(!title.match)return {...empty('excluded','SONG_IDENTITY_UNESTABLISHED'),identityDiagnostics,identityReason:!titleOnly.match?'TRACK_TITLE_UNESTABLISHED':'ARTIST_IDENTITY_UNESTABLISHED'};
 
  const declaredKind=labels.find(([,re])=>re.test(norm(video.recordingDeclarations?.version)))?.[0];
@@ -271,7 +272,7 @@ export function evaluateIsolatedSyncCandidates({context,response,items,verifiedC
  const candidates=leads.map(c=>{
   const albumMatch=Boolean(album&&album===norm(c.albumName));
   const versionMatch=Boolean(kind&&kind===c.versionHint);
-  const comparableOnly=c.reasons.includes('REVIEWED_ALIAS_MANUAL_ONLY')||aliasComparison||topicComparison||searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
+  const comparableOnly=!artistSupported||c.reasons.includes('REVIEWED_ALIAS_MANUAL_ONLY')||aliasComparison||topicComparison||searchCapReached||leads.length!==1||(!albumMatch&&!versionMatch);
   const usableRowsVerified=Array.isArray(usableSyncedIds)&&usableSyncedIds.includes(c.id);
   const canMeasure=!comparableOnly&&playerDurationVerified===true&&usableRowsVerified;
   return {id:c.id,videoId:context.videoId,band:c.band,apiDuration,playerDuration:playerDurationVerified===true?duration:null,
